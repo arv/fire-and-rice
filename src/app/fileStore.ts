@@ -54,9 +54,14 @@ export interface FileStore {
   replace(name: string, data: string): Promise<boolean>;
   /** Every document in the directory, newest first. */
   list(): Promise<StoredFileInfo[]>;
+  /** As list, but null where the directory could not be read, so that a
+   * failure is not taken for an empty directory. */
+  scan(): Promise<StoredFileInfo[] | null>;
   /** One document's text, or null when it isn't there. */
   read(name: string): Promise<string | null>;
-  remove(name: string): Promise<void>;
+  /** Remove one document. Answers whether it is gone: true also where it
+   * was not there, false where the browser refused. */
+  remove(name: string): Promise<boolean>;
   /** Whether a display name can name a file in this store. */
   validName(name: string): boolean;
 }
@@ -84,23 +89,39 @@ function fileNameFor(name: string): string | null {
 }
 
 /**
- * One directory of documents. `dir` names it under the OPFS root and also
- * scopes the write lock, so replays and saves never wait on each other.
+ * One directory of documents. `dir` is its path under the OPFS root (a
+ * name, or the names down to it: an account's saves are under
+ * u/<userId>/saves) and also scopes the write lock, so replays and saves,
+ * and two accounts, never wait on each other.
  */
-export function createFileStore(dir: string): FileStore {
+export function createFileStore(dir: string | readonly string[]): FileStore {
+  const path = typeof dir === 'string' ? [dir] : dir;
+  /** The directory; 'missing' where it cannot hold anything (not there
+   * yet, or no OPFS in this browser or mode at all), null where opening it
+   * failed. */
+  const opened = async (
+    create: boolean,
+  ): Promise<FileSystemDirectoryHandle | 'missing' | null> => {
+    if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory)
+      return 'missing';
+    try {
+      let handle = await navigator.storage.getDirectory();
+      for (const name of path)
+        handle = await handle.getDirectoryHandle(name, {create});
+      return handle;
+    } catch (err) {
+      // SecurityError: storage this page may never use (a private window).
+      const name = (err as {name?: unknown})?.name;
+      return name === 'NotFoundError' || name === 'SecurityError'
+        ? 'missing'
+        : null;
+    }
+  };
   const open = async (
     create: boolean,
   ): Promise<FileSystemDirectoryHandle | null> => {
-    if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory)
-      return null;
-    try {
-      const root = await navigator.storage.getDirectory();
-      return await root.getDirectoryHandle(dir, {create});
-    } catch {
-      // Without `create`, a missing directory lands here too: nothing
-      // written yet.
-      return null;
-    }
+    const handle = await opened(create);
+    return handle === 'missing' ? null : handle;
   };
 
   /**
@@ -111,7 +132,7 @@ export function createFileStore(dir: string): FileStore {
    * winning. Web Locks closes that across every tab of this origin, which
    * is the whole surface OPFS is shared over.
    */
-  const lock = `serf-${dir}-write`;
+  const lock = `serf-${path.join('/')}-write`;
 
   /** Run under the lock; a lock that cannot be had (denied, or a context
    * with none) is a failed write, never a throw into the caller. */
@@ -128,7 +149,7 @@ export function createFileStore(dir: string): FileStore {
     }
   };
 
-  return {
+  const store: FileStore = {
     validName: name => fileNameFor(name) !== null,
 
     async write(name, data) {
@@ -201,8 +222,13 @@ export function createFileStore(dir: string): FileStore {
     },
 
     async list() {
-      const handle = await open(false);
-      if (!handle) return [];
+      return (await store.scan()) ?? [];
+    },
+
+    async scan() {
+      const handle = await opened(false);
+      if (handle === 'missing') return [];
+      if (!handle) return null;
       const out: StoredFileInfo[] = [];
       try {
         for await (const entry of handle.values()) {
@@ -225,7 +251,7 @@ export function createFileStore(dir: string): FileStore {
           });
         }
       } catch {
-        return [];
+        return null;
       }
       // The names are datetimes, so this is also chronological — but the
       // file clock is the tiebreak for any hand-copied file that isn't one.
@@ -252,16 +278,20 @@ export function createFileStore(dir: string): FileStore {
 
     async remove(name) {
       const fileName = fileNameFor(name);
-      if (!fileName) return;
-      const handle = await open(false);
-      if (!handle) return;
+      if (!fileName) return true;
+      const handle = await opened(false);
+      if (handle === 'missing') return true;
+      if (!handle) return false;
       try {
         await handle.removeEntry(fileName);
-      } catch {
-        // Already gone — the menu refreshes its list either way.
+        return true;
+      } catch (err) {
+        // Already gone is gone; anything else the browser refused.
+        return (err as {name?: unknown})?.name === 'NotFoundError';
       }
     },
   };
+  return store;
 }
 
 /** How much of a file's head a listing reads to find its stamp: the

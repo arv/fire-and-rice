@@ -22,6 +22,7 @@
     "smoke": "pnpm --dir server smoke"
   },
   "dependencies": {
+    "@bokuweb/zstd-wasm": "0.0.28",
     "solid-js": "^1.9.14",
     "three": "^0.185.1"
   },

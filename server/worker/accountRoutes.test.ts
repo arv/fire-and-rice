@@ -5,6 +5,7 @@ import {accountRoute, type AccountEnv} from './accountRoutes.ts';
 import {NAME_HOLD_MS, SIGNUP_COOKIE, SIGNUP_MS} from './accounts.ts';
 import {base64url, hashToken, SESSION_COOKIE} from './session.ts';
 import {TestD1} from './testD1.ts';
+import {TestR2} from './testR2.ts';
 
 const ORIGIN = 'https://fireandrice.app';
 const CLIENT_ID = 'client-123';
@@ -62,6 +63,8 @@ function setUp(): {
     GOOGLE_CLIENT_ID: CLIENT_ID,
     GOOGLE_CLIENT_SECRET: 'shh',
     NAME_LIMIT: {limit: async () => ({success: !limited.on})},
+    FILES: new TestR2().bucket,
+    UPLOAD_LIMIT: {limit: async () => ({success: true})},
   };
   const p: Pictures = {
     serve: () => new Response(null, {status: 404}),

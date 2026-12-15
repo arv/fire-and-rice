@@ -87,6 +87,12 @@ function changed(): void {
   for (const watch of changeWatchers) watch();
 }
 
+/** Something else owed to the server changed here (a saved game written
+ * or deleted, net/fileIndex.ts): sync once changes pause. */
+export function localChanged(): void {
+  changed();
+}
+
 /** A setting's value in this page's store, as the JSON it is kept as. */
 export function readSetting(key: SettingKey): string | null {
   return stashGet('local', accountKey(key));

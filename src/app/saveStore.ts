@@ -13,6 +13,14 @@
  * imported file has to pass.
  */
 
+import {accountDir} from '../net/activeAccount';
+import {
+  fileRemoved,
+  fileRemoving,
+  fileWritten,
+  roomRefused,
+  type Shelf,
+} from '../net/fileIndex';
 import {
   createFileStore,
   stampName,
@@ -27,7 +35,9 @@ import {
   type SaveMeta,
 } from './saveEnvelope';
 
-const store = createFileStore('saves');
+/** This page's saves: the account's own, or the guest's (docs/login.md,
+ * "Each account has its own local copy"). */
+const store = createFileStore(accountDir('saves'));
 
 export interface SaveFileInfo extends StoredFileInfo {
   /** What the file's head says about the village; undefined for a save
@@ -47,11 +57,14 @@ export type {ImportResult};
  * name is taken. Returns the name actually used, or null when OPFS is
  * unavailable.
  */
-export function saveGameFile(
+export async function saveGameFile(
   name: string,
   data: string,
 ): Promise<string | null> {
-  return store.write(name, data);
+  const saved = await store.write(name, data);
+  // For an account: its id, and owed to the server.
+  if (saved !== null) fileWritten('save', saved);
+  return saved;
 }
 
 /** Write a save under the current datetime — what every save button does. */
@@ -75,9 +88,15 @@ export async function saveWithNotice(
     return 'Could not save: the game could not be captured. Try again.';
   }
   const name = await saveGameNow(data);
-  return name
-    ? `Saved as ${name}`
-    : 'Could not save: this browser refused the file or has no room. Your other saves are untouched.';
+  if (!name)
+    return 'Could not save: this browser refused the file or has no room. Your other saves are untouched.';
+  // The account's last word on room: this save will not get in either.
+  const room = roomRefused();
+  return room === 'full'
+    ? `Saved as ${name} on this device. Your account is full, so it stays here.`
+    : room === 'too-many'
+      ? `Saved as ${name} on this device. Your account holds as many saved games as it can (deleted ones count for six months), so it stays here.`
+      : `Saved as ${name}`;
 }
 
 /** Every saved game, newest first. */
@@ -108,8 +127,66 @@ export function readSaveFile(name: string): Promise<string | null> {
   return store.read(name);
 }
 
-export function deleteSaveFile(name: string): Promise<void> {
-  return store.remove(name);
+export async function deleteSaveFile(name: string): Promise<void> {
+  // For an account: owed to its other devices first, so that the delete
+  // is never lost; where that cannot be kept, nothing is deleted.
+  if (!fileRemoving('save', name)) return;
+  fileRemoved('save', name, await store.remove(name));
+}
+
+/** The saves as the sync sees them (net/fileSync.ts): what it writes and
+ * deletes on the account's behalf is no change of the player's to send
+ * back. */
+export const saveShelf: Shelf = {
+  kind: 'save',
+  list: () => store.scan(),
+  read: name => store.read(name),
+  write: (name, data) => store.write(name, data),
+  remove: name => store.remove(name),
+  meta: head => {
+    const meta = readSaveMeta(head);
+    return meta ? JSON.stringify(meta) : null;
+  },
+};
+
+/** The guest's saves on this device (net/guestData.ts). */
+const guestStore = createFileStore(['saves']);
+
+/** Unread (a failure of the moment) counts as having some: the question
+ * is asked, and its answer finds out. */
+export async function guestHasSaves(): Promise<boolean> {
+  return (await guestStore.scan())?.length !== 0;
+}
+
+/** Copy every guest save into this page's account, each as a new file of
+ * its own, owed to the server. One the account already holds, the same
+ * bytes under its name or a variant of it (a copy cut short and asked
+ * again), is not copied twice; a different save of the same name is.
+ * Answers how many could not be copied, or 1 where the saves on
+ * either side could not be read. */
+export async function copyGuestSaves(): Promise<number> {
+  const mine = await store.scan();
+  const theirs = await guestStore.scan();
+  // Unread, either side: none copied, so the question stays open.
+  if (!mine || !theirs) return 1;
+  let failed = 0;
+  const have = mine.map(f => f.name);
+  for (const {name} of theirs) {
+    const data = await guestStore.read(name);
+    if (data === null) {
+      failed++;
+      continue;
+    }
+    const copies = have.filter(n => n === name || n.startsWith(`${name} (`));
+    let copied = false;
+    for (const n of copies)
+      if ((await store.read(n)) === data) {
+        copied = true;
+        break;
+      }
+    if (!copied && (await saveGameFile(name, data)) === null) failed++;
+  }
+  return failed;
 }
 
 /**

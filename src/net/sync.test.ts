@@ -77,6 +77,10 @@ class Server {
       };
       return Response.json(body);
     }
+    if (url.startsWith('/api/files?')) {
+      // No saved games: their sync has its own tests (fileSync.test.ts).
+      return Response.json({rows: [], seq: 0, more: false});
+    }
     if (url === '/api/campaign') {
       const body: CampaignBody = {
         missions: [...this.missions].map(mission => ({mission, doneAt: 1})),
@@ -550,8 +554,10 @@ describe('another tab of this browser', () => {
       `PUT /api/settings/${VIEW}`,
       'GET /api/settings',
       'GET /api/campaign',
+      'GET /api/files?since=0',
       'GET /api/settings',
       'GET /api/campaign',
+      'GET /api/files?since=0',
     ]);
   });
 
@@ -624,7 +630,7 @@ describe('a guest', () => {
     expect(await p.sync.syncNow()).toBe('stopped');
     p.sync.startSync();
     expect(server.asked).toEqual([]);
-    expect(p.guest.guestDataOffered()).toBe(false);
+    expect(await p.guest.guestDataOffered()).toBeNull();
   });
 
   it('is not the account: an account’s page reads its own keys only', async () => {
@@ -655,7 +661,11 @@ describe('when it syncs', () => {
     const p = await page(server);
     p.sync.startSync();
     await vi.advanceTimersByTimeAsync(0);
-    expect(server.asked).toEqual(['GET /api/settings', 'GET /api/campaign']);
+    expect(server.asked).toEqual([
+      'GET /api/settings',
+      'GET /api/campaign',
+      'GET /api/files?since=0',
+    ]);
 
     server.asked = [];
     p.view.changeViewSettings({look: 'print'});
@@ -667,6 +677,7 @@ describe('when it syncs', () => {
       `PUT /api/settings/${VIEW}`,
       'GET /api/settings',
       'GET /api/campaign',
+      'GET /api/files?since=0',
     ]);
 
     server.asked = [];
@@ -793,7 +804,11 @@ describe('when it syncs', () => {
     vi.stubGlobal('fetch', vi.fn(server.fetch));
     p.online();
     await vi.waitFor(() =>
-      expect(server.asked).toEqual(['GET /api/settings', 'GET /api/campaign']),
+      expect(server.asked).toEqual([
+        'GET /api/settings',
+        'GET /api/campaign',
+        'GET /api/files?since=0',
+      ]),
     );
   });
 });
@@ -811,9 +826,14 @@ describe('a guest’s data at the first sign-in', () => {
 
   it('is offered once, and kept: copied into the account, then uploaded', async () => {
     const {server, p} = await withGuestData();
-    expect(p.guest.guestDataOffered()).toBe(true);
-    expect(p.guest.answerGuestData(true)).toBe(true);
-    expect(p.guest.guestDataOffered()).toBe(false);
+    expect(await p.guest.guestDataOffered()).toEqual({
+      play: true,
+      saves: false,
+    });
+    expect(
+      await p.guest.answerGuestData(true, {play: true, saves: false}),
+    ).toBe(true);
+    expect(await p.guest.guestDataOffered()).toBeNull();
     expect(p.view.viewSettings()).toMatchObject({look: 'print', showFps: true});
     expect([...p.campaign.completedMissions()].sort()).toEqual([
       'lean',
@@ -834,13 +854,15 @@ describe('a guest’s data at the first sign-in', () => {
     // The guest's own copy is left as it was.
     expect(view(p.local, '')).toEqual({look: 'print', showFps: true});
     const reloaded = await page(server, p.local);
-    expect(reloaded.guest.guestDataOffered()).toBe(false);
+    expect(await reloaded.guest.guestDataOffered()).toBeNull();
   });
 
   it('declined, leaves the guest’s data and the account apart', async () => {
     const {server, p} = await withGuestData();
-    expect(p.guest.answerGuestData(false)).toBe(true);
-    expect(p.guest.guestDataOffered()).toBe(false);
+    expect(
+      await p.guest.answerGuestData(false, {play: true, saves: false}),
+    ).toBe(true);
+    expect(await p.guest.guestDataOffered()).toBeNull();
     await p.sync.syncNow();
     expect(JSON.parse(server.settings.get(VIEW)!)).toEqual({look: 'float'});
     expect([...server.missions]).toEqual(['iron']);
@@ -851,7 +873,7 @@ describe('a guest’s data at the first sign-in', () => {
 
   it('is not offered where the guest has played nothing', async () => {
     const p = await page(new Server());
-    expect(p.guest.guestDataOffered()).toBe(false);
+    expect(await p.guest.guestDataOffered()).toBeNull();
   });
 
   it('never offers another account’s data', async () => {
@@ -859,6 +881,6 @@ describe('a guest’s data at the first sign-in', () => {
     local.setItem(`u:a1:${VIEW}`, JSON.stringify({look: 'print'}));
     local.setItem('u:a1:sengoku-campaign', '["valley"]');
     const p = await page(new Server(), local);
-    expect(p.guest.guestDataOffered()).toBe(false);
+    expect(await p.guest.guestDataOffered()).toBeNull();
   });
 });

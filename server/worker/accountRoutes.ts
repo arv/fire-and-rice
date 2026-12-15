@@ -10,6 +10,7 @@
  *   PUT  /api/me/name            change the display name
  *   GET  /api/me/avatar          the player's picture, copied from Google
  *   /api/settings, /api/campaign settings and progress (syncRoutes.ts)
+ *   /api/files                   saved games and replays (fileRoutes.ts)
  *
  * Every state-changing request must come from a page of this site: its
  * Origin is checked, which with the SameSite=Lax cookie leaves a forged
@@ -32,6 +33,7 @@ import {
   type Random,
 } from './accounts.ts';
 import {avatarPath, avatarResponse, refreshAvatar} from './avatar.ts';
+import {fileRoute, type FileEnv} from './fileRoutes.ts';
 import {
   clearOauthCookie,
   finishGoogle,
@@ -53,7 +55,7 @@ import {
 import {syncRoute} from './syncRoutes.ts';
 
 /** What the routes need of the Worker's env (cloudflare.config.ts). */
-export interface AccountEnv {
+export interface AccountEnv extends FileEnv {
   DB: D1Database;
   GOOGLE_CLIENT_ID: string;
   /** Unset until the secret is put: then nobody can sign in. */
@@ -301,7 +303,9 @@ export async function accountRoute(
   }
 
   return (
-    (await syncRoute(request, db, now)) ?? json({error: 'no such route'}, 404)
+    (await syncRoute(request, db, now)) ??
+    (await fileRoute(request, env, now)) ??
+    json({error: 'no such route'}, 404)
   );
 }
 

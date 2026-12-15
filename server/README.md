@@ -119,6 +119,13 @@ GOOGLE_CLIENT_ID=…apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=…
 ```
 
+Signed-in players' saved games live in the R2 bucket `fire-and-rice-files`
+(`FILES`), which is made by hand once, from the repository root:
+
+```sh
+pnpm --dir server exec cf r2 buckets create --name fire-and-rice-files
+```
+
 `pnpm --dir server worker` runs cf dev with `--local-upstream
 localhost:8787`: otherwise the Worker sees its requests as
 `http://fireandrice.app`, and Google would be sent back there instead of to

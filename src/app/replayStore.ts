@@ -96,8 +96,8 @@ export function readReplayFile(name: string): Promise<string | null> {
   return store.read(name);
 }
 
-export function deleteReplayFile(name: string): Promise<void> {
-  return store.remove(name);
+export async function deleteReplayFile(name: string): Promise<void> {
+  await store.remove(name);
 }
 
 /** Where a finished match was kept, and the address that plays it. */

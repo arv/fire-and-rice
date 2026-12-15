@@ -10,6 +10,7 @@ import {LESSON_DEFS, MISSION_DEFS} from '../../src/sim/defs/missions.ts';
 import {accountRoute, type AccountEnv} from './accountRoutes.ts';
 import {SESSION_COOKIE, createSession} from './session.ts';
 import {TestD1} from './testD1.ts';
+import {TestR2} from './testR2.ts';
 
 const ORIGIN = 'https://fireandrice.app';
 const T0 = Date.UTC(2026, 11, 14, 12);
@@ -27,6 +28,8 @@ async function setUp(): Promise<{
     DB: db.d1,
     GOOGLE_CLIENT_ID: 'client',
     NAME_LIMIT: {limit: async () => ({success: true})},
+    FILES: new TestR2().bucket,
+    UPLOAD_LIMIT: {limit: async () => ({success: true})},
   };
   const player = async (id: string) => {
     db.sqlite
