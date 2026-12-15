@@ -18,7 +18,7 @@
  * Every step is safe to run again after any failure: each acts only on
  * what it finds left, and one that fails leaves the rest to run.
  */
-import {fileKey} from '../../src/protocol/files.ts';
+import {fileKey, type FileKind} from '../../src/protocol/files.ts';
 import {
   finishDelete,
   settleUpload,
@@ -69,7 +69,7 @@ export async function cleanFiles(env: CleanupEnv, now: number): Promise<void> {
       .bind(now - ABANDONED_MS, BATCH)
       .all<{
         user: string;
-        kind: 'save';
+        kind: FileKind;
         id: string;
         hash: string;
         size: number;
@@ -91,7 +91,7 @@ export async function cleanFiles(env: CleanupEnv, now: number): Promise<void> {
         "SELECT user_id AS user, kind, id FROM files WHERE state = 'deleting' AND state <> 'ready' LIMIT ?",
       )
       .bind(BATCH)
-      .all<{user: string; kind: 'save'; id: string}>();
+      .all<{user: string; kind: FileKind; id: string}>();
     for (const row of results)
       await step(`delete ${row.id}`, () => finishDelete(db, env.FILES, row));
   });
@@ -160,7 +160,7 @@ async function sweep(
       const {results} = await db
         .prepare('SELECT kind, id FROM files WHERE user_id = ?')
         .bind(user)
-        .all<{kind: 'save'; id: string}>();
+        .all<{kind: FileKind; id: string}>();
       const known = new Set(results.map(r => fileKey(user, r.kind, r.id)));
       const orphans = keys.filter(key => !known.has(key));
       if (orphans.length) await env.FILES.delete(orphans);
