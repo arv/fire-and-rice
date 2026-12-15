@@ -24,6 +24,7 @@ import {
 } from '../net/fileIndex';
 import {
   createFileStore,
+  nameOfItsOwn,
   stampName,
   HEAD_BYTES,
   type ImportResult,
@@ -156,12 +157,20 @@ export const saveShelf: Shelf = {
 /** The guest's saves on this device (net/guestData.ts). */
 const guestStore = createFileStore(['saves']);
 
+/** The guest's saves on this device, or null where they cannot be listed.
+ * A file under a name no build writes (put there by hand, say) is left
+ * out: this build can never read it, so it is neither offered nor owed. */
+async function guestSaves(): Promise<StoredFileInfo[] | null> {
+  const saves = await guestStore.scan();
+  return saves && saves.filter(({name}) => guestStore.validName(name));
+}
+
 /** Whether the guest has saves on this device; null where they cannot be
  * read (storage denied, a failure of the moment, or one the browser will
  * not open, which a listing shows empty, as it does an empty file), which
  * neither offers them nor answers for them. */
 export async function guestHasSaves(): Promise<boolean | null> {
-  const saves = await guestStore.scan();
+  const saves = await guestSaves();
   if (!saves) return null;
   for (const {name, size} of saves)
     if (size === 0 && (await guestStore.read(name)) === null) return null;
@@ -176,7 +185,7 @@ export async function guestHasSaves(): Promise<boolean | null> {
  * either side could not be read. */
 export async function copyGuestSaves(): Promise<number> {
   const mine = await store.scan();
-  const theirs = await guestStore.scan();
+  const theirs = await guestSaves();
   // Unread, either side: none copied, so the question stays open.
   if (!mine || !theirs) return 1;
   let failed = 0;
@@ -187,14 +196,26 @@ export async function copyGuestSaves(): Promise<number> {
       failed++;
       continue;
     }
-    const copies = have.filter(n => n === name || n.startsWith(`${name} (`));
+    // Under its name, a variant of it, or a name of its own (below).
+    const own = nameOfItsOwn(name, '');
+    const copies = have.filter(
+      n => n === name || n.startsWith(`${name} (`) || n.startsWith(own),
+    );
     let copied = false;
     for (const n of copies)
       if ((await store.read(n)) === data) {
         copied = true;
         break;
       }
-    if (!copied && (await saveGameFile(name, data)) === null) failed++;
+    // Where its name and the free variants are taken, or it is too long
+    // to take a suffix: a name of its own, as a download gets.
+    if (
+      !copied &&
+      (await saveGameFile(name, data)) === null &&
+      (await saveGameFile(nameOfItsOwn(name, crypto.randomUUID()), data)) ===
+        null
+    )
+      failed++;
   }
   return failed;
 }
