@@ -318,8 +318,7 @@
   }
 
   /* A row in a list (a soldier's order, a smith's good, a market's good):
-     words, not a key. Under the pointer it
-     is washed with the lit slate. */
+     words, not a key. Under the pointer it is washed with the lit slate. */
   :where(.orders, .targets, .sales, .buys) button:where(:not(.info)),
   .sale {
     min-height: 0;
@@ -356,7 +355,8 @@
     border: 1px dashed var(--faint);
   }
 
-  /* A stepper is its sign alone. */
+  /* A stepper is its sign alone; one that cannot be pressed is faded
+     (people.css). */
   .step {
     justify-content: center;
     width: 24px;
@@ -367,10 +367,6 @@
     background: none;
     border-color: transparent;
     box-shadow: none;
-
-    &[aria-disabled='true'] {
-      color: var(--faint);
-    }
   }
 
   /* A market's two sides: the open one is vermilion. */

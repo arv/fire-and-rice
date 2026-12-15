@@ -32,7 +32,7 @@ wears them, so they take no room and move nothing. Two things follow:
 
 | Token | Worn by | What it is |
 |---|---|---|
-| `--frame` | The panels over the map that are not slates (the top bar, the build fan, the minimap and what is selected are), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
+| `--frame` | The panels over the map that are not slates (the top bar, the build fan, the minimap, what is selected, the orders, the army and the groups are), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
 | `--mount` | What lies over everything: windows, dialogs, the policy sheet | The same, with a band of indigo brocade in shippo (the seven treasures) between gilt lines. All 14px hang outside, so nothing inside can cover it |
 | `--deckle` | Paper | The torn edge of a handmade sheet. `deckle.svg` was drawn by a throwaway script, not by hand: every side is the same ragged line, turned, starting and ending at one depth so that the sides tile. The rim is one flat colour and the sheet is not, so the rim stops at the sheet's box and thins to nothing over the 2px inside it: no line where they meet. The paper's `background-origin` is `border-box` for the same reason |
 | `--brush` | A building's name (under it), a section's head (beside it) | A rule drawn with a brush: pressed down at the left, lifted as it goes |
@@ -304,8 +304,9 @@ from the slate mock-up). Its sizes are the HUD's own pixels, before
 
 ## What is selected
 
-The panel for a selected building is one slate in every look (`src/ui/buildingPanel.css`; Erik,
-2026-12-15: "Do the selected building slate look too"), after the top bar.
+The panel for a selected building is one slate in every look
+(`src/ui/buildingPanel.css`; Erik, 2026-12-15: "Do the selected building
+slate look too"), after the top bar.
 
 - Slate, an ink edge and a pale line inside it, a soft shadow. Its name is
   in Shippori Mincho B1 with a hairline under it; a section's head, and a
@@ -317,9 +318,8 @@ The panel for a selected building is one slate in every look (`src/ui/buildingPa
 - Its keys (pause, demolish, the upgrades, an order) are a lighter slate with
   an ink edge, lighter still under the pointer; a key that is on, such as
   keeping the garrisons full, is vermilion. A row in a list (a soldier's
-  order, a smith's good, a market's good) is
-  words, washed with the lit slate under the pointer. A market's open side is
-  vermilion.
+  order, a smith's good, a market's good) is words, washed with the lit slate
+  under the pointer. A market's open side is vermilion.
 - Its inks are the theme's tokens, set again on the panel, so that what it
   holds takes them without rules of its own. The sheet is loaded after the
   looks' sheets and names the panel as closely as their rules, so that it
