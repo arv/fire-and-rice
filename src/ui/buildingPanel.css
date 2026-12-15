@@ -236,8 +236,9 @@
 
   /* ——— Keys ———
    * A lighter slate with an ink edge; under the pointer lighter still.
-   * Vermilion, with a pale line inside it, is on. */
-  button:where(:not(.info)) {
+   * Vermilion, with a pale line inside it, is on. A row in a list keeps
+   * its own size (below, hud.css). */
+  button:where(:not(.info, .sale, .faces *)) {
     gap: 7px;
     min-height: 30px;
     padding: 0 12px;
@@ -287,7 +288,7 @@
     }
   }
 
-  button.locked {
+  .actions button.locked {
     color: var(--faint);
     border-color: var(--slate-ink);
   }
@@ -323,7 +324,10 @@
   :where(.orders, .targets, .sales, .buys, .faces) button:where(:not(.info)),
   .sale {
     min-height: 0;
+    font-weight: 600;
     background: none;
+    border-radius: 4px;
+    text-shadow: none;
     border-color: transparent;
     box-shadow: none;
 
@@ -428,5 +432,16 @@
   .faces .bar {
     height: 5px;
     margin-inline: 6px;
+  }
+}
+
+/* A finger's keys keep the full tap size (hud.css). */
+.hud[data-touch] .side .building-panel.panel {
+  button:where(:not(.info)) {
+    min-height: var(--tap);
+  }
+
+  .step {
+    min-width: var(--tap);
   }
 }
