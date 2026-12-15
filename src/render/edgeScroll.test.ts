@@ -103,7 +103,7 @@ function fire(on: EventTarget, type: string, fields: object = {}): void {
 const element = (inInterface: boolean, topBar = false): object => ({
   closest: (selector: string) =>
     (inInterface && selector === '#ui, #menu') ||
-    (topBar && selector === '.topbar')
+    (topBar && selector.split(', ').includes('.topbar'))
       ? {}
       : null,
 });
@@ -195,6 +195,20 @@ describe('watchEdges', () => {
     expect(push()).toEqual({x: 1, z: 0});
     // Where its figures and buttons begin, the bar is being reached for.
     moveTo(page, W / 2, EDGE_CLAIM_PX, {target: bar});
+    expect(push()).toBeNull();
+  });
+
+  it('pushes through the build fan in the corner it fills', () => {
+    const fan = {
+      closest: (selector: string) =>
+        selector === '#ui, #menu' || selector.split(', ').includes('.build-fan')
+          ? {}
+          : null,
+    };
+    moveTo(page, 0, H - 1, {target: fan});
+    expect(push()).toEqual({x: -1, z: 1});
+    // Clear of the edge it is the fan's, and nothing scrolls.
+    moveTo(page, EDGE_CLAIM_PX, H - 1 - EDGE_CLAIM_PX, {target: fan});
     expect(push()).toBeNull();
   });
 
