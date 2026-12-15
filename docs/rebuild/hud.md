@@ -224,7 +224,8 @@ The build menu is a fan in the screen's lower left corner (`src/ui/BuildFan.tsx`
 - A vermilion seal with a hammer sits on the corner, 8px in. It opens a ring
   of the five categories, icons alone. A category opens a second ring of its
   buildings, each a blade with its name; pressed again it folds them away.
-  The menu opens with the buildings folded.
+  The menu first opens with the buildings folded, and after that as it was
+  left: a category stays open through a pick.
 - The blade under the pointer turns vermilion and, once the pointer rests,
   grows a head past its tip: the name, the chord's keys, a line or two on
   what the building does (Erik, 2026-12-15: "Shorten descriptions"; the
