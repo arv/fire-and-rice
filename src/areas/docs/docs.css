@@ -1,6 +1,6 @@
 /*
- * The guide (docsScreen.tsx). A lacquer bar and side list around a sheet of
- * paper to read on, in the materials every screen shares (ui/theme.css).
+ * The guide (docsScreen.tsx). A slate bar and side list around a sheet of
+ * paper to read on (the look is at the foot of this sheet).
  * Everything is under #docs, so nothing here reaches the game. The page
  * undoes two of the game's globals: index.html locks the document's
  * overflow and selection because a game owns its gestures, and this is a
@@ -66,11 +66,6 @@
     gap: 8px 16px;
     padding: calc(10px + env(safe-area-inset-top)) var(--gutter-right) 10px
       var(--gutter-left);
-    background: var(--gloss), var(--speck), var(--lacquer-solid);
-    border-bottom: 1px solid var(--edge);
-    box-shadow:
-      inset 0 -2px 0 -1px var(--brass),
-      0 4px 14px rgb(0 0 0 / 0.5);
 
     & .nobori {
       display: none;
@@ -552,134 +547,122 @@
 }
 
 /* -------------------------------------------------------------- look */
-/* A warm shade for a ground, a banner and the name in gilt at the head,
- * the words in cream, and what is read on a lacquer board in a
- * gilt-cornered frame. What is open, or under the pointer, is vermilion
- * lacquer. */
+/* The slate look (docs/rebuild/hud.md), as the start menu wears it
+ * (ui/menu-slate.css): slate for the ground, the bar and the side list,
+ * written in pale; what is read is a sheet of washi in an ink edge, printed
+ * in ink in the menu's serif. A card is ruled in ink with its corners
+ * scooped out. What is open, or under the pointer, is a block of vermilion,
+ * the one accent. Nothing moves. */
 #docs {
-  background:
-    linear-gradient(rgb(30 12 20 / 0.5), transparent 35%) fixed,
-    var(--speck) fixed,
-    linear-gradient(rgb(26 19 15), rgb(16 11 8)) fixed;
-  font-weight: 600;
+  --slate: #2b3547;
+  --slate-dark: #252d3c;
+  --slate-ink: #161b26;
+  --pale-line: rgb(239 227 203 / 0.85);
+  --vermilion: #b4472a;
+  --on-block: #fbecd4;
+  --ink: #f3e8c8;
+  --faint: #b6bcc8;
+  --title: #f8edcb;
+  --gold: #ffd27a;
+  --warn: #ff9a6a;
+  --line: rgb(239 227 203 / 0.22);
+  --edge: var(--slate-ink);
+  --well: var(--slate-ink);
+  --radius: 2px;
+  --serif: 'Shippori Mincho B1', Georgia, serif;
+  --display: var(--serif);
+  --text: var(--serif);
+  /* Ink on the paper, and what else is printed there. */
+  --paper-ink: #1d2433;
+  --paper-faint: #5a6478;
+  --paper-line: rgb(29 36 51 / 0.3);
+  --paper-danger: var(--vermilion);
+  --paper-warn: #8a3a12;
+  --paper-good: #3a6126;
+  --ruled: 1.5px solid var(--paper-ink);
+
+  background: var(--slate-dark);
+  font-size: 16px;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  scrollbar-color: rgb(239 227 203 / 0.35) transparent;
 
   & :focus-visible {
-    outline-color: var(--warn);
+    outline-color: var(--ink);
+  }
+  & main :focus-visible {
+    outline-color: var(--paper-ink);
   }
 
-  /* The head: the menu's banner and its name, on the same shade. */
+  /* The bar: a slate from side to side, its ink edge and pale line under
+     it. */
   & .docs-head {
-    background:
-      linear-gradient(rgb(30 12 20 / 0.5), transparent 35%) fixed,
-      linear-gradient(rgb(26 19 15 / 0.94), rgb(20 14 10 / 0.94));
-    backdrop-filter: blur(6px);
-    padding-block: 14px 12px;
+    padding-block: calc(12px + env(safe-area-inset-top)) 12px;
+    background: var(--slate);
+    border-bottom: 3px solid var(--slate-ink);
     box-shadow:
-      inset 0 -1px 0 var(--brass),
-      0 6px 16px rgb(0 0 0 / 0.5);
+      inset 0 -1.5px 0 var(--pale-line),
+      0 3px 5px rgb(0 0 0 / 0.5);
 
     & .kicker {
       display: inline-flex;
       align-items: center;
-      gap: 16px;
-      font-size: 26px;
-      color: var(--gilt);
-      text-shadow:
-        0 2px 0 #6b4a1c,
-        0 4px 14px rgb(0 0 0 / 0.65);
+      gap: 12px;
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--title);
+      text-shadow: none;
     }
 
-    /* The menu's war banner, small: indigo cloth on a rod capped in gilt,
-       laced to its pole. */
+    /* The name written down a seal of vermilion, a pale line inside it. */
     & .nobori {
       display: block;
-      position: relative;
-      margin: 4px 0 0 4px;
-      padding: 6px 5px 8px;
+      padding: 5px;
       writing-mode: vertical-rl;
       font-family: var(--brushed);
-      font-size: 19px;
+      font-size: 16px;
       line-height: 1;
-      letter-spacing: 0.08em;
-      color: #fbf4e2;
-      text-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
-      background:
-        linear-gradient(
-          90deg,
-          rgb(0 0 0 / 0.28),
-          transparent 18%,
-          rgb(255 255 255 / 0.07) 55%,
-          rgb(0 0 0 / 0.22)
-        ),
-        var(--fibre), #223d78;
-      box-shadow: 0 3px 8px rgb(0 0 0 / 0.55);
-
-      &::before,
-      &::after {
-        content: '';
-        position: absolute;
-        border-radius: 2px;
-        box-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
-      }
-      &::before {
-        inset: -3px -4px auto -5px;
-        height: 3px;
-        background: linear-gradient(
-          90deg,
-          var(--gilt) 2px,
-          #17100b 2px calc(100% - 2px),
-          var(--gilt) calc(100% - 2px)
-        );
-      }
-      &::after {
-        inset: -6px auto -9px -4px;
-        width: 3px;
-        background:
-          repeating-linear-gradient(
-            transparent 0 6px,
-            #fbf4e2 6px 7.5px,
-            transparent 7.5px 12px
-          ),
-          linear-gradient(90deg, #3a2a1e, #17100b);
-      }
+      color: var(--on-block);
+      background: var(--vermilion);
+      box-shadow:
+        0 0 0 1.5px var(--slate-ink),
+        inset 0 0 0 1.5px rgb(251 236 212 / 0.6);
     }
 
     & .back {
-      color: var(--gilt);
+      color: var(--ink);
       font-size: 15px;
     }
   }
 
-  /* The look-up box: a well cut into the lacquer, as the menu's fields. */
+  /* The look-up box: a well cut into the slate. */
   & .search input {
+    font-family: var(--text);
     font-size: 15px;
-    background: var(--well);
-    border-color: var(--edge);
-    box-shadow:
-      inset 0 2px 3px rgb(0 0 0 / 0.55),
-      0 1px 0 rgb(255 224 176 / 0.1);
+    border-color: rgb(239 227 203 / 0.5);
+    border-radius: 0;
   }
 
-  /* The side list: cream on the shade, the open page in vermilion. */
+  /* The side list: pale on the slate, the open page a block of vermilion. */
   & .side {
     font-size: 15px;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
 
     & a {
-      border-radius: var(--radius);
+      border-radius: 5px;
+      corner-shape: scoop;
+
       &:hover {
         color: var(--ink);
-        background: rgb(255 226 180 / 0.07);
+        background: rgb(239 227 203 / 0.12);
       }
     }
     & .head {
-      font-family: var(--display);
-      font-weight: 400;
+      font-weight: 800;
       color: var(--title);
     }
     & a[aria-current='page'] {
-      color: var(--on-accent);
-      background: var(--gloss), var(--sealed);
+      color: var(--on-block);
+      background: var(--vermilion);
     }
 
     @media (width < 860px) {
@@ -689,95 +672,128 @@
     }
 
     @media (min-width: 860px) {
-      top: 86px;
-      max-height: calc(100dvh - 86px);
+      top: 84px;
+      max-height: calc(100dvh - 84px);
 
+      /* A section's name, marked off by a stroke of vermilion as the
+         menu's ways in are. */
       & .head {
-        padding: 2px 10px;
+        position: relative;
+        padding: 2px 0 2px 14px;
         font-size: 19px;
+
+        &::before {
+          content: '';
+          position: absolute;
+          left: 2px;
+          top: 7px;
+          bottom: 7px;
+          width: 3px;
+          background: var(--vermilion);
+        }
+        &[aria-current='page']::before {
+          background: currentcolor;
+        }
       }
       & .head.topics[aria-current='page'] {
         color: var(--title);
         background: none;
+
+        &::before {
+          background: var(--vermilion);
+        }
       }
       & a:not(.head) {
         margin-right: 8px;
-        padding: 2px 10px 2px 18px;
+        padding: 2px 10px 2px 14px;
         border-left: 0;
+        font-weight: 600;
       }
     }
   }
 
-  /* What is read: a lacquer board in the gilt-cornered frame, written in
-     cream. The paper's inks are the lacquer's here. */
+  /* What is read: the sheet of washi the settings are written on
+     (ui/settingsDialog.css), in an ink edge. */
   & main {
-    --paper-ink: var(--ink);
-    --paper-faint: var(--faint);
-    --paper-line: var(--line);
-    --paper-danger: var(--gold);
-    --paper-warn: var(--gold);
-    --paper-good: var(--leaf);
-    background: var(--gloss), var(--speck), var(--lacquer-solid);
-    border: 1px solid var(--edge);
-    border-image: var(--frame);
-    border-radius: 0;
-    box-shadow: 0 5px 16px rgb(0 0 0 / 0.5);
+    --faint: var(--paper-faint);
+    --line: var(--paper-line);
+    background:
+      linear-gradient(rgb(248 230 197 / 0.84), rgb(244 220 182 / 0.84)),
+      url('../../ui/art/slate/paper.svg') 0 0 / 720px 480px,
+      linear-gradient(#f7e4c2, #f1d8b0);
+    box-shadow:
+      0 0 0 3px var(--slate-ink),
+      0 3px 8px 3px rgb(0 0 0 / 0.5);
+
+    @media (min-width: 860px) {
+      border-radius: 6px;
+    }
 
     & :is(h1, h2, h3) {
-      color: var(--title);
-      text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
-    }
-    & h2 {
-      border-bottom-color: var(--line);
+      font-weight: 800;
     }
   }
 
-  /* The page's name in gilt, lit from above, as the menu's is. */
+  /* The page's name, with the menu's vermilion rule under it. */
   & .page-head {
     & h1 {
+      position: relative;
+      width: fit-content;
+      margin-bottom: 22px;
       font-size: 40px;
-      color: var(--gilt);
-      text-shadow:
-        0 2px 0 #6b4a1c,
-        0 4px 14px rgb(0 0 0 / 0.65);
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 -12px;
+        border-top: 3px solid var(--vermilion);
+      }
     }
     & .kicker {
-      color: var(--brass);
+      color: var(--vermilion);
+      font-weight: 800;
     }
   }
 
-  /* A card is the menu's way in: lacquer in the frame, vermilion under the
-     pointer. */
+  /* A card is ruled in ink, its corners scooped out; a block of vermilion
+     under the pointer. */
   & :is(.card, .choice) {
-    background: var(--gloss), var(--speck), var(--lacquer);
-    border: 1px solid var(--edge);
-    border-image: var(--frame);
-    /* The frame's corners at the size of a small card, not a way in. */
-    border-image-width: 16px;
-    border-image-outset: 2px;
-    border-radius: 0;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.45);
+    background: none;
+    border: var(--ruled);
+    border-radius: 9px;
+    corner-shape: scoop;
   }
   & .card {
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+    transition: none;
+
+    & strong {
+      font-weight: 800;
+    }
 
     &:hover,
     &:focus-visible {
-      --paper-ink: var(--on-accent);
-      --paper-faint: var(--on-accent);
-      color: var(--on-accent);
-      background: var(--gloss), var(--sealed);
-      border-color: var(--edge);
+      --paper-ink: var(--on-block);
+      --paper-faint: var(--on-block);
+      --faint: var(--on-block);
+      color: var(--on-block);
+      background: var(--vermilion);
+      border-color: #1d2433;
     }
   }
 
   & table tr:target {
-    background: rgb(185 65 42 / 0.3);
+    background: rgb(180 71 42 / 0.14);
   }
 
+  /* A picture is set in the sheet in an ink line. */
   & :is(.diorama, .good-hero > .icon) {
-    background: rgb(0 0 0 / 0.3);
-    border-color: var(--edge);
+    background: rgb(29 36 51 / 0.06);
+    border: var(--ruled);
+    border-radius: 0;
+  }
+
+  & .history h2 + p::first-letter {
+    font-weight: 800;
   }
 }
 

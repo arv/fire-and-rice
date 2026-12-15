@@ -1,10 +1,37 @@
-/* The map editor's panels. #ui takes no pointer events: each panel opts in. */
+/* The map editor's panels, in the slate look (docs/rebuild/hud.md): a panel
+ * is a slate of the match (hud.css): slate, an ink edge, a pale line inside
+ * it. A key is lit slate; what is chosen, and the one to press, is
+ * vermilion; the question asked is a sheet of washi, as the settings are.
+ * #ui takes no pointer events: each panel opts in. */
 .editor {
+  --slate: #2b3547;
+  --slate-lit: #3a4760;
+  --slate-dark: #252d3c;
+  --slate-ink: #161b26;
+  --pale-line: rgb(239 227 203 / 0.85);
+  --hair: rgb(239 227 203 / 0.22);
+  --vermilion: #b4472a;
+  /* The base theme's names (theme.css), so that what is shared with the
+     other screens (a seal, a title, a focus ring) is in slate's inks. */
+  --ink: #f3e8c8;
+  --faint: #b6bcc8;
+  --title: #f8edcb;
+  --gold: #ffd27a;
+  --warn: #ff9a6a;
+  --line: var(--hair);
+  --edge: var(--slate-ink);
+  --well: var(--slate-ink);
+  --accent: var(--vermilion);
+  --on-accent: #fbecd4;
+  --radius: 2px;
+  --display: 'Shippori Mincho B1', Georgia, serif;
+  --label: 'Fira Sans Condensed', var(--text);
+
   position: absolute;
   inset: 0;
   color: var(--ink);
   font: 600 13px/1.4 var(--text);
-  scrollbar-color: var(--line) transparent;
+  scrollbar-color: var(--hair) transparent;
 
   aside {
     position: absolute;
@@ -16,11 +43,12 @@
     flex-direction: column;
     gap: 8px;
     padding: 10px;
-    /* Lacquer in the frame, as a panel of the match is (theme.css). */
-    background: var(--gloss), var(--speck), var(--lacquer);
-    border: 1px solid var(--edge);
-    border-image: var(--frame);
-    box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
+    background: var(--slate);
+    border: 3px solid var(--slate-ink);
+    border-radius: 9px;
+    box-shadow:
+      inset 0 0 0 1.5px var(--pale-line),
+      0 3px 5px rgb(0 0 0 / 0.5);
     pointer-events: auto;
     scrollbar-width: thin;
   }
@@ -41,47 +69,79 @@
     margin: 0;
   }
 
+  /* The panel's name, a stroke of vermilion under it. */
   h2 {
-    font-size: 18px;
+    padding-bottom: 5px;
+    font-size: 19px;
+    font-weight: 800;
     line-height: 1.15;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+    border-bottom: 2px solid var(--vermilion);
   }
 
-  /* A section's head, its rule brushed out beside it. */
+  /* A section's head, in the labels' capitals, a hairline drawn out beside
+     it. */
   h3 {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
+    font-family: var(--label);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
-    color: var(--brass);
+    color: var(--faint);
     margin-bottom: 3px;
 
     &::after {
       content: '';
       flex: 1;
-      height: 4px;
-      background: var(--brush) 0 / 100% 100% no-repeat;
-      opacity: 0.6;
+      height: 1px;
+      background: var(--hair);
     }
   }
 
-  /* Buttons are cedar boards (theme.css), a little smaller here, their
-     words in the middle. */
+  /* A key: lit slate with a hairline round it, a little smaller here than
+     the base theme's (theme.css), its words in the middle. */
   button {
     justify-content: center;
     padding: 3px 8px;
   }
 
-  /* A field is a well cut into the lacquer. */
+  button:where(:not(.info)),
+  input::file-selector-button {
+    background: var(--slate-lit);
+    border: 1px solid var(--hair);
+    text-shadow: none;
+  }
+
+  button:where(:not(.info, [aria-disabled='true'])):hover,
+  input:hover::file-selector-button {
+    background: #46546f;
+    border-color: var(--pale-line);
+  }
+
+  /* Chosen, and the one to press: vermilion. */
+  :is(button[aria-pressed='true'], .editor-play),
+  :is(button[aria-pressed='true'], .editor-play):where(
+      :not([aria-disabled='true'])
+    ):hover {
+    color: var(--on-accent);
+    background: var(--vermilion);
+    border-color: var(--slate-ink);
+    box-shadow: none;
+  }
+
+  .editor-play {
+    font-weight: 800;
+  }
+
+  /* A field is a well cut into the slate. */
   input,
   select,
   input::file-selector-button {
     font: inherit;
     color: inherit;
-    border: 1px solid var(--edge);
+    border: 1px solid var(--hair);
     border-radius: var(--radius);
   }
 
@@ -89,22 +149,18 @@
   select {
     padding: 3px 8px;
     background: var(--well);
-    box-shadow:
-      inset 0 2px 3px rgb(0 0 0 / 0.55),
-      0 1px 0 rgb(255 224 176 / 0.1);
   }
 
   /* The list a select opens is the system's: dark, so that the ink shows. */
   option {
     color: var(--ink);
-    background: var(--lacquer-solid);
+    background: var(--slate);
   }
 
   input::file-selector-button {
     margin-right: 8px;
     padding: 1px 8px;
     font-weight: 700;
-    background: var(--board);
     cursor: var(--cur-pointer, pointer);
   }
 
@@ -162,7 +218,7 @@
 
     input[type='range'] {
       padding: 0;
-      accent-color: var(--gilt);
+      accent-color: var(--vermilion);
       background: none;
       border: 0;
       box-shadow: none;
@@ -194,6 +250,7 @@
 
   summary {
     cursor: var(--cur-pointer, pointer);
+    font-family: var(--display);
     font-weight: 800;
     border-top: 1px solid var(--line);
     padding-top: 6px;
@@ -226,15 +283,6 @@
     color: var(--gold);
   }
 
-  /* The one to press: vermilion with a gilt edge. */
-  .editor-play,
-  .editor-play:where(:not([aria-disabled='true'])):hover {
-    font-weight: 800;
-    color: var(--on-accent);
-    background: var(--sealed);
-    border-color: var(--gilt);
-  }
-
   .editor-checks {
     margin: 0;
     padding: 0;
@@ -250,7 +298,7 @@
     }
 
     li[data-level='error'] {
-      color: #ff8a73;
+      color: var(--warn);
     }
 
     li[data-level='warning'] {
@@ -330,12 +378,12 @@
     translate: -50% 0;
     max-width: calc(100% - 580px);
     padding: 6px 14px;
-    background: var(--gloss), var(--speck), var(--lacquer);
-    border: 1px solid var(--edge);
-    border-radius: var(--radius);
+    background: var(--slate);
+    border: 2px solid var(--slate-ink);
+    border-radius: 7px;
     box-shadow:
-      inset 0 0 0 1px rgb(184 147 90 / 0.4),
-      0 5px 16px rgb(0 0 0 / 0.5);
+      inset 0 0 0 1px var(--pale-line),
+      0 3px 5px rgb(0 0 0 / 0.5);
 
     &:empty {
       display: none;
@@ -343,26 +391,63 @@
   }
 }
 
+/* The question asked: a sheet of washi in an ink line, as the settings
+ * are (settingsDialog.css), so its ink is the paper's. */
 .editor-dialog {
+  --ink: #1d2433;
+  --vermilion: #b4472a;
   max-width: 340px;
   padding: 18px 20px;
   color: var(--ink);
-  background: var(--gloss), var(--speck), var(--lacquer-solid);
-  border: 1px solid var(--edge);
-  border-image: var(--mount);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
+  font:
+    500 16px/1.4 'Shippori Mincho B1',
+    Georgia,
+    serif;
+  background:
+    linear-gradient(rgb(248 230 197 / 0.84), rgb(244 220 182 / 0.84)),
+    url('../ui/art/slate/paper.svg') 0 0 / 720px 480px,
+    linear-gradient(#f7e4c2, #f1d8b0);
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  corner-shape: scoop;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.55);
   pointer-events: auto;
 
   &::backdrop {
-    background: rgb(0 0 0 / 0.45);
+    background: rgb(10 12 24 / 0.45);
   }
 
   p {
+    margin: 0;
     outline: none;
   }
 
   .editor-row {
+    display: flex;
+    gap: 8px;
     justify-content: flex-end;
-    margin-top: 12px;
+    margin-top: 14px;
+  }
+
+  button {
+    padding: 4px 14px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--ink);
+    background: none;
+    border: 1.5px solid var(--ink);
+    border-radius: 5px;
+    corner-shape: scoop;
+    cursor: var(--cur-pointer, pointer);
+
+    &:hover {
+      color: #fbecd4;
+      background: var(--vermilion);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
   }
 }
