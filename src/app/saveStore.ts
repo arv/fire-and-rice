@@ -156,10 +156,12 @@ export const saveShelf: Shelf = {
 /** The guest's saves on this device (net/guestData.ts). */
 const guestStore = createFileStore(['saves']);
 
-/** Unread (a failure of the moment) counts as having some: the question
- * is asked, and its answer finds out. */
-export async function guestHasSaves(): Promise<boolean> {
-  return (await guestStore.scan())?.length !== 0;
+/** Whether the guest has saves on this device; null where they cannot be
+ * read (storage denied, or a failure of the moment), which neither offers
+ * them nor answers for them. */
+export async function guestHasSaves(): Promise<boolean | null> {
+  const saves = await guestStore.scan();
+  return saves && saves.length > 0;
 }
 
 /** Copy every guest save into this page's account, each as a new file of

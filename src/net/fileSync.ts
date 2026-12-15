@@ -101,6 +101,15 @@ async function removeHere(shelf: Shelf, name: string): Promise<void> {
   filesChanged();
 }
 
+/** Remove `name` for the account, if it is still the file `id` once the
+ * lock is held: one deleted here meanwhile, and maybe another saved under
+ * its name, is not the file the account deleted. */
+function removeIfStill(shelf: Shelf, name: string, id: string): Promise<void> {
+  return withFiles(shelf.kind, async () => {
+    if (entryOf(shelf.kind, name)?.id === id) await removeHere(shelf, name);
+  });
+}
+
 /** This device's files, or stop where they cannot be read: an empty list
  * from a failure would read as every file gone. */
 async function listHere(shelf: Shelf): Promise<{name: string; file: File}[]> {
@@ -188,11 +197,7 @@ async function apply(
   if (row.state === 'deleted') {
     if (here === undefined) return;
     ids.delete(row.id);
-    // Still this file once the lock is held: removed.
-    await withFiles(shelf.kind, async () => {
-      if (entryOf(shelf.kind, here)?.id === row.id)
-        await removeHere(shelf, here);
-    });
+    await removeIfStill(shelf, here, row.id);
     return;
   }
   if (here !== undefined) {
@@ -300,7 +305,7 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
         break;
       case 410:
         // Deleted in the account, from another device: deleted here too.
-        await removeHere(shelf, name);
+        await removeIfStill(shelf, name, entry.id);
         break;
       case 507:
         // No room for this one: it stays here, and the player is told. A

@@ -636,6 +636,36 @@ describe('saves between two devices', () => {
     expect(Object.keys(a.files()).sort()).toEqual(['mine.json', 'theirs.json']);
     expect(a.entry('mine')!.state).toBe('synced');
   });
+
+  it('keeps a save made under a deleted save’s name while an upload answered gone removes the old one', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    const id = a.entry('s')!.id;
+    await b.syncNow();
+    await b.remove('s');
+    await b.syncNow();
+    // A sends it again, not having heard of the delete.
+    a.use();
+    a.index.setEntry('save', 's', {id, state: 'new'});
+    a.index.setLastSeq(['save'], 1e9);
+    const other = aSave(2);
+    const remove = a.saves.saveShelf.remove.bind(a.saves.saveShelf);
+    const replacing: {done?: Promise<unknown>} = {};
+    vi.spyOn(a.saves.saveShelf, 'remove').mockImplementation(async name => {
+      // The player deletes it and saves another under its name meanwhile.
+      replacing.done ??= a.remove('s').then(() => a.save('s', other));
+      await new Promise(resolve => setTimeout(resolve, 20));
+      return remove(name);
+    });
+    await a.syncNow();
+    await replacing.done;
+    vi.restoreAllMocks();
+    expect(a.files()).toEqual({'s.json': other});
+    expect(a.entry('s')!.id).not.toBe(id);
+  });
 });
 
 describe('the quota', () => {
@@ -831,6 +861,25 @@ describe('a guest’s saves at the first sign-in', () => {
       await a.guest.answerGuestData(true, {play: false, saves: true}),
     ).toBe(true);
     busy.mockRestore();
+    expect(await a.guest.guestDataOffered()).toEqual({
+      play: false,
+      saves: true,
+    });
+  });
+
+  it('are not offered while the browser denies the files, nor answered by the rest of the offer', async () => {
+    const srv = await server();
+    const a = await device(srv, {g: aSave(4)});
+    a.use();
+    const denied = vi
+      .spyOn(navigator.storage, 'getDirectory')
+      .mockRejectedValue(new DOMException('denied', 'SecurityError'));
+    expect(await a.guest.guestDataOffered()).toBeNull();
+    // Settings and progress asked about meanwhile, and answered.
+    expect(
+      await a.guest.answerGuestData(true, {play: true, saves: false}),
+    ).toBe(true);
+    denied.mockRestore();
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,

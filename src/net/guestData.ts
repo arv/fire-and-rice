@@ -42,7 +42,7 @@ export async function guestDataOffered(): Promise<GuestOffer | null> {
     unanswered(ANSWERED) &&
     (Object.values(SETTING_KEYS).some(k => stashGet('local', k) !== null) ||
       missionsAt(CAMPAIGN_KEY).size > 0);
-  const saves = unanswered(SAVES_ANSWERED) && (await guestHasSaves());
+  const saves = unanswered(SAVES_ANSWERED) && (await guestHasSaves()) === true;
   return play || saves ? {play, saves} : null;
 }
 
@@ -68,7 +68,11 @@ export async function answerGuestData(
   }
   // A save that could not be copied keeps the saves question open, so it
   // is offered again; those copied are not copied twice (copyGuestSaves).
-  const copied = !(keep && offer.saves) || (await copyGuestSaves()) === 0;
+  // Not offered: answered only where there are none (unread, they are
+  // offered once they can be read).
+  const copied = offer.saves
+    ? !keep || (await copyGuestSaves()) === 0
+    : (await guestHasSaves()) === false;
   const answer = keep ? 'kept' : 'declined';
   // Asked about one part, the other had nothing to offer: answered too.
   return [ANSWERED, ...(copied ? [SAVES_ANSWERED] : [])].every(
