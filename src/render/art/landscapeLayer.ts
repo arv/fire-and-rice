@@ -13,7 +13,7 @@ import type {Bridge} from '../bridge.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {heightAt, WATER_SURFACE} from '../heights.ts';
 import {yearLook} from '../seasonLook.ts';
-import {swaying} from '../wind.ts';
+import {swaying, type Sway} from '../wind.ts';
 import {artDepthMaterial, artMaterial, softened} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {Butterflies} from './butterflies.ts';
@@ -57,6 +57,12 @@ const BED_SNOW = 0.55;
  * leans about a twentieth of a tile in a gust, a fern's tips a little. */
 const TREE_SWAY = {bend: 0.012, top: 3, key: 'tree'};
 const FERN_SWAY = {bend: 0.25, top: 0.4, key: 'fern'};
+/** And the pack's grass and reeds: a clump's tips lean as the meadow's own
+ * do (grassField.ts), a reed's head a little further. */
+const PLANT_SWAY: Partial<Record<PlantMode, Sway>> = {
+  grass: {bend: 0.3, top: 0.5, key: 'tuft'},
+  reed: {bend: 0.16, top: 1, key: 'reed'},
+};
 
 /** How the pack's small growth takes the year, by design. */
 function plantMode(key: string): PlantMode | null {
@@ -158,7 +164,8 @@ export class LandscapeLayer {
       if (!material) {
         const base = artMaterial(atlas, cut ? {} : {alphaTest: 0}, cut);
         seasonalPlants(base, this.season, mode);
-        material = fogged(base, fog);
+        const sway = PLANT_SWAY[mode];
+        material = fogged(sway ? swaying(base, sway) : base, fog);
         plants.set(id, material);
       }
       return material;
