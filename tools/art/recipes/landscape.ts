@@ -349,7 +349,6 @@ export const SCATTER_RECIPES = [
   // The spring's other flowers, open on the meadow in the first half of the
   // year only (src/render/seasonLook.ts).
   small('flowersWhite', 'SM_Gen_Env_Flowers_01', 0.7),
-  small('flowersPink', 'SM_Gen_Env_Flowers_04', 0.7),
   small('flowersYellow', 'SM_Gen_Env_Flowers_07', 0.7),
   // The pack's piles of fallen petals and leaves: under a tree while it is
   // shedding, and gone otherwise (the shader scales them to nothing).

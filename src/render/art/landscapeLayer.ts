@@ -23,6 +23,7 @@ import {ForgeFire} from './forgeFire.ts';
 import type {LandscapeKit} from './landscapeKit.ts';
 import {
   FOUND_STAGE,
+  isGrass,
   isOpen,
   nodesAt,
   scatterAt,
@@ -59,8 +60,7 @@ const FERN_SWAY = {bend: 0.25, top: 0.4, key: 'fern'};
 
 /** How the pack's small growth takes the year, by design. */
 function plantMode(key: string): PlantMode | null {
-  if (key === 'tuft' || key === 'tuftSmall' || key === 'tussock')
-    return 'grass';
+  if (isGrass(key)) return 'grass';
   if (key === 'reed' || key === 'reedWide') return 'reed';
   if (key.startsWith('flowers')) return 'flower';
   if (key.startsWith('litter')) return 'litter';

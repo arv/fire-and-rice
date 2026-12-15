@@ -490,8 +490,11 @@ function pickFrom(mix: Mix, r: number): string {
   return mix[mix.length - 1]![0];
 }
 
-/** The grass clumps, drawn low: knee high to the people, not waist high. */
-const GRASS: ReadonlySet<string> = new Set(['tuft', 'tuftSmall', 'tussock']);
+/** Whether a key is one of the grass clumps, which are drawn low: knee high
+ * to the people, not waist high. */
+export function isGrass(key: string): boolean {
+  return key === 'tuft' || key === 'tuftSmall' || key === 'tussock';
+}
 
 interface Growth {
   /** The chance a tile has any, in the barest and the lushest places. */
@@ -591,6 +594,8 @@ function scrub(x: number, y: number): Placed[] {
 
 /** Flowers come in drifts, here and there on the flat. */
 const FLOWER_DRIFT = 0.68;
+/** How big a flower is drawn, the smallest and the largest. */
+const FLOWER_SIZE = [1.1, 1.7] as const;
 const FLOWERS: Mix = [
   ['flowersOrange', 1],
   ['flowersPurple', 1],
@@ -643,7 +648,8 @@ function springFlowersAt(
       x: x + 0.12 + roll(x, y, 82 + n) * 0.76,
       z: y + 0.12 + roll(x, y, 83 + n) * 0.76,
       turn: roll(x, y, 84 + n) * Math.PI * 2,
-      scale: 1.1 + roll(x, y, 85 + n) * 0.6,
+      scale:
+        FLOWER_SIZE[0] + roll(x, y, 85 + n) * (FLOWER_SIZE[1] - FLOWER_SIZE[0]),
       season: {kind: SPRING_FLOWER, turn: roll(x, y, 86 + n), shade: 0.5},
     };
   });
@@ -695,7 +701,7 @@ function scatterBase(
   ) {
     return [
       {
-        ...at(0, pickFrom(FLOWERS, patchNoise(x, y, 11, 66)), 1.1, 1.7),
+        ...at(0, pickFrom(FLOWERS, patchNoise(x, y, 11, 66)), ...FLOWER_SIZE),
         season: {kind: 0, turn: roll(x, y, 67), shade: 0.5},
       },
     ];
@@ -728,7 +734,7 @@ function scatterBase(
             ...at(n, key, 0.3, 0.55),
             season: seedOf(Kind.fern, x, y, 6 + n),
           }
-        : GRASS.has(key)
+        : isGrass(key)
           ? at(n, key, 0.45, 0.8)
           : at(n, key, 0.75, 1.25),
     );
