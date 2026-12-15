@@ -3,6 +3,7 @@
  * device has its own localStorage, OPFS and modules, and the server is the
  * Worker's own routes (fileRoutes.ts) over SQLite and an in-memory R2.
  */
+import {createHash} from 'node:crypto';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {installOpfs, type OpfsMock} from '../../src/app/opfsMock.ts';
 import {envelopeSave} from '../../src/app/saveEnvelope.ts';
@@ -308,6 +309,83 @@ describe('saves between two devices', () => {
     expect(await b.syncNow()).toBe('done');
   });
 
+  it('passes over a save whose bytes are the listed ones but no file, and syncs the rest', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('bad', aSave(1));
+    await a.save('good', aSave(2));
+    await a.syncNow();
+    const junk = new TextEncoder().encode('not a zstd frame');
+    const key = fileKey(USER, 'save', a.entry('bad')!.id);
+    const hash = createHash('sha256').update(junk).digest('hex');
+    srv.r2.objects.set(key, {bytes: junk, sha256: hash});
+    srv.db.sqlite
+      .prepare("UPDATE files SET hash = ?, size = ? WHERE name = 'bad'")
+      .run(hash, junk.byteLength);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await b.syncNow()).toBe('done');
+    expect(Object.keys(b.files())).toEqual(['good.json']);
+  });
+
+  it('uploads no save still being written, and the whole one once written', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    // As the browser shows a file between its creation and its close.
+    a.use();
+    let dir = await navigator.storage.getDirectory();
+    for (const name of DIR.split('/'))
+      dir = await dir.getDirectoryHandle(name, {create: true});
+    a.opfs.put(DIR, 's.json', '');
+    expect(await a.syncNow()).toBe('done');
+    expect(srv.r2.objects.size).toBe(0);
+    expect(a.entry('s')).toBeNull();
+    const text = aSave(1);
+    a.opfs.put(DIR, 's.json', text);
+    a.index.fileWritten('save', 's');
+    expect(await a.syncNow()).toBe('done');
+    expect(a.entry('s')!.state).toBe('synced');
+    const b = await device(srv);
+    await b.syncNow();
+    expect(b.files()).toEqual({'s.json': text});
+  });
+
+  it('deletes nothing where the delete cannot be kept owed to the account', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    const set = a.local.setItem.bind(a.local);
+    a.local.setItem = (key, value) => {
+      if (key.includes('file-gone:')) throw new DOMException('full');
+      set(key, value);
+    };
+    await a.remove('s');
+    expect(Object.keys(a.files())).toEqual(['s.json']);
+    expect(a.entry('s')!.state).toBe('synced');
+  });
+
+  it('keeps a save made under a deleted save’s name while a tombstone for the old one lands', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    await b.syncNow();
+    await a.remove('s');
+    await a.syncNow();
+    const other = aSave(2);
+    srv.answered = async url => {
+      if (!url.startsWith('/api/files?')) return;
+      srv.answered = null;
+      await b.remove('s');
+      await b.save('s', other);
+      b.use();
+    };
+    expect(await b.syncNow()).toBe('done');
+    expect(b.files()).toEqual({'s.json': other});
+  });
+
   it('uploads a save once where a sync gave it its id before the save marked it', async () => {
     const srv = await server();
     const a = await device(srv);
@@ -535,6 +613,18 @@ describe('a guest’s saves at the first sign-in', () => {
       await a.guest.answerGuestData(true, {play: false, saves: true}),
     ).toBe(true);
     expect(Object.keys(a.files()).sort()).toEqual(['g.json', 'h.json']);
+  });
+
+  it('kept, are copied beside an account save of the same name that is another save', async () => {
+    const srv = await server();
+    const mine = aSave(5);
+    const a = await device(srv, {g: aSave(4)});
+    await a.save('g', mine);
+    a.use();
+    expect(
+      await a.guest.answerGuestData(true, {play: false, saves: true}),
+    ).toBe(true);
+    expect(a.files()).toEqual({'g.json': mine, 'g (2).json': aSave(4)});
   });
 
   it('kept but not copied, are offered again', async () => {

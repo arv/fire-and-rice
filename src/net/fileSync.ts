@@ -130,13 +130,19 @@ async function download(
   const res = await ask(path(shelf.kind, row.id), {}, new Set([404]));
   // Deleted since it was listed: its tombstone is in the next listing.
   if (res.status === 404) return;
-  const text = await decodeFile(
+  const decoded = await decodeFile(
     new Uint8Array(await res.arrayBuffer()),
     row.codec,
     row.hash,
   );
   // Damaged on the way: never kept, and fetched again next time.
-  if (text === null) throw new Later();
+  if ('fault' in decoded) {
+    if (decoded.fault === 'damaged') throw new Later();
+    // The bytes the account holds, and no text: passed over, as above.
+    console.warn(`[files] ${row.id}: not a file this build can read`);
+    return;
+  }
+  const text = decoded.text;
   // Where the name and its free variants are taken (or too long to take a
   // suffix), a name of its own, from its id.
   const name =
@@ -157,8 +163,11 @@ async function apply(
   const here = ids.get(row.id);
   if (row.state === 'deleted') {
     if (here === undefined) return;
-    await removeHere(shelf, here);
     ids.delete(row.id);
+    // Deleted here meanwhile, and maybe another save made under its name:
+    // that one is not the file deleted elsewhere.
+    if (entryOf(shelf.kind, here)?.id !== row.id) return;
+    await removeHere(shelf, here);
     return;
   }
   if (here !== undefined) {
@@ -219,15 +228,17 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
   let room: Room = null;
   for (const {name, file} of await listHere(shelf)) {
     let entry = entryOf(kind, name);
+    if (entry && entry.state !== 'new') continue;
+    const text = await shelf.read(name);
+    // Empty: a save still being written, which the browser shows empty
+    // until it is closed. Its write marks it once it is whole.
+    if (!text) continue;
     if (!entry) {
       // Written before it could be given an id (or by a build before
       // syncing): one now.
       entry = {id: crypto.randomUUID(), state: 'new'};
       keep(kind, name, entry);
     }
-    if (entry.state !== 'new') continue;
-    const text = await shelf.read(name);
-    if (text === null) continue;
     const {bytes, hash} = await encodeFile(text);
     const meta = shelf.meta(await file.slice(0, HEAD_BYTES).text());
     const headers: Record<string, string> = {

@@ -145,15 +145,30 @@ export function fileWritten(kind: FileKind, name: string): void {
   filesChanged();
 }
 
-/** The player deleted a file here: where it has an id, the server is owed
- * its delete, so the account's other devices delete it too. An id the
- * server never had answers 404, and the mark goes. */
-export function fileRemoved(kind: FileKind, name: string): void {
+/** The player is deleting a file here: where it has an id, the server is
+ * owed its delete, so the account's other devices delete it too. Marked
+ * before the file goes, so that no sync in between can forget it. Answers
+ * whether the delete may go ahead: not where the mark could not be kept,
+ * since the file would then come back from the account. An id the server
+ * never had answers 404, and the mark goes. */
+export function fileRemoving(kind: FileKind, name: string): boolean {
+  if (activeAccountId() === null) return true;
+  const entry = entryOf(kind, name);
+  return (
+    !entry || stashSet('local', accountKey(`${GONE}${kind}:${entry.id}`), '1')
+  );
+}
+
+/** The delete fileRemoving began is done: the file is `gone`, or the
+ * browser kept it, and then nothing is owed after all. */
+export function fileRemoved(kind: FileKind, name: string, gone: boolean): void {
   if (activeAccountId() === null) return;
   const entry = entryOf(kind, name);
-  if (!entry) return;
-  stashSet('local', accountKey(`${GONE}${kind}:${entry.id}`), '1');
-  setEntry(kind, name, null);
+  if (!gone) {
+    if (entry) deleteTaken(kind, entry.id);
+    return;
+  }
+  if (entry) setEntry(kind, name, null);
   localChanged();
 }
 

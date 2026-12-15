@@ -13,7 +13,7 @@ describe('a file as it travels', () => {
   it('comes back the same, and is far smaller on the way', async () => {
     const {bytes, hash} = await encodeFile(SAVE);
     expect(bytes.byteLength).toBeLessThan(SAVE.length / 10);
-    expect(await decodeFile(bytes, CODEC, hash)).toBe(SAVE);
+    expect(await decodeFile(bytes, CODEC, hash)).toEqual({text: SAVE});
   });
 
   it('is known by the SHA-256 of its compressed bytes, which R2 stores', async () => {
@@ -28,17 +28,21 @@ describe('a file as it travels', () => {
     const {bytes, hash} = await encodeFile(SAVE);
     const damaged = bytes.slice();
     damaged[20] = damaged[20]! ^ 1;
-    expect(await decodeFile(damaged, CODEC, hash)).toBeNull();
-    expect(await decodeFile(bytes, 'gzip', hash)).toBeNull();
+    expect(await decodeFile(damaged, CODEC, hash)).toEqual({fault: 'damaged'});
+    expect(await decodeFile(bytes, 'gzip', hash)).toEqual({
+      fault: 'unreadable',
+    });
     // Named rightly, but no zstd frame at all.
     const junk = new TextEncoder().encode('not compressed');
     const junkHash = createHash('sha256').update(junk).digest('hex');
-    expect(await decodeFile(junk, CODEC, junkHash)).toBeNull();
+    expect(await decodeFile(junk, CODEC, junkHash)).toEqual({
+      fault: 'unreadable',
+    });
   });
 
   it('keeps any text, not only ASCII', async () => {
     const text = JSON.stringify({name: '火米 ＫＥＮＪＩ', accent: 'café'});
     const {bytes, hash} = await encodeFile(text);
-    expect(await decodeFile(bytes, CODEC, hash)).toBe(text);
+    expect(await decodeFile(bytes, CODEC, hash)).toEqual({text});
   });
 });

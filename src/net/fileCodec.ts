@@ -51,19 +51,27 @@ export async function encodeFile(
   return {bytes, hash: await sha256(bytes)};
 }
 
-/** A file's text back from its bytes, or null where they are not what
- * `hash` names or will not decompress: a damaged copy is never kept. */
+/** A file's text back from its bytes ({text}), or why not ({fault}):
+ * 'damaged' where they
+ * are not the bytes `hash` names (spoilt on the way: a fresh copy may do),
+ * 'unreadable' where they are, but in a codec this build does not know or
+ * not a text it can decode (no copy will do better). A failure to load
+ * the codec itself throws. */
 export async function decodeFile(
   bytes: Uint8Array,
   codec: string,
   hash: string,
-): Promise<string | null> {
-  if (codec !== CODEC || (await sha256(bytes)) !== hash) return null;
+): Promise<{text: string} | {fault: 'damaged' | 'unreadable'}> {
+  if ((await sha256(bytes)) !== hash) return {fault: 'damaged'};
+  if (codec !== CODEC) return {fault: 'unreadable'};
+  const zstd = await loaded();
   try {
-    return new TextDecoder('utf-8', {fatal: true}).decode(
-      (await loaded()).decompress(bytes),
-    );
+    return {
+      text: new TextDecoder('utf-8', {fatal: true}).decode(
+        zstd.decompress(bytes),
+      ),
+    };
   } catch {
-    return null;
+    return {fault: 'unreadable'};
   }
 }

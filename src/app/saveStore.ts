@@ -16,6 +16,7 @@
 import {accountDir} from '../net/activeAccount';
 import {
   fileRemoved,
+  fileRemoving,
   fileWritten,
   roomRefused,
   type Shelf,
@@ -127,9 +128,10 @@ export function readSaveFile(name: string): Promise<string | null> {
 }
 
 export async function deleteSaveFile(name: string): Promise<void> {
-  // For an account: deleted on its other devices too, once it is gone
-  // here.
-  if (await store.remove(name)) fileRemoved('save', name);
+  // For an account: owed to its other devices first, so that the delete
+  // is never lost; where that cannot be kept, nothing is deleted.
+  if (!fileRemoving('save', name)) return;
+  fileRemoved('save', name, await store.remove(name));
 }
 
 /** The saves as the sync sees them (net/fileSync.ts): what it writes and
@@ -155,16 +157,27 @@ export async function guestHasSaves(): Promise<boolean> {
 }
 
 /** Copy every guest save into this page's account, each as a new file of
- * its own, owed to the server. One the account already has by name (a copy
- * cut short and asked again) is not copied twice. Answers how many could
- * not be copied. */
+ * its own, owed to the server. One the account already holds, the same
+ * bytes under its name or a variant of it (a copy cut short and asked
+ * again), is not copied twice; a different save of the same name is.
+ * Answers how many could not be copied. */
 export async function copyGuestSaves(): Promise<number> {
   let failed = 0;
-  const have = new Set((await store.list()).map(f => f.name));
+  const have = (await store.list()).map(f => f.name);
   for (const {name} of await guestStore.list()) {
-    if (have.has(name)) continue;
     const data = await guestStore.read(name);
-    if (data === null || (await saveGameFile(name, data)) === null) failed++;
+    if (data === null) {
+      failed++;
+      continue;
+    }
+    const copies = have.filter(n => n === name || n.startsWith(`${name} (`));
+    let copied = false;
+    for (const n of copies)
+      if ((await store.read(n)) === data) {
+        copied = true;
+        break;
+      }
+    if (!copied && (await saveGameFile(name, data)) === null) failed++;
   }
   return failed;
 }
