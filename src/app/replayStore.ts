@@ -1,6 +1,10 @@
 /**
  * Saved replays: one JSON file per match under the OPFS directory
- * /replays, named by the datetime the replay was saved. The storage
+ * /replays (an account's under u/<id>/replays: docs/login.md, "Each
+ * account has its own local copy"), named by the datetime the replay was
+ * saved. A signed-in player's replays follow them between devices, and
+ * one only in the account is listed beside these and fetched when it is
+ * opened (cloudReplays, fetchReplay). The storage
  * mechanics — naming, collision suffixes, listing, deletion — are
  * fileStore's; what lives here is what makes a file a *replay*: the
  * version stamp a row has to show, and the screening an imported file has
@@ -13,6 +17,9 @@
  */
 
 import {REPLAY_SCRATCH} from '../net/activeAccount';
+import {cloudFiles, deleteCloudFile} from '../net/fileIndex';
+import type {Fetched} from '../net/fileSync';
+import {accountFiles} from './accountFiles';
 import {
   createFileStore,
   stampName,
@@ -23,7 +30,25 @@ import {
 import {parseReplay, readReplayVersion} from './replay';
 import {uploadReplay, type ReplaySource} from './replayUpload';
 
-const store = createFileStore('replays');
+/** What an account's row of a replay shows: its version, the one thing
+ * the shelf reads from a replay's head. */
+interface ReplayMeta {
+  replayVersion?: number;
+}
+
+const replays = accountFiles('replay', 'replays', {
+  lazy: true,
+  meta: head => {
+    const replayVersion = readReplayVersion(head);
+    return replayVersion === undefined
+      ? null
+      : JSON.stringify({replayVersion} satisfies ReplayMeta);
+  },
+});
+const store = replays.store;
+
+/** The replays as the sync sees them (net/fileSync.ts). */
+export const replayShelf = replays.shelf;
 
 export interface ReplayFileInfo extends StoredFileInfo {
   /** The REPLAY_VERSION the file was recorded under; undefined when its
@@ -41,7 +66,7 @@ export function saveReplayFile(
   name: string,
   data: string,
 ): Promise<string | null> {
-  return store.write(name, data);
+  return replays.write(name, data);
 }
 
 /**
@@ -96,9 +121,58 @@ export function readReplayFile(name: string): Promise<string | null> {
   return store.read(name);
 }
 
-export async function deleteReplayFile(name: string): Promise<void> {
-  await store.remove(name);
+export function deleteReplayFile(name: string): Promise<void> {
+  return replays.remove(name);
 }
+
+/** A replay of the account's that is not on this device. */
+export interface CloudReplayInfo {
+  /** Its id in the account, which fetches it. */
+  id: string;
+  name: string;
+  /** As ReplayFileInfo's. */
+  replayVersion?: number;
+}
+
+/** The account's replays this device does not have, newest first; none
+ * for a guest. */
+export function cloudReplays(): CloudReplayInfo[] {
+  return cloudFiles('replay')
+    .map(({id, name, meta}) => {
+      let replayVersion: unknown;
+      try {
+        replayVersion = (JSON.parse(meta ?? '{}') as ReplayMeta).replayVersion;
+      } catch {
+        // No head to read: a row that says so.
+      }
+      return typeof replayVersion === 'number'
+        ? {id, name, replayVersion}
+        : {id, name};
+    })
+    .sort((a, b) => b.name.localeCompare(a.name));
+}
+
+/** Bring the account's replay `id` here, to watch it: the name it is
+ * kept under, or why not. */
+export async function fetchReplay(id: string): Promise<Fetched> {
+  // Loaded only once one is opened: the sync, and all it brings, is no
+  // part of a guest's menu.
+  const {fetchFromAccount} = await import('../net/sync');
+  return fetchFromAccount(replayShelf, id);
+}
+
+/** Delete an account's replay that is not on this device, everywhere. */
+export async function deleteCloudReplay(id: string): Promise<void> {
+  await deleteCloudFile('replay', id);
+}
+
+/** Whether the guest has replays on this device (net/guestData.ts); null
+ * where they cannot be read. */
+export const guestHasReplays = replays.guestHas;
+
+/** Copy every guest replay into this page's account (accountFiles.ts).
+ * Answers how many could not be copied. */
+export const copyGuestReplays = replays.copyGuest;
 
 /** Where a finished match was kept, and the address that plays it. */
 export interface KeptMatch {

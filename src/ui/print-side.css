@@ -1,6 +1,6 @@
-/* The woodblock print (print.css): the side of the screen. What is selected, a
- * building or people, is a slate, the same in every look
- * (buildingPanel.css). */
+/* The woodblock print (print.css): the side of the screen. What is selected,
+ * a building (buildingPanel.css) or people (hud.css), is a slate, the same
+ * in every look. */
 .hud[data-look='print'] {
   /* Its head is kept for the line that comes and goes there
      (print-sheets.css), so that what is selected, however long, stops under

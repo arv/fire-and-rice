@@ -1,16 +1,18 @@
 /**
- * Saved games, mirrored to a signed-in player's account (docs/login.md,
- * "Syncing"): the part of each sync (sync.ts) that copies files. Files are
- * never edited, so there is nothing to merge: each side gets what it lacks,
- * matched by the id the sync index keeps (fileIndex.ts).
+ * Saved games and replays, mirrored to a signed-in player's account
+ * (docs/login.md, "Syncing"): the part of each sync (sync.ts) that copies
+ * files. Files are never edited, so there is nothing to merge: each side
+ * gets what it lacks, matched by the id the sync index keeps
+ * (fileIndex.ts).
  *
  * A sync of files:
  *
  * 1. sends every delete the player made here;
- * 2. lists the account's changes since the last listing, a page at a time,
- *    deleting here every file tombstoned there and downloading every file
- *    this device lacks; the place reached is kept after each row, so a
- *    download that fails is tried again from there;
+ * 2. lists the account's changes since the last listing, every kind in one
+ *    listing, a page at a time, deleting here every file tombstoned there
+ *    and downloading every file this device lacks, or, for a kind fetched
+ *    only when opened (replays), noting it; the place reached is kept
+ *    after each row, so a download that fails is tried again from there;
  * 3. uploads every file here the account lacks, compressed (fileCodec.ts).
  *
  * Where the server has forgotten tombstones the last listing did not see,
@@ -32,6 +34,8 @@ import {
 } from '../protocol/files';
 import {CODEC, decodeFile, encodeFile} from './fileCodec';
 import {
+  cloudFile,
+  cloudIds,
   deleteOwed,
   deleteTaken,
   entries,
@@ -39,10 +43,12 @@ import {
   filesChanged,
   lastSeq,
   owedDeletes,
+  setCloudFile,
   setEntry,
   withFiles,
   setLastSeq,
   setRoomRefused,
+  type CloudFile,
   type Entry,
   type Room,
   type Shelf,
@@ -145,24 +151,25 @@ function byId(shelf: Shelf): Ids {
   return out;
 }
 
-/** Bring one file of the account's onto this device. */
+/** Bring one file of the account's onto this device. Answers the name it
+ * is kept under, or null where it never will be: deleted since it was
+ * listed (its tombstone is in a later listing), or a file this build
+ * cannot read. */
 async function download(
   ask: Ask,
   shelf: Shelf,
-  ids: Ids,
-  row: Extract<FileRow, {state: 'ready'}>,
-): Promise<void> {
+  row: CloudFile,
+): Promise<string | null> {
   // A codec this build cannot read: no retry will read it either, so the
   // listing moves past it rather than stop there for good.
   // (Typed as this build's codecs; a newer server can name another.)
   const codec: string = row.codec;
   if (codec !== CODEC) {
     console.warn(`[files] ${row.id}: codec ${codec} unknown here`);
-    return;
+    return null;
   }
   const res = await ask(path(shelf.kind, row.id), {}, new Set([404]));
-  // Deleted since it was listed: its tombstone is in the next listing.
-  if (res.status === 404) return;
+  if (res.status === 404) return null;
   const decoded = await decodeFile(
     new Uint8Array(await res.arrayBuffer()),
     row.codec,
@@ -173,7 +180,7 @@ async function download(
     if (decoded.fault === 'damaged') throw new Later();
     // The bytes the account holds, and no text: passed over, as above.
     console.warn(`[files] ${row.id}: not a file this build can read`);
-    return;
+    return null;
   }
   const text = decoded.text;
   // Where the name and its free variants are taken (or too long to take a
@@ -189,10 +196,35 @@ async function download(
       await shelf.remove(name);
       throw new Later();
     }
+    // Here now: no longer one of the account's to fetch.
+    setCloudFile(shelf.kind, row.id, null);
     return name;
   });
-  ids.set(row.id, name);
   filesChanged();
+  return name;
+}
+
+/** Forget the account's file `id` as one to fetch. */
+function forgetCloud(kind: FileKind, id: string): Promise<void> {
+  return withFiles(kind, async () => {
+    if (cloudFile(kind, id) === null) return;
+    setCloudFile(kind, id, null);
+    filesChanged();
+  });
+}
+
+/** Note the account's file `row`, which this device lacks, as one to
+ * fetch when it is opened: unless the player deleted it here meanwhile,
+ * which the lock settles. */
+function noteCloud(
+  kind: FileKind,
+  row: Extract<FileRow, {state: 'ready'}>,
+): Promise<void> {
+  return withFiles(kind, async () => {
+    if (deleteOwed(kind, row.id)) return;
+    if (!setCloudFile(kind, row.id, row)) throw new Later();
+    filesChanged();
+  });
 }
 
 async function apply(
@@ -209,6 +241,7 @@ async function apply(
     here = undefined;
   }
   if (row.state === 'deleted') {
+    if (shelf.lazy) await forgetCloud(shelf.kind, row.id);
     if (here === undefined) return;
     ids.delete(row.id);
     await removeIfStill(shelf, here, row.id);
@@ -224,25 +257,38 @@ async function apply(
   }
   // Deleted here, and the delete not taken yet: not to be brought back.
   if (deleteOwed(shelf.kind, row.id)) return;
-  await download(ask, shelf, ids, row);
+  if (shelf.lazy) return noteCloud(shelf.kind, row);
+  const name = await download(ask, shelf, row);
+  if (name !== null) ids.set(row.id, name);
 }
 
+/** The shelves being synced, each with where its files are by id. */
+type Shelves = Map<FileKind, {shelf: Shelf; ids: Ids}>;
+
 /** The account's changes since the last listing, applied here. */
-async function pull(ask: Ask, shelf: Shelf): Promise<void> {
-  const kinds = [shelf.kind];
-  const ids = byId(shelf);
+async function pull(
+  ask: Ask,
+  shelves: Shelves,
+  kinds: readonly FileKind[],
+): Promise<void> {
   for (;;) {
     const since = lastSeq(kinds);
     const res = await ask(`/api/files?since=${since}`);
     const body = (await res.json()) as FilesBody;
-    const rows = body.rows.filter(r => r.kind === shelf.kind);
     if (body.full) {
-      await reconcile(ask, shelf, ids, rows);
+      for (const {shelf, ids} of shelves.values())
+        await reconcile(
+          ask,
+          shelf,
+          ids,
+          body.rows.filter(r => r.kind === shelf.kind),
+        );
       keepSeq(kinds, body.seq);
       return;
     }
-    for (const row of rows) {
-      await apply(ask, shelf, ids, row);
+    for (const row of body.rows) {
+      const to = shelves.get(row.kind);
+      if (to) await apply(ask, to.shelf, to.ids, row);
       keepSeq(kinds, row.seq);
     }
     keepSeq(kinds, body.seq);
@@ -270,11 +316,16 @@ async function reconcile(
         if (gone(entry)) keep(shelf.kind, name, {id: entry.id, state: 'ask'});
       filesChanged();
     });
+  // Noted as the account's, and no longer: deleted there, with nothing
+  // here to ask about.
+  for (const id of cloudIds(shelf.kind))
+    if (!live.has(id)) await forgetCloud(shelf.kind, id);
   for (const row of rows) await apply(ask, shelf, ids, row);
 }
 
-/** Every file here the account lacks, uploaded. */
-async function push(ask: Ask, shelf: Shelf): Promise<void> {
+/** Every file here the account lacks, uploaded. Answers whether one is to
+ * be tried again later. */
+async function push(ask: Ask, shelf: Shelf): Promise<boolean> {
   const kind = shelf.kind;
   let later = false;
   /** Why an upload was refused for want of room, if one was. */
@@ -364,29 +415,75 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
     if (room === 'too-many') break;
   }
   // The last word on room: none refused, nothing here waits on it.
-  setRoomRefused(room);
-  if (later) throw new Later();
+  setRoomRefused(kind, room);
+  return later;
 }
 
 /** Forget what the index holds of files that are no longer here, deleted
  * by no player (cleared by the browser, say). A file the account had is
- * then listed again from the start, so that it comes back down. */
-async function prune(shelf: Shelf): Promise<void> {
+ * then listed again from the start, so that it comes back (or is noted
+ * as the account's again). And forget a note of the account's file that
+ * is here after all, fetched since it was noted. */
+async function prune(shelf: Shelf, kinds: readonly FileKind[]): Promise<void> {
   const here = new Set((await listHere(shelf)).map(f => f.name));
   for (const [name, entry] of entries(shelf.kind)) {
     if (here.has(name)) continue;
     // The listing restarted first: forgotten before that, the file would
     // not be listed again.
-    if (entry.state === 'synced') keepSeq([shelf.kind], 0);
+    if (entry.state === 'synced') keepSeq(kinds, 0);
     keep(shelf.kind, name, null);
   }
+  const ids = new Set(Array.from(entries(shelf.kind).values(), e => e.id));
+  for (const id of cloudIds(shelf.kind))
+    if (ids.has(id)) await forgetCloud(shelf.kind, id);
 }
 
-/** One sync of `shelf`'s files with the account. */
-export async function syncFiles(ask: Ask, shelf: Shelf): Promise<void> {
-  await prune(shelf);
-  const busy = await sendDeletes(ask, shelf.kind);
-  await pull(ask, shelf);
-  await push(ask, shelf);
-  if (busy) throw new Later();
+/** One sync of the `shelves`' files with the account, one shelf of each
+ * kind: what one kind waits on (a busy file, the rate limit) never holds
+ * the other back. */
+export async function syncFiles(
+  ask: Ask,
+  shelves: readonly Shelf[],
+): Promise<void> {
+  const kinds = shelves.map(s => s.kind);
+  for (const shelf of shelves) await prune(shelf, kinds);
+  let later = false;
+  for (const shelf of shelves)
+    later = (await sendDeletes(ask, shelf.kind)) || later;
+  await pull(
+    ask,
+    new Map(shelves.map(shelf => [shelf.kind, {shelf, ids: byId(shelf)}])),
+    kinds,
+  );
+  for (const shelf of shelves) later = (await push(ask, shelf)) || later;
+  if (later) throw new Later();
+}
+
+/** What became of fetching a file of the account's to open it: the name
+ * it is kept under here, or 'gone' (deleted from the account, or one this
+ * build cannot read), or 'failed' (offline, say: try again). */
+export type Fetched = {name: string} | {fault: 'gone' | 'failed'};
+
+/** Bring the account's file `id`, noted by a listing and not here, onto
+ * this device, to open it. */
+export async function fetchCloudFile(
+  ask: Ask,
+  shelf: Shelf,
+  id: string,
+): Promise<Fetched> {
+  const here = byId(shelf).get(id);
+  if (here !== undefined) return {name: here};
+  const file = cloudFile(shelf.kind, id);
+  if (file === null) return {fault: 'gone'};
+  let name: string | null;
+  try {
+    name = await download(ask, shelf, file);
+  } catch {
+    return {fault: 'failed'};
+  }
+  if (name !== null) return {name};
+  // Never to be had: not shown again. A listing in full notes it once
+  // more if the account still has it.
+  await forgetCloud(shelf.kind, id);
+  return {fault: 'gone'};
 }

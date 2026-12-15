@@ -21,6 +21,7 @@ import {
   onMount,
   type JSX,
 } from 'solid-js';
+import {replayShelf} from '../app/replayStore';
 import {saveShelf} from '../app/saveStore';
 import {
   herePath,
@@ -43,6 +44,7 @@ import {
   onFilesChanged,
   roomRefused,
   type Room,
+  type Shelf,
 } from '../net/fileIndex';
 import {
   answerGuestData,
@@ -62,14 +64,41 @@ const ACCOUNT_MENU = 'account-menu';
 const NAME_DIALOG = 'name-dialog';
 
 /** What a guest keeps on a device that an account can take in, as far as
- * the account has yet to be asked about it (net/guestData.ts). Replays
- * join it at step 4 (docs/login.md). */
+ * the account has yet to be asked about it (net/guestData.ts). */
 function guestData(offer: GuestOffer): string {
-  return offer.saves && offer.play
-    ? 'saved games, progress and settings'
-    : offer.saves
-      ? 'saved games'
-      : 'progress and settings';
+  const parts = [
+    ...(offer.saves ? ['saved games'] : []),
+    ...(offer.replays ? ['replays'] : []),
+    ...(offer.play ? ['progress', 'settings'] : []),
+  ];
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+    : (parts[0] ?? '');
+}
+
+/** The shelves the account syncs, by what a player calls their files. */
+const SHELVES = [
+  {shelf: saveShelf, one: 'saved game', many: 'saved games', short: 'saves'},
+  {shelf: replayShelf, one: 'replay', many: 'replays', short: 'replays'},
+] as const;
+
+/** One file a full listing found missing from the account. */
+interface Asked {
+  shelf: Shelf;
+  name: string;
+}
+
+function filesAsked(): Asked[] {
+  return SHELVES.flatMap(({shelf}) =>
+    filesToAsk(shelf.kind).map(name => ({shelf, name})),
+  );
+}
+
+/** Why the quota last refused an upload, for each kind. */
+type Rooms = readonly Room[];
+
+function roomsRefused(): Rooms {
+  return SHELVES.map(({shelf}) => roomRefused(shelf.kind));
 }
 
 /** How long typing must pause before the server is asked about a name. */
@@ -268,29 +297,41 @@ function GuestDataDialog(props: {
   );
 }
 
-/** What the account says when the quota refused a save: plainly, and what
- * becomes of the save. */
-export function roomNote(room: Room): string {
-  return room === 'too-many'
-    ? 'Your account holds as many saved games as it can, counting those deleted in the last six months. New saves stay on this device.'
-    : room === 'full'
-      ? 'Your account is full. New saves stay on this device until you delete some.'
-      : '';
+/** What the account says when the quota refused a file: plainly, and
+ * what becomes of the files (the rooms are by kind, as SHELVES has them). */
+export function roomNote(rooms: Rooms): string {
+  if (rooms.includes('full'))
+    return 'Your account is full. New saves and replays stay on this device until you delete some.';
+  return SHELVES.filter((_, i) => rooms[i] === 'too-many')
+    .map(
+      ({many, short}) =>
+        `Your account holds as many ${many} as it can, counting those deleted in the last six months. New ${short} stay on this device.`,
+    )
+    .join(' ');
 }
 
-/** Saves the account no longer has, found by a full listing: they may
+/** Files the account no longer has, found by a full listing: they may
  * have been deleted on another device, so they are neither uploaded nor
  * deleted until the player says (net/fileSync.ts). */
-function PutBackDialog(props: {names: string[]; onClose(): void}): JSX.Element {
+function PutBackDialog(props: {files: Asked[]; onClose(): void}): JSX.Element {
   let dialog!: HTMLDialogElement;
   const answer = async (putBack: boolean): Promise<void> => {
     // Every answer first: closed before, a removal still running would
     // find names left and open the dialog again. One that failed stays
     // to be asked next time.
     await Promise.all(
-      props.names.map(name => answerAsked(saveShelf, name, putBack)),
+      props.files.map(({shelf, name}) => answerAsked(shelf, name, putBack)),
     );
     dialog.close();
+  };
+  const what = (): string => {
+    const kinds = SHELVES.filter(({shelf}) =>
+      props.files.some(f => f.shelf === shelf),
+    );
+    const one = props.files.length === 1;
+    return kinds.length === 1
+      ? `${one ? 'this' : 'these'} ${one ? kinds[0]!.one : kinds[0]!.many}`
+      : 'these saved games and replays';
   };
   onMount(() => dialog.showModal());
   return (
@@ -302,14 +343,13 @@ function PutBackDialog(props: {names: string[]; onClose(): void}): JSX.Element {
       aria-describedby="put-back-about"
       attr:closedby="closerequest"
     >
-      <h1 id="put-back-title">Put these saves back?</h1>
+      <h1 id="put-back-title">Put these back?</h1>
       <p id="put-back-about">
-        Your account no longer has{' '}
-        {props.names.length === 1 ? 'this saved game' : 'these saved games'}.
-        They may have been deleted on another device.
+        Your account no longer has {what()}. They may have been deleted on
+        another device.
       </p>
       <ul class="names">
-        <For each={props.names}>{name => <li>{name}</li>}</For>
+        <For each={props.files}>{file => <li>{file.name}</li>}</For>
       </ul>
       <div class="actions">
         <button type="button" class="primary" onClick={() => void answer(true)}>
@@ -363,14 +403,14 @@ export function accountControl(): {
     guestDataOffered().catch(() => null),
   );
 
-  /** What the saves' sync has to tell: the quota refused one, or some
+  /** What the files' sync has to tell: the quota refused one, or some
    * wait on the player. Read again whenever it changes. */
-  const [room, setRoom] = createSignal(roomRefused());
-  const [toAsk, setToAsk] = createSignal(filesToAsk(saveShelf));
+  const [room, setRoom] = createSignal(roomNote(roomsRefused()));
+  const [toAsk, setToAsk] = createSignal(filesAsked());
   onCleanup(
     onFilesChanged(() => {
-      setRoom(roomRefused());
-      setToAsk(filesToAsk(saveShelf));
+      setRoom(roomNote(roomsRefused()));
+      setToAsk(filesAsked());
     }),
   );
 
@@ -401,7 +441,7 @@ export function accountControl(): {
           <TipButton
             class="account"
             aria-label={`Your account, ${account().name}`}
-            tip={`Signed in as ${account().name}. ${roomNote(room()) || 'Change your name or sign out.'}`}
+            tip={`Signed in as ${account().name}. ${room() || 'Change your name or sign out.'}`}
             data-notice={room() ? '' : undefined}
             attr:commandfor={ACCOUNT_MENU}
             attr:command="toggle-popover"
@@ -448,9 +488,7 @@ export function accountControl(): {
               <p>
                 Signed in as <b>{name}</b>
               </p>
-              <Show when={room()}>
-                {r => <p class="note">{roomNote(r())}</p>}
-              </Show>
+              <Show when={room()}>{r => <p class="note">{r()}</p>}</Show>
               <button
                 type="button"
                 attr:commandfor={NAME_DIALOG}
@@ -490,7 +528,7 @@ export function accountControl(): {
                 !offerGuestData()
               }
             >
-              <PutBackDialog names={toAsk()} onClose={() => setToAsk([])} />
+              <PutBackDialog files={toAsk()} onClose={() => setToAsk([])} />
             </Show>
             <Show when={offerGuestData()} keyed>
               {offer => (

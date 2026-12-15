@@ -1,9 +1,9 @@
-/* The HUD floats over the map: no bars and no sheets. The army's and the
- * groups' buttons lie on the map, as cream words and icons with a dark
- * edge painted under them, over a shade at the foot of the screen. One
- * face throughout, Fira Sans Condensed. The top bar, the build fan, the
- * minimap (hud.css) and what is selected (buildingPanel.css) are the same
- * in every look.
+/* The HUD floats over the map: no bars and no sheets. A building in hand
+ * lies on the map, as cream words and icons with a dark edge painted under
+ * them, over a shade at the foot of the screen. One face throughout, Fira
+ * Sans Condensed. The top bar, the build fan, the minimap, the people
+ * selected and their orders, the army and the groups (hud.css) and the
+ * selected building (buildingPanel.css) are slates, the same in every look.
  *
  * Loaded after hud.css, whose boards and frames it takes away: hud.css
  * lays the HUD out, this says how it looks. */
@@ -49,7 +49,7 @@
  * from a wider copy of its own lines drawn under them (icons.tsx). What
  * opens from here on paper or lacquer (a tooltip) is written as it always
  * was. */
-.hud :is(.army, .rail, .groups, .placing) {
+.hud .placing {
   color: var(--float-ink);
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--float-edge);
@@ -85,7 +85,7 @@
 /* A button on the map is its word or its icon: no board. Under the pointer
  * or chosen, it is gold. Not in what opens from here (a tooltip): the rules
  * from here on keep out of it, and leave it as hud.css has it. */
-.hud :is(.army, .rail, .groups, .placing) button:where(:not(.info, .tip *)) {
+.hud .placing button:where(:not(.info, .tip *)) {
   color: inherit;
   background: none;
   border: 0;
@@ -95,75 +95,6 @@
   &[aria-pressed='true'] {
     color: var(--float-gold);
     background: none;
-  }
-}
-
-/* ——— The army ———
- * Its buttons, and a finger's on the same edge, are their icons and words
- * on the map. */
-.hud :is(.army, .rail).panel {
-  padding: 0;
-  background: none;
-  border: 0;
-  border-image: none;
-  box-shadow: none;
-}
-
-.hud .army {
-  gap: 4px 20px;
-  font-size: 17px;
-
-  button {
-    gap: 5px;
-    padding: 2px 0;
-  }
-
-  .icon {
-    width: 22px;
-    height: 22px;
-  }
-
-  .faint {
-    color: #e6d6b4;
-  }
-
-  .unpaid {
-    color: var(--float-warn);
-  }
-}
-
-.hud .rail .icon {
-  width: 26px;
-  height: 26px;
-}
-
-/* ——— The groups ———
- * A group is its number in gold, then what is in it. */
-.hud .groups {
-  gap: 4px 18px;
-  font-size: 17px;
-
-  .group.panel {
-    gap: 5px;
-    padding: 2px 0;
-    background: none;
-    border: 0;
-    border-image: none;
-    box-shadow: none;
-  }
-
-  kbd:where(:not(.tip *)) {
-    padding: 0;
-    font-size: inherit;
-    color: var(--float-gold);
-    background: none;
-    border: 0;
-    box-shadow: none;
-  }
-
-  .icon {
-    width: 22px;
-    height: 22px;
   }
 }
 

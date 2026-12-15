@@ -1,5 +1,4 @@
-/* What is selected, a building or people (BuildingPanel.tsx, and the unit
- * panel in Hud.tsx, which shares its class): one slate, the same in every
+/* The selected building (BuildingPanel.tsx): one slate, the same in every
  * look, as the top bar's slates and the build fan are (hud.css). Slate, an
  * ink edge and a pale line inside it; its name in Shippori Mincho B1, its
  * sections under small capitals, its keys a lighter slate, and vermilion,
@@ -238,7 +237,7 @@
    * A lighter slate with an ink edge; under the pointer lighter still.
    * Vermilion, with a pale line inside it, is on. A row in a list keeps
    * its own size (below, hud.css). */
-  button:where(:not(.info, .sale, .faces *)) {
+  button:where(:not(.info, .sale)) {
     gap: 7px;
     min-height: 30px;
     padding: 0 12px;
@@ -318,10 +317,10 @@
     justify-content: center;
   }
 
-  /* A row in a list (a soldier's order, a smith's good, a market's good,
-     one of the selected people): words, not a key. Under the pointer it
+  /* A row in a list (a soldier's order, a smith's good, a market's good):
+     words, not a key. Under the pointer it
      is washed with the lit slate. */
-  :where(.orders, .targets, .sales, .buys, .faces) button:where(:not(.info)),
+  :where(.orders, .targets, .sales, .buys) button:where(:not(.info)),
   .sale {
     min-height: 0;
     font-weight: 600;
@@ -407,31 +406,6 @@
     border: 1px solid var(--line);
     border-radius: 3px;
     box-shadow: none;
-  }
-}
-
-/* The selected people: each one picked is a name over its rank and
- * health. */
-.hud .side .unit-panel.panel {
-  kbd {
-    margin-left: 4px;
-  }
-
-  .faces button {
-    padding: 3px 2px;
-  }
-
-  .face-name {
-    font-size: 13px;
-  }
-
-  .face-rank {
-    color: var(--gold);
-  }
-
-  .faces .bar {
-    height: 5px;
-    margin-inline: 6px;
   }
 }
 

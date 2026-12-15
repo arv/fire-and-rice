@@ -138,7 +138,7 @@
 
   /* Written on a plate, not floating: no dark edge under a letter or an
      icon. */
-  :is(.army, .rail, .groups, .placing) {
+  .placing {
     color: var(--ink);
     paint-order: normal;
     -webkit-text-stroke: 0 transparent;
@@ -295,7 +295,7 @@
 
   /* A row in a list, a notice, a card, a way back: words, not a key. Under
      the pointer it is washed with paper. */
-  :where(.alert, .game-menu, .contest ol, .good-list, .army, .rail) button,
+  :where(.alert, .game-menu, .contest ol, .good-list) button,
   :where(.window, .policy-sheet) > header button,
   button.step {
     background: none;
@@ -303,7 +303,7 @@
     box-shadow: none;
   }
 
-  :where(.game-menu, .contest ol, .good-list, .army, .rail)
+  :where(.game-menu, .contest ol, .good-list)
     button:where(:not(.info, .locked, [aria-disabled='true'])):hover,
   :where(.window, .policy-sheet) > header button:hover,
   button.step:where(:not([aria-disabled='true'])):hover {
@@ -356,7 +356,7 @@
   }
 
   /* A key's name: a small label sunk into the block. */
-  :is(.panel, .groups, .tip, .placing.panel) kbd {
+  :is(.panel, .tip, .placing.panel) kbd {
     padding: 0 5px;
     font-family: var(--text);
     font-size: 11.5px;
