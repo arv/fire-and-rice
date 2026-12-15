@@ -57,13 +57,19 @@ export default defineConfig({
         namespace: '1001',
         simple: {limit: 20, period: 10},
       }),
-      // Saved games (and, at step 4, replays) of signed-in players, at
-      // u/<userId>/<kind>/<fileId> (worker/fileRoutes.ts). Made by hand
+      // Saved games and replays of signed-in players, at
+      // u/<userId>/<kind>/<fileId> (worker/fileRoutes.ts), and the anonymous
+      // replay shelf, at shelf/<id> (worker/replayShelf.ts). Made by hand
       // once: `cf r2 buckets create --name fire-and-rice-files` (see
       // README.md). Bound by its name, which is an R2 bucket's only id and
       // which Cloudflare reports back; no jurisdiction, as the bucket has
       // none.
       FILES: bindings.r2({name: 'fire-and-rice-files'}),
+      // Reading the anonymous replay shelf wants `?key=` to match this
+      // (worker/replayShelf.ts): its summaries say where players played.
+      // A declared secret, so cf deploys only once it is set:
+      // `cf workers secrets update REPLAY_KEY --worker fire-and-rice`.
+      REPLAY_KEY: bindings.secret(),
       // PUT /api/files/:kind/:id, per account: tiny files cannot fill D1.
       UPLOAD_LIMIT: bindings.rateLimit({
         namespace: '1002',

@@ -24,7 +24,7 @@ replays. Passkeys are not.
 | Campaign progress | localStorage (`src/ui/campaign.ts`) | a JSON list of finished mission keys; only ever grows |
 | Saved games | OPFS `/saves` (`src/app/saveStore.ts`) | one file per save, named by the time it was written, never rewritten |
 | Replays | OPFS `/replays` (`src/app/replayStore.ts`) | same: one immutable file each |
-| Anonymous replay upload | `src/app/replayUpload.ts` → Railway's `server/src/replayApi.ts` | silent, best effort; the Worker has no replay route yet |
+| Anonymous replay upload | `src/app/replayUpload.ts` → the Worker's `server/worker/replayShelf.ts` | silent, best effort; see "The anonymous replay shelf" |
 
 Every piece is either a small value or an immutable, timestamp-named file.
 That makes syncing simple: files are copied, never merged.
@@ -34,7 +34,9 @@ That makes syncing simple: files are copied, never merged.
 - **D1** (SQLite) for accounts, sessions, settings, campaign progress and the
   list of each player's files.
 - **R2** for the save and replay files themselves (a big village is
-  megabytes), at `u/<userId>/<kind>/<fileId>`.
+  megabytes), at `u/<userId>/<kind>/<fileId>`. The anonymous replay shelf
+  keeps its recordings in the same bucket at `shelf/<id>`, outside every
+  account's prefix (see "The anonymous replay shelf").
 
 ### Tables
 
@@ -170,12 +172,9 @@ and `/health`. Login adds `/auth/*` and `/api/*` there, and
 before its fall-through to `ASSETS`; an unknown `/api/*` path answers 404
 JSON, never the app shell. The exception is `/api/all-replays` and below,
 the anonymous replay shelf (`src/app/replayUpload.ts`,
-`server/src/replayApi.ts`). It ran on Railway and has no Cloudflare route
-yet; today those requests fail silently, which the upload is built to
-tolerate. The Worker dispatches that prefix to its own replay handler, ahead
-of the account API, never to the account routes' 404; until the shelf is
-ported, that handler answers 503, which the client treats like any failed
-upload.
+`server/worker/replayShelf.ts`): the Worker dispatches that prefix to the
+shelf, ahead of the account API, never to the account routes' 404. It reads
+no cookie and belongs to no account (see "The anonymous replay shelf").
 
 Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
 
@@ -510,6 +509,89 @@ because a save's bulk is its own map, not shared text.
 
 The anonymous replay upload stays as it is: it is a training set, not the
 player's shelf. A signed-in player's replays also go to their account.
+
+### The anonymous replay shelf
+
+Every match a client plays to a decision, and every solo match walked out
+of after 30 seconds, posts its recording to `/api/all-replays`, signed in
+or not, silently and without waiting for the answer
+(`src/app/replayUpload.ts`). It ran on Railway (`server/src/replayApi.ts`)
+and is ported to the Worker (`server/worker/replayShelf.ts`) with the same
+routes, bodies and answers: the client did not change.
+
+| route | what |
+| --- | --- |
+| `POST /api/all-replays?source=…&ending=…` | file a match's recording: 201 `{id}`, 400 not a replay, 413 too large, 429 over the hour's budget, 500 storage |
+| `GET /api/all-replays` | `{replays: [summary…]}`, newest first |
+| `GET /api/all-replays/<id>` | one recording, as playback reads it |
+
+The body is screened with `parseReplay` and what is kept is that parse
+written out again. The rules that do not depend on where the shelf runs
+(ids, the summary, the two labels, the limits) are `server/src/shelf.ts`,
+shared with the Node server.
+
+**Storage.** The recording is compressed with zstd at level 9, the level
+account files use (see "Compression"), and stored in R2 at `shelf/<id>`. The
+client's codec (`src/net/fileCodec.ts`) is wasm, and a Worker may not
+compile WebAssembly from bytes, so the Worker compresses with the runtime's
+own zstd (`node:zlib`); the frames are the same format. The shelf hands a
+recording back decompressed, as plain JSON, as Railway did. A recording at
+the 8 MB cap (7.3 MB of JSON) takes about 130 ms to screen, 26 ms to write
+out and 48 ms to compress, and stores in 0.3 MB.
+
+The listing lives in D1 (migration 0006):
+
+```sql
+CREATE TABLE shelf_replays (
+  id          TEXT PRIMARY KEY,          -- YYYYMMDD-HHMMSSsss-<6 hex>, UTC: sorts by time
+  uploaded_ms INTEGER NOT NULL,
+  size        INTEGER NOT NULL,          -- of the stored (zstd) bytes
+  summary     TEXT NOT NULL,             -- the listing's row, JSON
+  ready       INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE shelf_uploads (             -- the hourly budget
+  addr TEXT NOT NULL,                    -- SHA-256 of the address (an IPv6 one's /64)
+  at   INTEGER NOT NULL
+);
+```
+
+A row is written before its bytes and becomes `ready` once R2 has them;
+only ready rows are listed. Taking a recording off the shelf deletes its
+bytes first and its row after, so R2 never holds bytes no row names, and a
+failure of R2 leaves the row to be tried again. The hourly cron pass removes
+a row still not ready five minutes after its upload, with whatever bytes it
+has, deletes budget rows older than an hour, and prunes.
+
+**Limits**, all carried over from Railway:
+
+| limit | Railway | Worker |
+| --- | --- | --- |
+| body | 8 MB, refused unread past it | the same: a declared length past it is refused unread, a streamed body as soon as it passes |
+| uploads per address | 20 an hour, in the process's memory (a deploy reset it) | 20 an hour, in D1 (survives deploys); an IPv6 address counted by its /64 |
+| shelf size | 500 recordings or 256 MB of JSON, oldest first | 500 recordings or 256 MB of stored (compressed) bytes, oldest first, after each upload and on the cron pass |
+| match length | a day of sim time (`parseReplay`) | the same |
+| age | none: only count and size | none |
+
+An upload counts against its address's hour before its body is read, as on
+Railway, so refused ones count too. The 256 MB is now counted in what R2
+holds rather than in JSON; replays compress tenfold or more, so the 500
+recordings bite first either way.
+
+**Location.** Each summary may carry where the upload came from, a place
+and never the address: Cloudflare's reading of it (`request.cf`: country,
+region code, city), as Railway read it from Cloudflare's headers. Railway's
+fallback, a bundled GeoIP database, is not ported: on the Worker every
+request has Cloudflare's reading.
+
+**Reading can be shut.** With the Worker secret `REPLAY_KEY` set, both
+`GET`s want `?key=` to match and answer 404 otherwise; the page at
+`/all-replays?key=…` passes it on. Uploading cannot be shut, since every
+copy of the game would have to carry the key. Unlike Railway's
+`SERF_REPLAY_KEY`, it cannot be left unset: `cf` refuses to deploy a Worker
+whose declared secret is missing.
+
+The shelf on Railway is not moved: its recordings stay on Railway's
+volume, and the Node server keeps its own shelf for the game it serves.
 
 **Replays need no limit of their own** (measured for step 4). A replay is
 the match's command log, and from a save, the save's world too, so it

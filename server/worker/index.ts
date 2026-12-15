@@ -9,11 +9,11 @@
  *   /relay                  the lobby object's socket: room list, tables
  *   /relay/room/<id>        a match's socket, in its own room object
  *   /health                 the lobby's numbers
- *   /api/all-replays[/*]    the replay shelf, not ported yet (replayShelf.ts)
+ *   /api/all-replays[/*]    the anonymous replay shelf (replayShelf.ts)
  *   /auth/*, /api/*         accounts (accountRoutes.ts)
  *
- * and, on the hour's cron trigger, the file routes' cleanup pass
- * (fileCleanup.ts).
+ * and, on the hour's cron trigger, the cleanup passes of the file routes
+ * (fileCleanup.ts) and of the replay shelf (replayShelf.ts).
  *
  * Objects are reached only through here, so what the Worker tells them
  * about a client (socket.ts) is the only account of it they get.
@@ -23,7 +23,7 @@ import {accountRoute, relayAccount} from './accountRoutes.ts';
 import {cleanFiles} from './fileCleanup.ts';
 import {LobbyObject} from './lobbyObject.ts';
 import {HOME, movedHome, relayOrigin} from './origin.ts';
-import {replayShelfRoute} from './replayShelf.ts';
+import {cleanShelf, replayShelfRoute} from './replayShelf.ts';
 import {RoomObject} from './roomObject.ts';
 import {
   ACCOUNT_HEADER,
@@ -43,8 +43,9 @@ function lobby(): DurableObjectStub<LobbyObject> {
 export default {
   scheduled(controller, env, ctx): void {
     ctx.waitUntil(cleanFiles(env, controller.scheduledTime));
+    ctx.waitUntil(cleanShelf(env, controller.scheduledTime));
   },
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url);
     if (movedHome(url)) {
       return Response.redirect(HOME + url.pathname + url.search, 301);
@@ -54,7 +55,7 @@ export default {
     }
     if (url.pathname !== '/relay' && !url.pathname.startsWith('/relay/')) {
       return (
-        replayShelfRoute(url) ??
+        (await replayShelfRoute(request, env, ctx)) ??
         (await accountRoute(request, env, {
           closeSockets: of => lobby().closeSockets(of),
         })) ??
