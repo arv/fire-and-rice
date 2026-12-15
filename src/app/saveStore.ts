@@ -155,10 +155,14 @@ export async function guestHasSaves(): Promise<boolean> {
 }
 
 /** Copy every guest save into this page's account, each as a new file of
- * its own, owed to the server. Answers how many could not be copied. */
+ * its own, owed to the server. One the account already has by name (a copy
+ * cut short and asked again) is not copied twice. Answers how many could
+ * not be copied. */
 export async function copyGuestSaves(): Promise<number> {
   let failed = 0;
+  const have = new Set((await store.list()).map(f => f.name));
   for (const {name} of await guestStore.list()) {
+    if (have.has(name)) continue;
     const data = await guestStore.read(name);
     if (data === null || (await saveGameFile(name, data)) === null) failed++;
   }

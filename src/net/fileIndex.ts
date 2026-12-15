@@ -109,11 +109,14 @@ export function filesChanged(): void {
   for (const watch of watchers) watch();
 }
 
-/** The player wrote a file here: for an account, it gets its id and is
- * owed to the server. */
+/** The player wrote a file here: for an account, it gets its id (unless a
+ * sync gave it one first) and is owed to the server. */
 export function fileWritten(kind: FileKind, name: string): void {
   if (activeAccountId() === null) return;
-  setEntry(kind, name, {id: crypto.randomUUID(), state: 'new'});
+  // A sync that listed the file before this ran has given it one already,
+  // and may have sent it under that: kept, so it goes up once.
+  if (!entryOf(kind, name))
+    setEntry(kind, name, {id: crypto.randomUUID(), state: 'new'});
   localChanged();
   filesChanged();
 }

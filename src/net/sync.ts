@@ -1,4 +1,3 @@
-import {saveShelf} from '../app/saveStore';
 /**
  * Settings, campaign progress and saved games, mirrored to a signed-in
  * player's account (docs/login.md, "Syncing"). The local copy stays the one
@@ -21,6 +20,7 @@ import {saveShelf} from '../app/saveStore';
  * reloads as the guest once that loses nothing (startSync). A guest never
  * syncs.
  */
+import {saveShelf} from '../app/saveStore';
 import {
   ACCOUNT_HEADER,
   isSettingKey,

@@ -478,7 +478,13 @@ export function accountControl(): {
               send={rename}
               onNamed={named => mutate(named.me)}
             />
-            <Show when={toAsk().length > 0 && !offerGuestData()}>
+            <Show
+              when={
+                toAsk().length > 0 &&
+                !offerGuestData.loading &&
+                !offerGuestData()
+              }
+            >
               <PutBackDialog names={toAsk()} onClose={() => setToAsk([])} />
             </Show>
             <Show when={offerGuestData()} keyed>

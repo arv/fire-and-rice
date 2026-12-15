@@ -1,4 +1,3 @@
-import {HEAD_BYTES} from '../app/fileStore';
 /**
  * Saved games, mirrored to a signed-in player's account (docs/login.md,
  * "Syncing"): the part of each sync (sync.ts) that copies files. Files are
@@ -23,6 +22,7 @@ import {HEAD_BYTES} from '../app/fileStore';
  * A failure that may pass (offline, a busy file, too many uploads at once)
  * throws, and sync.ts tries the whole sync again later.
  */
+import {HEAD_BYTES} from '../app/fileStore';
 import {
   FILE_HEADERS,
   type FileAnswerBody,
@@ -79,6 +79,14 @@ async function download(
   shelf: Shelf,
   row: Extract<FileRow, {state: 'ready'}>,
 ): Promise<void> {
+  // A codec this build cannot read: no retry will read it either, so the
+  // listing moves past it rather than stop there for good.
+  // (Typed as this build's codecs; a newer server can name another.)
+  const codec: string = row.codec;
+  if (codec !== CODEC) {
+    console.warn(`[files] ${row.id}: codec ${codec} unknown here`);
+    return;
+  }
   const res = await ask(path(shelf.kind, row.id), {}, new Set([404]));
   // Deleted since it was listed: its tombstone is in the next listing.
   if (res.status === 404) return;
@@ -87,7 +95,7 @@ async function download(
     row.codec,
     row.hash,
   );
-  // Damaged on the way, or a codec this build does not know: never kept.
+  // Damaged on the way: never kept, and fetched again next time.
   if (text === null) throw new Later();
   const name = await shelf.write(row.name, text);
   if (name === null) throw new Later();
@@ -194,7 +202,6 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
       case 201:
       case 200:
         setEntry(kind, name, {id: entry.id, state: 'synced'});
-        setRoomRefused(null);
         break;
       case 412:
         // The id is taken by other bytes: this file is a file of its own.
@@ -226,6 +233,8 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
         later = true;
     }
   }
+  // Nothing here was refused for want of room: nothing waits on it.
+  setRoomRefused(null);
   if (later) throw new Later();
 }
 

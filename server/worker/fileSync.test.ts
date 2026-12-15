@@ -285,6 +285,35 @@ describe('saves between two devices', () => {
     expect(b.files()).toEqual({});
   });
 
+  it('moves past a save in a codec this build cannot read, and syncs the rest', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('old', aSave(1));
+    await a.save('new', aSave(2));
+    await a.syncNow();
+    srv.db.sqlite
+      .prepare("UPDATE files SET codec = 'zstd-dict-1' WHERE name = 'old'")
+      .run();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await b.syncNow()).toBe('done');
+    expect(Object.keys(b.files())).toEqual(['new.json']);
+    // Nothing waits on it: the next sync is done too.
+    expect(await b.syncNow()).toBe('done');
+  });
+
+  it('uploads a save once where a sync gave it its id before the save marked it', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    a.use();
+    const id = crypto.randomUUID();
+    a.index.setEntry('save', 's', {id, state: 'new'});
+    await a.save('s', aSave(1));
+    expect(a.entry('s')).toEqual({id, state: 'new'});
+    expect(await a.syncNow()).toBe('done');
+    expect(srv.r2.objects.size).toBe(1);
+  });
+
   it('brings back a save the browser lost, which the player never deleted', async () => {
     const srv = await server();
     const a = await device(srv);
@@ -330,6 +359,20 @@ describe('the quota', () => {
     expect(a.entry('s')!.state).toBe('synced');
     expect(a.index.roomRefused()).toBeNull();
     expect(srv.r2.objects.size).toBe(2);
+  });
+
+  it('stops saying the account is full once nothing here waits for room', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    srv.db.sqlite
+      .prepare('UPDATE users SET used_bytes = ?')
+      .run(QUOTA_BYTES - 10);
+    await a.save('s', aSave(1));
+    expect(await a.syncNow()).toBe('done');
+    expect(a.index.roomRefused()).toBe('full');
+    await a.remove('s');
+    expect(await a.syncNow()).toBe('done');
+    expect(a.index.roomRefused()).toBeNull();
   });
 });
 
@@ -413,6 +456,18 @@ describe('a guest’s saves at the first sign-in', () => {
     });
     expect(await a.syncNow()).toBe('done');
     expect(srv.r2.objects.size).toBe(1);
+  });
+
+  it('kept, are copied once where a copy cut short is answered again', async () => {
+    const srv = await server();
+    const a = await device(srv, {g: aSave(4), h: aSave(5)});
+    a.use();
+    // The first copy got as far as one save, and its answer was never kept.
+    await a.saves.saveGameFile('g', aSave(4));
+    expect(
+      await a.guest.answerGuestData(true, {play: false, saves: true}),
+    ).toBe(true);
+    expect(Object.keys(a.files()).sort()).toEqual(['g.json', 'h.json']);
   });
 
   it('declined, stay the guest’s', async () => {
