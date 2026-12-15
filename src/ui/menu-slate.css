@@ -36,11 +36,11 @@
   --faint-on-paper: #5a6478;
 
   /* What is drawn (src/ui/art). */
-  --grain-wood: url('./art/print/grain.svg');
-  --fibre-washi: url('./art/print/paper.svg');
+  --grain-wood: url('./art/slate/grain.svg');
+  --fibre-washi: url('./art/slate/paper.svg');
   --card: url('./art/slate/card.svg') 10 / 10px / 0 stretch;
   --card-lit: url('./art/slate/card-lit.svg') 10 / 10px / 0 stretch;
-  --cut: url('./art/print/cut.svg') 12 / 12px / 0 round;
+  --cut: url('./art/slate/cut.svg') 12 / 12px / 0 round;
   /* A sheet of aged washi: soft darker blotches and fibre, on tan. */
   --sheet:
     var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#e8d8ab, #dcc896);
@@ -292,7 +292,7 @@
     }
 
     > .page {
-      /* The paper's inks (print-tokens.css), and none of the shadows that
+      /* The paper's inks, and none of the shadows that
          lift words off the village. */
       --ink: var(--ink-on-paper);
       --soft: var(--soft-on-paper);

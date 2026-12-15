@@ -2,11 +2,10 @@
  * sheet of washi in an ink frame, a painting at its head, its groups boxed
  * under tabs of slate, one vermilion for what is chosen. The frame, the
  * tabs and Done share a cartouche whose corners are scooped (art/settings).
- * The same in either look, since the look is chosen here.
  *
  * Every rule hangs from the dialog's id: the screens around it style
  * buttons, inputs and titles in general (theme.css, float.css,
- * menu-slate.css, print.css), and none of that is meant to reach in. */
+ * menu-slate.css), and none of that is meant to reach in. */
 #settings-dialog {
   --ink: #1d1f2b;
   --soft: #4a3f35;
@@ -48,7 +47,7 @@
     radial-gradient(closest-side, transparent 70%, rgb(150 105 55 / 0.1)) 0 0 /
       100% 100%,
     linear-gradient(rgb(248 230 197 / 0.84), rgb(244 220 182 / 0.84)),
-    url('./art/print/paper.svg') 0 0 / 720px 480px,
+    url('./art/slate/paper.svg') 0 0 / 720px 480px,
     linear-gradient(#f7e4c2, #f1d8b0);
   border: 10px solid transparent;
   border-image: url('./art/settings/frame.svg') 20 / 20px stretch;
@@ -171,6 +170,11 @@
     gap: 16px 16px;
   }
 
+  /* Sound, the tallest, stands beside the other two. */
+  .choices > fieldset:has(.sound-volume) {
+    grid-area: 1 / 2 / span 2;
+  }
+
   fieldset {
     display: grid;
     align-content: start;
@@ -239,73 +243,6 @@
     margin: 0;
     font-size: 14px;
     color: var(--faint);
-  }
-
-  /* The looks: a card each, its picture over its name; the chosen one
-     edged in vermilion, a seal with a tick on its corner. */
-  .looks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 14px;
-    padding-top: 8px;
-
-    label {
-      position: relative;
-      flex: 0 0 100px;
-      flex-direction: column;
-      justify-content: center;
-      gap: 6px;
-      min-height: 110px;
-      box-sizing: border-box;
-      padding: 8px 6px;
-      font-size: 15px;
-      line-height: 1.15;
-      text-align: center;
-      background: rgb(255 250 236 / 0.3);
-      border: 1px solid var(--line);
-      border-radius: 7px;
-
-      &:hover {
-        background: rgb(255 250 236 / 0.6);
-      }
-
-      &:has(:checked) {
-        border: 2px solid var(--vermilion);
-        padding: 7px 5px;
-
-        &::after {
-          content: '';
-          position: absolute;
-          top: -10px;
-          right: -10px;
-          width: 22px;
-          height: 22px;
-          background:
-            var(--tick) center / 70% no-repeat,
-            var(--vermilion);
-          border: 2px solid #f7e4c2;
-          border-radius: 50%;
-        }
-      }
-
-      &:has(:focus-visible) {
-        outline: 2px solid var(--ink);
-        outline-offset: 2px;
-      }
-    }
-
-    /* The card is the control; the button itself is unseen. */
-    input {
-      position: absolute;
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    img {
-      width: 84px;
-      height: auto;
-      mix-blend-mode: multiply;
-    }
   }
 
   /* Sound (audio/SoundOptions.tsx). */
@@ -411,6 +348,10 @@
   @media (width < 640px) {
     .choices {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .choices > fieldset:has(.sound-volume) {
+      grid-area: auto;
     }
 
     > header::before {

@@ -551,13 +551,12 @@
   }
 }
 
-/* ------------------------------------------------------ floating look */
-/* The floating look (the print's is ui/print-docs.css), as the start menu
- * wears it (ui/menu.css): the menu's warm shade for a ground, its banner
- * and its name in gilt at the head, the words in cream, and what is read
- * on a lacquer board in the gilt-cornered frame, as the menu's ways in are.
- * What is open, or under the pointer, is vermilion lacquer. */
-#docs[data-look='float'] {
+/* -------------------------------------------------------------- look */
+/* A warm shade for a ground, a banner and the name in gilt at the head,
+ * the words in cream, and what is read on a lacquer board in a
+ * gilt-cornered frame. What is open, or under the pointer, is vermilion
+ * lacquer. */
+#docs {
   background:
     linear-gradient(rgb(30 12 20 / 0.5), transparent 35%) fixed,
     var(--speck) fixed,

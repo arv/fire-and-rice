@@ -171,50 +171,22 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     in any state tried (idle, a squad, a building, the build sheet, placing,
     the windows, the menu, a briefing).
 
-## Two looks
+## One look
 
-The match's HUD is offered in two looks, chosen under Interface in the
-settings (`viewSettings.ts`, `look`), and no more (Erik, 2026-12-11: "There
-should only be 2 different options for the UI"):
+There is one look, and nothing to choose (Erik, 2026-12-15: "Remove the look
+setting"). The 3D view is lit, with its own lights and filters, and the HUD
+floats on it (`float.css` over `hud.css`), with the slates below for the
+build fan, the minimap, the top bar and what is selected. The map editor, the
+replay shelf and the guide wear the base theme (`theme.css`).
 
-- **Floating** (`float`, the default): the HUD's words floating on the map
-  (`float.css`).
-- **Woodblock print** (`print`): the HUD in the woodblock art (below).
-
-The 3D view is the same under both: lit, with its own lights and filters.
-The print once drew it in flat shaders too, which was taken out (Erik,
-2026-12-15: "The 3D graphics engine with the shader trick that we did for
-print can go away"). The start menu has one look, whatever is chosen (below).
-
-`Hud.tsx` writes the choice on its root as `data-look`. A look saved before
-these two were the only ones (the painted scroll, black lacquer, both taken
-out) reads as the default.
-
-The materials at the head of this page (lacquer, gilt, cedar, washi and
-their tokens in `theme.css`) are not the black lacquer look: they are the
-base theme, which the floating look wears as it is and the print inks again
-(`print-tokens.css`).
-
-## The woodblock print look
-
-The second look, "Woodblock print" (`print` in `viewSettings.ts`, offered
-in Settings), after an Edo print in Hiroshige's manner (Erik, 2026-12-11:
-"Make the menu and the UI elements use block art."). `print.css` and its four
-sheets lay the match out in plates and ink it: indigo plates shaded as a printer
-shades a block (darker at the head), the grain of the wood in them, a
-hand-cut paper line a hand's width inside the edge and, on the large plates,
-a thin vermilion rule inside that; keys are a lighter block of the indigo;
-building cards, notices and tooltips are aged washi framed by an ink line and
-a vermilion rule printed a hair out of register; vermilion is what is
-chosen. The textures are small SVGs in `src/ui/art/print`, drawn by a
-throwaway script. The map editor (`print-editor.css`), the replay shelf
-(`print-replays.css`) and the guide (`print-docs.css`) wear it too, from the
-same `data-look`. Every screen takes the look's materials and paper inks
-from `print-tokens.css`, loaded once from each screen's script, never with
-`@import`, so that a copy loaded later cannot undo what a screen says of its
-own. Their boxes measure what
-they do in the floating look: what is read there keeps its face, since it
-sizes their keys, and only titles and section labels take the print's.
+There were two, Floating and Woodblock print, chosen under Interface in the
+settings. The print drew the view in flat shaders and the HUD, the editor,
+the shelf and the guide as indigo plates and washi cards. Its shaders were
+taken out first (Erik, 2026-12-15: "The 3D graphics engine with the shader
+trick that we did for print can go away"), then the choice and its sheets. A
+`look` in settings saved before is dropped as they are read
+(`viewSettings.ts`). What is left of the print is the start menu's layout
+(below).
 
 ## The start menu
 
@@ -231,7 +203,7 @@ in `src/ui/art/slate`.
 ## The build fan
 
 The build menu is a fan in the screen's lower left corner (`src/ui/BuildFan.tsx`,
-`src/ui/fan/`), the same in every look and on every screen (Erik, 2026-12-15:
+`src/ui/fan/`), the same on every screen (Erik, 2026-12-15:
 "implement this now", after a prototype worked over in many rounds).
 
 - A vermilion seal with a hammer sits on the corner, 8px in. It opens a ring
@@ -267,7 +239,7 @@ The build menu is a fan in the screen's lower left corner (`src/ui/BuildFan.tsx`
 
 ## The minimap
 
-The minimap's face is round, in every look (Erik, 2026-12-15: "Now do the
+The minimap's face is round (Erik, 2026-12-15: "Now do the
 minimap from this", of a mock-up with a round one). The map is still a square
 that turns with the camera. A square that turns sweeps the circle through its
 corners, so the map is drawn with its diagonal as the face's diameter
@@ -283,7 +255,7 @@ the chosen overlay is vermilion. The colours are the build fan's.
 
 ## The top bar
 
-The top bar is the same in every look, after the build fan and the minimap
+The top bar is a slate, after the build fan and the minimap
 (`src/ui/TopBar.tsx`, the "Top bar" section of `hud.css`; Erik, 2026-12-15,
 from the slate mock-up). Its sizes are the HUD's own pixels, before
 `--scale`.
@@ -317,7 +289,7 @@ from the slate mock-up). Its sizes are the HUD's own pixels, before
 
 ## The people selected and their orders
 
-What is drawn for the people selected is a slate too, the same in every look
+What is drawn for the people selected is a slate too
 (`UnitPanel` and `Orders` in `src/ui/Hud.tsx`, the "The people selected"
 and "The orders" sections of `hud.css`; Erik, 2026-12-15, from the slate mock-up).
 

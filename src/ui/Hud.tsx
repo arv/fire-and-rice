@@ -90,7 +90,6 @@ import {
 } from './tooltipText';
 import {TopBar} from './TopBar';
 import {offerNews, offersTo} from './vassalView';
-import {viewSettings} from './viewSettings.ts';
 import {WatchPanel} from './WatchPanel';
 
 /** What is done to a button or a spot, in a hint: a finger taps. */
@@ -479,13 +478,7 @@ function holdHeight(box: HTMLElement): void {
     watch.observe(box);
   };
   watch.observe(box);
-  createEffect(
-    on(
-      [(): string => viewSettings().look, coarsePointer, compactScreen],
-      letGo,
-      {defer: true},
-    ),
-  );
+  createEffect(on([coarsePointer, compactScreen], letGo, {defer: true}));
   window.addEventListener('resize', letGo);
   onCleanup(() => {
     watch.disconnect();
@@ -809,7 +802,6 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
     // or a field is left its press: without it a slider cannot be dragged.
     <div
       class="hud"
-      data-look={viewSettings().look}
       data-touch={coarsePointer() ? '' : undefined}
       data-compact={compactScreen() ? '' : undefined}
       onMouseDown={e => {
