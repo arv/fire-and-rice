@@ -50,26 +50,16 @@ const GONE = 'file-gone:';
 const SEQ = 'files-seq';
 const FULL = 'files-full';
 
-/** Where there is no lock manager: one queue per lock, for this page. */
-const queues = new Map<string, Promise<unknown>>();
-
-/** Run `run` holding the account's lock on its files of `kind`. A delete
- * here holds it, and so does each step of a sync that reads or changes a
- * file here and what the index says of it, so that neither runs in the
- * middle of the other; no request to the server is made holding it. */
+/** Run `run` holding the account's lock on its files of `kind` (Web Locks,
+ * which every supported browser has). A delete here holds it, and so does
+ * each step of a sync that reads or changes a file here and what the index
+ * says of it, so that neither runs in the middle of the other, in this tab
+ * or another; no request to the server is made holding it. */
 export function withFiles<T>(
   kind: FileKind,
   run: () => Promise<T>,
 ): Promise<T> {
-  const name = `files:${accountKey(kind)}`;
-  const locks = globalThis.navigator?.locks;
-  if (locks) return locks.request(name, run);
-  const next = (queues.get(name) ?? Promise.resolve()).then(run, run);
-  queues.set(
-    name,
-    next.catch(() => {}),
-  );
-  return next;
+  return navigator.locks.request(`files:${accountKey(kind)}`, run);
 }
 
 const entryKey = (kind: FileKind, name: string): string =>

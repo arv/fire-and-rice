@@ -257,6 +257,9 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
   /** Why an upload was refused for want of room, if one was. */
   let room: Room = null;
   for (const {name, file} of await listHere(shelf)) {
+    // The account has it: no lock asked for (and asked again below).
+    const known = entryOf(kind, name);
+    if (known && known.state !== 'new') continue;
     // Read and given its id in one step, so that a delete comes before
     // (and the file is not read) or after (and the id is owed a delete).
     const taken = await withFiles(kind, async () => {

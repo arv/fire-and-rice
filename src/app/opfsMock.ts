@@ -124,8 +124,22 @@ export function installOpfs(extra: Record<string, unknown> = {}): OpfsMock {
   });
 
   const root = dirHandle('', new Map());
+  // Web Locks as the browser has them: one holder of a name at a time,
+  // the rest in the order they asked.
+  const held = new Map<string, Promise<unknown>>();
+  const locks = {
+    request: <T>(name: string, run: () => Promise<T>): Promise<T> => {
+      const next = (held.get(name) ?? Promise.resolve()).then(run);
+      held.set(
+        name,
+        next.catch(() => {}),
+      );
+      return next;
+    },
+  };
   vi.stubGlobal('navigator', {
     storage: {getDirectory: () => Promise.resolve(root)},
+    locks,
     ...extra,
   });
 

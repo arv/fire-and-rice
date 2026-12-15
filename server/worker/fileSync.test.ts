@@ -666,6 +666,19 @@ describe('saves between two devices', () => {
     expect(a.files()).toEqual({'s.json': other});
     expect(a.entry('s')!.id).not.toBe(id);
   });
+
+  it('asks for no lock for a save the account already has', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    a.use();
+    const request = vi.spyOn(navigator.locks, 'request');
+    expect(await a.syncNow()).toBe('done');
+    expect(
+      request.mock.calls.filter(([name]) => String(name).startsWith('files:')),
+    ).toEqual([]);
+  });
 });
 
 describe('the quota', () => {
@@ -880,6 +893,19 @@ describe('a guest’s saves at the first sign-in', () => {
       await a.guest.answerGuestData(true, {play: true, saves: false}),
     ).toBe(true);
     denied.mockRestore();
+    expect(await a.guest.guestDataOffered()).toEqual({
+      play: false,
+      saves: true,
+    });
+  });
+
+  it('are not offered while one of them cannot be read', async () => {
+    const srv = await server();
+    const a = await device(srv, {g: aSave(4)});
+    a.use();
+    a.opfs.failReading('g.json');
+    expect(await a.guest.guestDataOffered()).toBeNull();
+    a.opfs.failReading(null);
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,
