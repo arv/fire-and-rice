@@ -14,17 +14,15 @@ import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
 import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
 import {
   DEBRIS_GRACE_MS,
-  MAX_UPLOADS_PER_HOUR,
   claimUploadSlot,
-  isReplayId,
   listStoredReplays,
-  mintReplayId,
   pruneStoredReplays,
   readStoredReplay,
   replayDir,
   resetUploadBudgets,
   storeReplay,
 } from './replayUploads.ts';
+import {MAX_UPLOADS_PER_HOUR, isReplayId, mintReplayId} from './shelf.ts';
 
 /**
  * The shelf of uploaded replays: what gets filed, what gets refused, what

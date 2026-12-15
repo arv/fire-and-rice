@@ -23,16 +23,13 @@ import {logEvent} from './event.ts';
 import {cloudflareLocation, locate} from './geo.ts';
 import {cameThroughCloudflare, clientIp} from './log.ts';
 import {
-  MAX_UPLOAD_BYTES,
   claimUploadSlot,
-  isReplayId,
   listStoredReplays,
   pruneStoredReplays,
   readStoredReplay,
   storeReplay,
-  type ReplayEnding,
-  type ReplaySource,
 } from './replayUploads.ts';
+import {MAX_UPLOAD_BYTES, endingFrom, isReplayId, sourceFrom} from './shelf.ts';
 
 /** Everything under this prefix belongs to this module, and nothing else
  * does — index.ts hands the whole family over in one check. */
@@ -144,24 +141,6 @@ function readBody(req: IncomingMessage, limit: number): Promise<BodyResult> {
 function refuseOversized(res: ServerResponse): void {
   res.setHeader('connection', 'close');
   sendJson(res, 413, {error: 'too large'});
-}
-
-/**
- * The two labels the client puts on an upload, taken at their word where
- * they are one of the values that exist and defaulted where they are not.
- *
- * Neither is worth a refusal: they are columns on a listing, and a
- * garbled one costs a sort key, while refusing over it would cost the
- * recording. `decided` is the safe default for the same reason it is the
- * one an older client sends by saying nothing — a match on the shelf at
- * least got as far as being filed.
- */
-function sourceFrom(params: URLSearchParams): ReplaySource {
-  return params.get('source') === 'net' ? 'net' : 'solo';
-}
-
-function endingFrom(params: URLSearchParams): ReplayEnding {
-  return params.get('ending') === 'abandoned' ? 'abandoned' : 'decided';
 }
 
 /**
