@@ -17,6 +17,7 @@ import {accountDir} from '../net/activeAccount';
 import {
   fileRemoved,
   fileRemoving,
+  withFiles,
   fileWritten,
   roomRefused,
   type Shelf,
@@ -127,11 +128,14 @@ export function readSaveFile(name: string): Promise<string | null> {
   return store.read(name);
 }
 
-export async function deleteSaveFile(name: string): Promise<void> {
+export function deleteSaveFile(name: string): Promise<void> {
   // For an account: owed to its other devices first, so that the delete
-  // is never lost; where that cannot be kept, nothing is deleted.
-  if (!fileRemoving('save', name)) return;
-  fileRemoved('save', name, await store.remove(name));
+  // is never lost; where that cannot be kept, nothing is deleted. Never in
+  // the middle of a sync's step on the files (withFiles).
+  return withFiles('save', async () => {
+    if (!fileRemoving('save', name)) return;
+    fileRemoved('save', name, await store.remove(name));
+  });
 }
 
 /** The saves as the sync sees them (net/fileSync.ts): what it writes and
@@ -152,10 +156,16 @@ export const saveShelf: Shelf = {
 /** The guest's saves on this device (net/guestData.ts). */
 const guestStore = createFileStore(['saves']);
 
-/** Unread (a failure of the moment) counts as having some: the question
- * is asked, and its answer finds out. */
-export async function guestHasSaves(): Promise<boolean> {
-  return (await guestStore.scan())?.length !== 0;
+/** Whether the guest has saves on this device; null where they cannot be
+ * read (storage denied, a failure of the moment, or one the browser will
+ * not open, which a listing shows empty, as it does an empty file), which
+ * neither offers them nor answers for them. */
+export async function guestHasSaves(): Promise<boolean | null> {
+  const saves = await guestStore.scan();
+  if (!saves) return null;
+  for (const {name, size} of saves)
+    if (size === 0 && (await guestStore.read(name)) === null) return null;
+  return saves.length > 0;
 }
 
 /** Copy every guest save into this page's account, each as a new file of

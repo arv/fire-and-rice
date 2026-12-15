@@ -361,7 +361,12 @@ an account's seat).
   - **Upload:** `PUT /api/files/:kind/:id`, with the name, hash and size in
     headers; see "Uploads and quota".
   - **Delete:** `DELETE /api/files/:kind/:id` tombstones the row, so the
-    other devices delete it too. A tombstoned id stays deleted: a `PUT` of
+    other devices delete it too. On the device, deleting a file and each
+    step of a sync that reads or changes a local file and its index entry
+    take one lock (Web Locks, one per account and kind), so a sync never
+    reads a file mid-delete, and never removes one the player has just
+    saved under a deleted file's name; no request to the server is made
+    holding it. A tombstoned id stays deleted: a `PUT` of
     it is refused, so a deleted file never comes back. Saving the same bytes
     again makes a new file with a new id.
   - **Tombstones expire** after 180 days, when the cleanup pass removes
@@ -426,7 +431,8 @@ bytes, so R2 never holds an object D1 does not know about:
 conditional `UPDATE ... WHERE state = 'ready'` (a tombstone the other devices
 see), deletes the R2 object, and only once R2 confirms sets it to `deleted`
 and gives the size back. A delete of a row still `uploading` is refused with
-"busy, try later", and the device retries on its next sync; so a delete
+"busy, try later", and the device retries on its next sync, after it has
+downloaded and uploaded everything else; so a delete
 never runs while bytes for that id are being written, and quota is never
 freed for bytes that still exist. Because ids are never reused, there is no
 way back from `deleting` or `deleted`.

@@ -40,6 +40,7 @@ import {
   lastSeq,
   owedDeletes,
   setEntry,
+  withFiles,
   setLastSeq,
   setRoomRefused,
   type Entry,
@@ -64,7 +65,9 @@ const UPLOAD_ANSWERS = new Set([400, 404, 410, 412, 413, 422, 423, 507]);
 
 const path = (kind: FileKind, id: string): string => `/api/files/${kind}/${id}`;
 
-async function sendDeletes(ask: Ask, kind: FileKind): Promise<void> {
+/** Send the deletes owed. Answers whether one waits on an upload still
+ * under way: it is tried again, but nothing else need wait for it. */
+async function sendDeletes(ask: Ask, kind: FileKind): Promise<boolean> {
   // A file still marked here is still being removed (deleteSaveFile): its
   // delete is not owed until the browser has let it go.
   const here = new Set(Array.from(entries(kind).values(), e => e.id));
@@ -76,7 +79,7 @@ async function sendDeletes(ask: Ask, kind: FileKind): Promise<void> {
     if (res.status === 423) busy = true;
     else deleteTaken(kind, id);
   }
-  if (busy) throw new Later();
+  return busy;
 }
 
 /** Mark `name`, or stop the sync where the mark cannot be kept (storage
@@ -96,6 +99,32 @@ async function removeHere(shelf: Shelf, name: string): Promise<void> {
   if (!(await shelf.remove(name))) throw new Later();
   keep(shelf.kind, name, null);
   filesChanged();
+}
+
+/** Mark `name` with `entry` if it is still the file `id` once the lock is
+ * held: one deleted here meanwhile, and maybe another saved under its
+ * name, is not the file the answer is about. */
+function markIfStill(
+  kind: FileKind,
+  name: string,
+  id: string,
+  entry: Entry,
+): Promise<void> {
+  return withFiles(kind, async () => {
+    if (entryOf(kind, name)?.id === id) keep(kind, name, entry);
+  });
+}
+
+/** Remove `name` for the account, if it is still the file `id` once the
+ * lock is held: one deleted here meanwhile, and maybe another saved under
+ * its name, is not the file the account deleted. One the player is being
+ * asked about stays, for the answer to decide. */
+function removeIfStill(shelf: Shelf, name: string, id: string): Promise<void> {
+  return withFiles(shelf.kind, async () => {
+    const entry = entryOf(shelf.kind, name);
+    if (entry?.id === id && entry.state !== 'ask')
+      await removeHere(shelf, name);
+  });
 }
 
 /** This device's files, or stop where they cannot be read: an empty list
@@ -149,16 +178,22 @@ async function download(
   const text = decoded.text;
   // Where the name and its free variants are taken (or too long to take a
   // suffix), a name of its own, from its id.
-  const name =
-    (await shelf.write(row.name, text)) ??
-    (await shelf.write(`${row.name.slice(0, 51)} ${row.id.slice(0, 8)}`, text));
-  if (name === null) throw new Later();
-  // Unmarked, the copy would come down again beside itself next time, and
-  // go up as a save of its own: taken back instead.
-  if (!setEntry(shelf.kind, name, {id: row.id, state: 'synced'})) {
-    await shelf.remove(name);
-    throw new Later();
-  }
+  const name = await withFiles(shelf.kind, async () => {
+    const name =
+      (await shelf.write(row.name, text)) ??
+      (await shelf.write(
+        `${row.name.slice(0, 51)} ${row.id.slice(0, 8)}`,
+        text,
+      ));
+    if (name === null) throw new Later();
+    // Unmarked, the copy would come down again beside itself next time,
+    // and go up as a save of its own: taken back instead.
+    if (!setEntry(shelf.kind, name, {id: row.id, state: 'synced'})) {
+      await shelf.remove(name);
+      throw new Later();
+    }
+    return name;
+  });
   ids.set(row.id, name);
   filesChanged();
 }
@@ -179,11 +214,15 @@ async function apply(
   if (row.state === 'deleted') {
     if (here === undefined) return;
     ids.delete(row.id);
-    await removeHere(shelf, here);
+    await removeIfStill(shelf, here, row.id);
     return;
   }
   if (here !== undefined) {
-    keep(shelf.kind, here, {id: row.id, state: 'synced'});
+    if (entryOf(shelf.kind, here)?.state !== 'synced')
+      await markIfStill(shelf.kind, here, row.id, {
+        id: row.id,
+        state: 'synced',
+      });
     return;
   }
   // Deleted here, and the delete not taken yet: not to be brought back.
@@ -224,11 +263,16 @@ async function reconcile(
   rows: FileRow[],
 ): Promise<void> {
   const live = new Set(rows.map(r => r.id));
-  for (const [name, entry] of entries(shelf.kind))
-    if (entry.state === 'synced' && !live.has(entry.id)) {
-      keep(shelf.kind, name, {id: entry.id, state: 'ask'});
+  const gone = (entry: Entry | null): entry is Entry =>
+    entry?.state === 'synced' && !live.has(entry.id);
+  if (Array.from(entries(shelf.kind).values()).some(gone))
+    // Read again once the lock is held: a delete here, and a save under the
+    // name, may have come first.
+    await withFiles(shelf.kind, async () => {
+      for (const [name, entry] of entries(shelf.kind))
+        if (gone(entry)) keep(shelf.kind, name, {id: entry.id, state: 'ask'});
       filesChanged();
-    }
+    });
   for (const row of rows) await apply(ask, shelf, ids, row);
 }
 
@@ -239,18 +283,27 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
   /** Why an upload was refused for want of room, if one was. */
   let room: Room = null;
   for (const {name, file} of await listHere(shelf)) {
-    let entry = entryOf(kind, name);
-    if (entry && entry.state !== 'new') continue;
-    const text = await shelf.read(name);
-    // Empty: a save still being written, which the browser shows empty
-    // until it is closed. Its write marks it once it is whole.
-    if (!text) continue;
-    if (!entry) {
+    // The account has it: no lock asked for (and asked again below).
+    const known = entryOf(kind, name);
+    if (known && known.state !== 'new') continue;
+    // Read and given its id in one step, so that a delete comes before
+    // (and the file is not read) or after (and the id is owed a delete).
+    const taken = await withFiles(kind, async () => {
+      const entry = entryOf(kind, name);
+      if (entry && entry.state !== 'new') return null;
+      const text = await shelf.read(name);
+      // Empty: a save still being written, which the browser shows empty
+      // until it is closed. Its write marks it once it is whole.
+      if (!text) return null;
+      if (entry) return {entry, text};
       // Written before it could be given an id (or by a build before
       // syncing): one now.
-      entry = {id: crypto.randomUUID(), state: 'new'};
-      keep(kind, name, entry);
-    }
+      const given: Entry = {id: crypto.randomUUID(), state: 'new'};
+      keep(kind, name, given);
+      return {entry: given, text};
+    });
+    if (!taken) continue;
+    const {entry, text} = taken;
     const {bytes, hash} = await encodeFile(text);
     const meta = shelf.meta(await file.slice(0, HEAD_BYTES).text());
     const headers: Record<string, string> = {
@@ -267,21 +320,28 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
       UPLOAD_ANSWERS,
     );
     // Deleted here while it went up, and maybe a new file saved under its
-    // name: the answer is about a file that is no longer this one.
+    // name: the answer is about a file that is no longer this one (and is
+    // asked again under the lock before anything is marked).
     if (entryOf(kind, name)?.id !== entry.id) continue;
     switch (res.status) {
       case 201:
       case 200:
-        keep(kind, name, {id: entry.id, state: 'synced'});
+        await markIfStill(kind, name, entry.id, {
+          id: entry.id,
+          state: 'synced',
+        });
         break;
       case 412:
         // The id is taken by other bytes: this file is a file of its own.
-        keep(kind, name, {id: crypto.randomUUID(), state: 'new'});
+        await markIfStill(kind, name, entry.id, {
+          id: crypto.randomUUID(),
+          state: 'new',
+        });
         later = true;
         break;
       case 410:
         // Deleted in the account, from another device: deleted here too.
-        await removeHere(shelf, name);
+        await removeIfStill(shelf, name, entry.id);
         break;
       case 507:
         // No room for this one: it stays here, and the player is told. A
@@ -295,7 +355,10 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
       case 400:
       case 404:
       case 413:
-        keep(kind, name, {id: entry.id, state: 'refused'});
+        await markIfStill(kind, name, entry.id, {
+          id: entry.id,
+          state: 'refused',
+        });
         break;
       default:
         // 422 (the bytes did not arrive whole), 423 (busy).
@@ -325,7 +388,8 @@ async function prune(shelf: Shelf): Promise<void> {
 /** One sync of `shelf`'s files with the account. */
 export async function syncFiles(ask: Ask, shelf: Shelf): Promise<void> {
   await prune(shelf);
-  await sendDeletes(ask, shelf.kind);
+  const busy = await sendDeletes(ask, shelf.kind);
   await pull(ask, shelf);
   await push(ask, shelf);
+  if (busy) throw new Later();
 }

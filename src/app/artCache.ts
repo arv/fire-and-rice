@@ -117,12 +117,9 @@ async function stampOf(kept: Cache): Promise<Stamp | null> {
 }
 
 /** `run` with the kept art to itself: no other tab reads or changes the
- * stamp, or lets files go, until it is done. Nothing runs where the
- * browser has no locks, and nothing is let go there. */
+ * stamp, or lets files go, until it is done. */
 async function alone(run: (kept: Cache) => Promise<void>): Promise<void> {
-  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
-  if (!locks) return;
-  await locks.request(ART_CACHE, async () => {
+  await navigator.locks.request(ART_CACHE, async () => {
     const kept = await store();
     if (kept) await run(kept);
   });

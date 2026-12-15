@@ -6,6 +6,7 @@ import {
   pruneKeptArt,
   readKeptArt,
 } from './artCache.ts';
+import {webLocks} from './webLocksMock.ts';
 
 /** The browser's caches, in memory: one store per name. */
 function fakeCaches(): Map<string, Map<string, Response>> {
@@ -129,16 +130,7 @@ describe('the kept art', () => {
       let clock = 0;
       vi.spyOn(Date, 'now').mockImplementation(() => ++clock);
       // The browser's locks, one holder at a time.
-      let queue: Promise<unknown> = Promise.resolve();
-      vi.stubGlobal('navigator', {
-        locks: {
-          request: (_: string, run: () => Promise<unknown>) => {
-            const turn = queue.then(run);
-            queue = turn.catch(() => undefined);
-            return turn;
-          },
-        },
-      });
+      vi.stubGlobal('navigator', {locks: webLocks()});
     });
 
     it('lets go of the files an earlier build named', async () => {
@@ -231,13 +223,6 @@ describe('the kept art', () => {
     it('drops nothing for a build that does not know when it was made', async () => {
       await load(tab([OLDER], 1000));
       await load(tab([FILE], 0));
-      expect(left().sort()).toEqual([OLDER, FILE].sort());
-    });
-
-    it('drops nothing where the browser has no locks', async () => {
-      vi.stubGlobal('navigator', {});
-      await load(tab([OLDER], 1000));
-      await load(tab([FILE], 2000));
       expect(left().sort()).toEqual([OLDER, FILE].sort());
     });
   });

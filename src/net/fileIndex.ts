@@ -50,6 +50,18 @@ const GONE = 'file-gone:';
 const SEQ = 'files-seq';
 const FULL = 'files-full';
 
+/** Run `run` holding the account's lock on its files of `kind` (Web Locks,
+ * which every supported browser has). A delete here holds it, and so does
+ * each step of a sync that reads or changes a file here and what the index
+ * says of it, so that neither runs in the middle of the other, in this tab
+ * or another; no request to the server is made holding it. */
+export function withFiles<T>(
+  kind: FileKind,
+  run: () => Promise<T>,
+): Promise<T> {
+  return navigator.locks.request(`files:${accountKey(kind)}`, run);
+}
+
 const entryKey = (kind: FileKind, name: string): string =>
   accountKey(`${ENTRY}${kind}:${name}`);
 
@@ -239,14 +251,17 @@ export async function answerAsked(
   name: string,
   putBack: boolean,
 ): Promise<void> {
-  if (entryOf(shelf.kind, name)?.state !== 'ask') return;
-  if (putBack) {
-    setEntry(shelf.kind, name, {id: crypto.randomUUID(), state: 'new'});
-    localChanged();
-  } else {
-    // Not removed (the browser refused): asked again, never uploaded.
-    if (!(await shelf.remove(name))) return;
-    setEntry(shelf.kind, name, null);
-  }
-  filesChanged();
+  // Never in the middle of a sync's step on the files.
+  return withFiles(shelf.kind, async () => {
+    if (entryOf(shelf.kind, name)?.state !== 'ask') return;
+    if (putBack) {
+      setEntry(shelf.kind, name, {id: crypto.randomUUID(), state: 'new'});
+      localChanged();
+    } else {
+      // Not removed (the browser refused): asked again, never uploaded.
+      if (!(await shelf.remove(name))) return;
+      setEntry(shelf.kind, name, null);
+    }
+    filesChanged();
+  });
 }

@@ -10,6 +10,7 @@
  */
 
 import {vi} from 'vitest';
+import {webLocks} from './webLocksMock.ts';
 
 interface Entry {
   text: string;
@@ -126,6 +127,7 @@ export function installOpfs(extra: Record<string, unknown> = {}): OpfsMock {
   const root = dirHandle('', new Map());
   vi.stubGlobal('navigator', {
     storage: {getDirectory: () => Promise.resolve(root)},
+    locks: webLocks(),
     ...extra,
   });
 

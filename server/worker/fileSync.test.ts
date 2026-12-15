@@ -96,6 +96,7 @@ async function server() {
 }
 
 type Server = Awaited<ReturnType<typeof server>>;
+type Device = Awaited<ReturnType<typeof device>>;
 
 /** One device signed in as the account: its own storage, files and modules. */
 async function device(srv: Server, guestSaves: Record<string, string> = {}) {
@@ -188,7 +189,10 @@ describe('saves between two devices', () => {
     expect(row).toEqual({
       size: stored.byteLength,
       codec: 'zstd',
-      meta: JSON.stringify({world: JSON.parse(text).meta.world, opponents: 1}),
+      meta: JSON.stringify({
+        world: JSON.parse(text).meta.world,
+        opponents: 1,
+      }),
     });
 
     // The device's own copy stays plain JSON, head first.
@@ -573,6 +577,155 @@ describe('saves between two devices', () => {
     expect(srv.r2.objects.size).toBe(0);
     expect(a.files()).toEqual({});
   });
+
+  it('owes the delete of a save with no id that a sync was reading as it was deleted', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    a.use();
+    // Written before it could be given an id.
+    a.index.setEntry('save', 's', null);
+    const read = a.saves.saveShelf.read.bind(a.saves.saveShelf);
+    const removing: {done?: Promise<void>} = {};
+    vi.spyOn(a.saves.saveShelf, 'read').mockImplementation(async name => {
+      const text = await read(name);
+      // The player deletes it while the sync has it in hand.
+      removing.done ??= a.remove('s');
+      await new Promise(resolve => setTimeout(resolve, 20));
+      return text;
+    });
+    await a.syncNow();
+    await removing.done;
+    vi.restoreAllMocks();
+    expect(await a.syncNow()).toBe('done');
+    expect(await a.syncNow()).toBe('done');
+    expect(a.files()).toEqual({});
+    expect(srv.r2.objects.size).toBe(0);
+  });
+
+  it('forgets nothing where the browser denies the files here for a moment', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    a.use();
+    const denied = vi
+      .spyOn(navigator.storage, 'getDirectory')
+      .mockRejectedValue(new DOMException('denied', 'SecurityError'));
+    expect(await a.syncNow()).toBe('failed');
+    expect(a.entry('s')?.state).toBe('synced');
+    denied.mockRestore();
+    expect(await a.syncNow()).toBe('done');
+    expect(Object.keys(a.files())).toEqual(['s.json']);
+    expect(srv.r2.objects.size).toBe(1);
+  });
+
+  it('still brings saves down and sends them up while a delete waits on an upload', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await b.save('theirs', aSave(1));
+    await b.syncNow();
+    // An upload of a save A deleted, still under way (or abandoned): its
+    // delete is answered busy until the cleanup settles it.
+    const busy = crypto.randomUUID();
+    srv.db.sqlite
+      .prepare(
+        "INSERT INTO files (user_id, kind, id, hash, name, size, codec, state, seq, created_at) VALUES (?, 'save', ?, 'h', 'x', 1, 'zstd', 'uploading', 0, ?)",
+      )
+      .run(USER, busy, Date.now());
+    a.local.setItem(`u:${USER}:file-gone:save:${busy}`, '1');
+    await a.save('mine', aSave(2));
+    expect(await a.syncNow()).toBe('failed');
+    expect(Object.keys(a.files()).sort()).toEqual(['mine.json', 'theirs.json']);
+    expect(a.entry('mine')!.state).toBe('synced');
+  });
+
+  it('keeps a save made under a deleted save’s name while an upload answered gone removes the old one', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    const id = a.entry('s')!.id;
+    await b.syncNow();
+    await b.remove('s');
+    await b.syncNow();
+    // A sends it again, not having heard of the delete.
+    a.use();
+    a.index.setEntry('save', 's', {id, state: 'new'});
+    a.index.setLastSeq(['save'], 1e9);
+    const other = aSave(2);
+    const remove = a.saves.saveShelf.remove.bind(a.saves.saveShelf);
+    const replacing: {done?: Promise<unknown>} = {};
+    vi.spyOn(a.saves.saveShelf, 'remove').mockImplementation(async name => {
+      // The player deletes it and saves another under its name meanwhile.
+      replacing.done ??= a.remove('s').then(() => a.save('s', other));
+      await new Promise(resolve => setTimeout(resolve, 20));
+      return remove(name);
+    });
+    await a.syncNow();
+    await replacing.done;
+    vi.restoreAllMocks();
+    expect(a.files()).toEqual({'s.json': other});
+    expect(a.entry('s')!.id).not.toBe(id);
+  });
+
+  it('marks an uploaded save only once a delete here has let go of the files', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    const id = a.entry('s')!.id;
+    // Another tab of A's takes the files as the upload is answered.
+    let release = async (): Promise<void> => {};
+    srv.answered = async url => {
+      if (!url.startsWith('/api/files/save/')) return;
+      srv.answered = null;
+      release = await holdFiles(a);
+      held = true;
+    };
+    let held = false;
+    const syncing = a.syncNow();
+    await vi.waitFor(() => expect(held).toBe(true));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(a.entry('s')).toEqual({id, state: 'new'});
+    await release();
+    expect(await syncing).toBe('done');
+    expect(a.entry('s')).toEqual({id, state: 'synced'});
+  });
+
+  it('marks a save the listing names only once a delete here has let go of the files', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    const id = a.entry('s')!.id;
+    // Its upload's answer was lost: the listing is the first word of it.
+    a.use();
+    a.index.setEntry('save', 's', {id, state: 'new'});
+    a.index.setLastSeq(['save'], 0);
+    const release = await holdFiles(a);
+    const listed = answeredOnce(srv, '/api/files?');
+    const syncing = a.syncNow();
+    await listed;
+    expect(a.entry('s')).toEqual({id, state: 'new'});
+    await release();
+    expect(await syncing).toBe('done');
+    expect(a.entry('s')).toEqual({id, state: 'synced'});
+  });
+
+  it('asks for no lock for a save the account already has', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    a.use();
+    const request = vi.spyOn(navigator.locks, 'request');
+    expect(await a.syncNow()).toBe('done');
+    expect(
+      request.mock.calls.filter(([name]) => String(name).startsWith('files:')),
+    ).toEqual([]);
+  });
 });
 
 describe('the quota', () => {
@@ -636,6 +789,33 @@ describe('the quota', () => {
   });
 });
 
+/** Another tab of `dev`'s holding the files lock, as a delete does, until
+ * the returned release is called. */
+async function holdFiles(dev: Device): Promise<() => Promise<void>> {
+  dev.use();
+  let release = (): void => {};
+  const held = new Promise<void>(resolve => (release = resolve));
+  let holding = (): void => {};
+  const taken = new Promise<void>(resolve => (holding = resolve));
+  const other = dev.index.withFiles('save', () => (holding(), held));
+  await taken;
+  return async () => {
+    release();
+    await other;
+  };
+}
+
+/** Once `url` is answered, a moment for the device to act on it. */
+function answeredOnce(srv: Server, start: string): Promise<void> {
+  return new Promise(resolve => {
+    srv.answered = async url => {
+      if (!url.startsWith(start)) return;
+      srv.answered = null;
+      setTimeout(resolve, 20);
+    };
+  });
+}
+
 describe('a full listing', () => {
   it('asks about a save the account no longer has, and uploads it only if put back', async () => {
     const srv = await server();
@@ -673,6 +853,54 @@ describe('a full listing', () => {
     expect(b.entry('gone')!.state).toBe('synced');
     await a.syncNow();
     expect(Object.keys(a.files()).sort()).toEqual(['gone.json', 'kept.json']);
+  });
+
+  it('marks a save to ask about only once a delete here has let go of the files', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('gone', aSave(2));
+    await a.syncNow();
+    await b.syncNow();
+    const oldId = b.entry('gone')!.id;
+    await a.remove('gone');
+    await a.syncNow();
+    await cleanFiles(
+      {DB: srv.env.DB, FILES: srv.r2.bucket},
+      Date.now() + TOMBSTONE_MS + 60_000,
+    );
+    // Another tab of B's holds the files, mid-delete, as the sync reaches
+    // the save: nothing is marked until it lets go.
+    const release = await holdFiles(b);
+    const listed = answeredOnce(srv, '/api/files?');
+    const syncing = b.syncNow();
+    await listed;
+    expect(b.entry('gone')).toEqual({id: oldId, state: 'synced'});
+    await release();
+    expect(await syncing).toBe('done');
+    expect(b.entry('gone')).toEqual({id: oldId, state: 'ask'});
+  });
+
+  it('leaves a save the player is being asked about where a delete of it lands', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('gone', aSave(2));
+    await a.syncNow();
+    await b.syncNow();
+    const oldId = b.entry('gone')!.id;
+    await a.remove('gone');
+    await a.syncNow();
+    // B is asking the player about it when the delete reaches B.
+    b.use();
+    b.index.setEntry('save', 'gone', {id: oldId, state: 'ask'});
+    expect(await b.syncNow()).toBe('done');
+    expect(Object.keys(b.files())).toEqual(['gone.json']);
+    expect(b.entry('gone')).toEqual({id: oldId, state: 'ask'});
+    await b.index.answerAsked(b.saves.saveShelf, 'gone', true);
+    expect(await b.syncNow()).toBe('done');
+    await a.syncNow();
+    expect(Object.keys(a.files())).toEqual(['gone.json']);
   });
 
   it('deletes the save here where the player says not to put it back', async () => {
@@ -768,6 +996,48 @@ describe('a guest’s saves at the first sign-in', () => {
       await a.guest.answerGuestData(true, {play: false, saves: true}),
     ).toBe(true);
     busy.mockRestore();
+    expect(await a.guest.guestDataOffered()).toEqual({
+      play: false,
+      saves: true,
+    });
+  });
+
+  it('are not offered while the browser denies the files, nor answered by the rest of the offer', async () => {
+    const srv = await server();
+    const a = await device(srv, {g: aSave(4)});
+    a.use();
+    const denied = vi
+      .spyOn(navigator.storage, 'getDirectory')
+      .mockRejectedValue(new DOMException('denied', 'SecurityError'));
+    expect(await a.guest.guestDataOffered()).toBeNull();
+    // Settings and progress asked about meanwhile, and answered.
+    expect(
+      await a.guest.answerGuestData(true, {play: true, saves: false}),
+    ).toBe(true);
+    denied.mockRestore();
+    expect(await a.guest.guestDataOffered()).toEqual({
+      play: false,
+      saves: true,
+    });
+  });
+
+  it('are not offered while one of them cannot be read', async () => {
+    const srv = await server();
+    const a = await device(srv, {g: aSave(4)});
+    a.use();
+    a.opfs.failReading('g.json');
+    expect(await a.guest.guestDataOffered()).toBeNull();
+    a.opfs.failReading(null);
+    expect(await a.guest.guestDataOffered()).toEqual({
+      play: false,
+      saves: true,
+    });
+  });
+
+  it('are offered beside an empty guest file', async () => {
+    const srv = await server();
+    const a = await device(srv, {g: aSave(4), empty: ''});
+    a.use();
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,
