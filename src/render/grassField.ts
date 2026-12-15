@@ -1,9 +1,11 @@
 /**
- * Tussocks standing in the meadows, brought over from the `japan` branch:
- * alpha-tested cards with a painted clump of blades, each tinted the colour
- * of the ground it stands on so it grows out of the turf. They gather in beds
- * of long grass with open ground between, and keep off bare earth, paths,
+ * The meadows' grass and flowers. Grass stands on every tile of meadow as a
+ * carpet of clumps, each tinted the colour of the ground it stands on so it
+ * grows out of the turf: near the camera a clump is a patch of single
+ * blades, further out an alpha-tested card with a painted clump of blades.
+ * It is thicker and longer in its beds, and keeps off bare earth, paths,
  * buildings and their yards, doorsteps and anything standing on the tile.
+ * Painted flowers stand in it, in drifts (landscapePlan.ts, `bloomsAt`).
  *
  * Instanced in chunks that are drawn only when the camera can see them
  * (art/chunked.ts), refilled when the tiles in one change. Small on purpose
@@ -343,6 +345,8 @@ vLying = 0.0;
       within.add(this.#blades.chunkOf(i));
     }
     for (const b of within) this.#blades.clear(b);
+    /** Whether grass grows on the tiles clumps have reached over to. */
+    const beside = new Map<number, boolean>();
     for (const i of this.#chunked.tiles(chunk)) {
       if (!this.#grows(i)) continue;
       const x = i % map.size;
@@ -361,6 +365,15 @@ vLying = 0.0;
         const worn = soilShare(map, px, pz) > 0.35;
         if (worn && hash2(i * 32 + k, 407) > 0.2) continue;
         if (this.#onPath(px, pz)) continue;
+        // One that reaches over the tile's edge stands on its neighbour,
+        // which may be water, a yard or the forest floor.
+        const on = tileIdx(Math.floor(px), Math.floor(pz), map.size);
+        if (on !== i) {
+          if (!inBounds(Math.floor(px), Math.floor(pz), map.size)) continue;
+          let grows = beside.get(on);
+          if (grows === undefined) beside.set(on, (grows = this.#grows(on)));
+          if (!grows) continue;
+        }
         const tussock = hash2(i * 32 + k, 409) < 0.02 + lush * 0.04;
         const size = tussock
           ? 0.5 + hash2(i * 32 + k, 404) * 0.3
@@ -391,11 +404,11 @@ vLying = 0.0;
         if (this.#onPath(b.x, b.z) || soilShare(map, b.x, b.z) > 0.35) continue;
         const size = 0.3 + b.size * 0.34;
         at.set(b.x, heightAt(map, b.x, b.z) - 0.01, b.z);
-        turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, b.size * 40);
+        turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, b.turn * Math.PI);
         matrix.compose(
           at,
           turn,
-          scale.set(b.size < 0.5 ? size : -size, size, size),
+          scale.set((b.turn * 16) % 1 < 0.5 ? size : -size, size, size),
         );
         tint.copy(BLOOM_TINTS[b.colour]!).multiplyScalar(0.85 + b.size * 0.3);
         this.#chunked.add(chunk, b.spring ? SPRING_BLOOM : BLOOM, matrix, tint);

@@ -42,7 +42,7 @@ export interface Placed {
 /** A thing's look through the year: from its place, so that the same place
  * keeps its character from one year to the next. */
 export interface Seed {
-  /** A Kind; the meadow's flowers are 0, and the spring's 7 (seasonShader). */
+  /** A Kind (seasonShader). */
   kind: number;
   /** 0..1: its moment in the year, ±half of the spread either side. */
   turn: number;
@@ -608,6 +608,8 @@ export interface Bloom {
   spring: boolean;
   /** 0..1, the smallest to the largest. */
   size: number;
+  /** 0..1: which way it faces. */
+  turn: number;
 }
 
 /**
@@ -631,7 +633,8 @@ export function bloomsAt(
   const cx = x + 0.25 + roll(x, y, 90) * 0.5;
   const cz = y + 0.25 + roll(x, y, 91) * 0.5;
   const add = (n: number, colour: number, spring: boolean): void => {
-    const far = roll(x, y, 100 + n * 4) ** 2 * 0.45;
+    // No further than the tile's own edge: the next tile was not asked.
+    const far = roll(x, y, 100 + n * 4) ** 2 * 0.25;
     const round = roll(x, y, 101 + n * 4) * Math.PI * 2;
     out.push({
       x: cx + Math.cos(round) * far,
@@ -640,6 +643,7 @@ export function bloomsAt(
       spring,
       // Most are small, a few large.
       size: roll(x, y, 102 + n * 4) ** 2,
+      turn: roll(x, y, 103 + n * 4),
     });
   };
   if (patchNoise(x, y, 6, 64) > FLOWER_DRIFT && roll(x, y, 65) < 0.25) {
