@@ -11,7 +11,7 @@ less finance app... more like battle realms / northgard / warcraft"
 |---|---|---|
 | Black lacquer | Every panel: dark, so it holds over snow, grass and dusk alike | `--lacquer` (a little see-through), `--lacquer-solid` (windows and dialogs, which are read for a while), `--gloss`, `--speck`, `--well` (a hollow cut into it: figures, fields, slots, gauges), `--edge`, `--line` |
 | Gilt | Titles (`--title`), the medals behind the top bar's signs, section heads, the fittings on the frames. Small cards have a gilt hairline only | `--brass`, `--gilt` |
-| Cedar | What is picked up or pressed: buttons, building cards, keys | `--board`, `--board-lit` (under the pointer), `--grain`, `--raised` |
+| Cedar | What is picked up or pressed: buttons, keys | `--board`, `--board-lit` (under the pointer), `--grain`, `--raised` |
 | Washi paper | What is written to the player: tooltips, notices, a mission's orders, a rival's offer. The rule redefines `--ink`, `--faint`, `--warn`, `--good`, `--board` and the rest on paper, so what lies on it is inked. Its edge is torn, not ruled (`--deckle`) | `--paper`, `--fibre`, `--paper-ink`, `--paper-faint`, `--paper-warn`, `--paper-danger`, `--paper-good`, `--paper-line`, `--deckle` |
 
 ## What is drawn
@@ -32,7 +32,7 @@ wears them, so they take no room and move nothing. Two things follow:
 
 | Token | Worn by | What it is |
 |---|---|---|
-| `--frame` | The panels over the map (build menu, building panel, minimap; the top bar, which lies against the top of the screen from side to side, wears the lower bar alone), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
+| `--frame` | The panels over the map (building panel; the top bar, which lies against the top of the screen from side to side, wears the lower bar alone), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
 | `--mount` | What lies over everything: windows, dialogs, the policy sheet | The same, with a band of indigo brocade in shippo (the seven treasures) between gilt lines. All 14px hang outside, so nothing inside can cover it |
 | `--deckle` | Paper | The torn edge of a handmade sheet. `deckle.svg` was drawn by a throwaway script, not by hand: every side is the same ragged line, turned, starting and ending at one depth so that the sides tile. The rim is one flat colour and the sheet is not, so the rim stops at the sheet's box and thins to nothing over the 2px inside it: no line where they meet. The paper's `background-origin` is `border-box` for the same reason |
 | `--brush` | A building's name (under it), a section's head (beside it) | A rule drawn with a brush: pressed down at the left, lifted as it goes |
@@ -121,7 +121,7 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     all... And then add what we need"). With nothing selected it shows the
     figures (season, rice, coin, prestige, people, and the weather when
     there is some) in the top left corner, Menu in the top
-    right, and on the bottom edge the build menu's button and the army's.
+    right, and on the bottom edge the build fan's seal and the army's buttons.
     Nothing is framed: no beam, no rail, no strip. What is not there:
     - Pause and the paces are the first line of Menu's list, and Goods,
       Statistics and Policies the second. Menu is gold while a policy
@@ -132,17 +132,8 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     - Back is shown only while there is something to back out of, after
       the army's buttons, so that nothing moves under a finger.
     - Build here is beside Rotate, while a building is in hand.
-    The build menu is two lines of bare buttons over the bottom edge, the
-    categories and the open one's buildings, each pushed along with a
-    finger; a building's is its name and its price, or what would open it.
-    The woodblock print keeps its cards there, each as wide as its words
-    and a little lower than on a large screen.
-    A building a mission leaves out is not in its line at all, where the
-    palette of a large screen keeps its place. A category it leaves out
-    stays in the line, unlit and not to be opened, and says "Not in this
-    mission" (Erik, 2026-12-07: "The tabs are not visible"; "Show them,
-    dimmed"); a large screen keeps its gap.
-    It is opened by its button and put away by picking from it or by Back. What is selected has its panel on the side; a
+    The build menu is the fan (below), drawn smaller where it must be to fit.
+    What is selected has its panel on the side; a
     window or a dialog takes the screen, and a dialog opens at its top.
     Upright, the side column comes down under the map.
   - A phone's or a tablet's match is full screen, always (Erik, 2026-12-05:
@@ -223,3 +214,56 @@ undo what a screen says of its own (the menu's vermilion chosen, its indigo
 plates); the match, the editor and the shelf take its paper inks too. Their boxes measure what
 they do in the floating look: what is read there keeps its face, since it
 sizes their keys, and only titles and section labels take the print's.
+
+## The build fan
+
+The build menu is a fan in the screen's lower left corner (`src/ui/BuildFan.tsx`,
+`src/ui/fan/`), the same in every look and on every screen (Erik, 2026-12-15:
+"implement this now", after a prototype worked over in many rounds).
+
+- A vermilion seal with a hammer sits on the corner, 8px in. It opens a ring
+  of the five categories, icons alone. A category opens a second ring of its
+  buildings, each a blade with its name; pressed again it folds them away.
+  The menu first opens with the buildings folded, and after that as it was
+  left: a category stays open through a pick.
+- The blade under the pointer turns vermilion and, once the pointer rests,
+  grows a head past its tip: the name, the chord's keys, a line or two on
+  what the building does (Erik, 2026-12-15: "Shorten descriptions"; the
+  figures are in the docs pages and in what a screen reader is told), who
+  works there, its price, ground and size, and why it is locked.
+  Seal, open category, blade and head are one solid piece, joined by a thin
+  thread. There is no tooltip.
+- Nothing moves under the pointer. A lit blade's edges move out a few pixels,
+  parallel to themselves; what is pressed is decided by where things rest
+  (`fan/shape.ts`), not by what is drawn.
+- A click builds. A finger's first tap brings the head out and a second on
+  the same blade builds. Picking a building closes the menu.
+- B opens it, a category's letter opens that category and a building's
+  letter picks it (`src/input/buildKeys.ts`). The building's letter is gold
+  in its name, and a key cap while the chord waits for it. Escape goes back a
+  step. No keys are shown where nothing points finely.
+- A locked building is a shorter, darker blade with a lock; its head says
+  what would open it. A mission shows only its own buildings; a category it
+  leaves empty stays in the ring, unlit and not to be opened.
+- The colours are the fan's own: slate, an ink edge with a pale line inside
+  it, vermilion for what is chosen, gold for keys and warnings.
+- Each solid piece is the union of its parts with every corner rounded,
+  worked out with clipper-lib (`fan/outline.ts`) and kept while it rests.
+- A screen reader and the Tab key have the same menu as buttons that are not
+  drawn.
+
+## The minimap
+
+The minimap's face is round, in every look (Erik, 2026-12-15: "Now do the
+minimap from this", of a mock-up with a round one). The map is still a square
+that turns with the camera. A square that turns sweeps the circle through its
+corners, so the map is drawn with its diagonal as the face's diameter
+(`Minimap.tsx` shrinks it by 1/√2): the corners touch the rim at every
+heading and none is hidden. What that costs is size, not corners: the map is
+0.71 of the face's width, and the four segments between the map and the rim
+show the dark of ground not yet seen. An earlier note here said a round one
+would hide the corners; that is so only where the circle is drawn inside the
+square.
+
+The overlay buttons and the compass stand in a slate column at its left, and
+the chosen overlay is vermilion. The colours are the build fan's.

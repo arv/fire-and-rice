@@ -29,9 +29,9 @@ import type {UnitTypeId as UnitType} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {Alerts} from './Alerts';
 import './stack.css';
+import {BuildFan} from './BuildFan';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
-import {BuildMenu} from './BuildMenu';
 import {DistributionWindow} from './Distribution';
 import {EndScreen, SurrenderDialog} from './EndScreen';
 import {countdownLine, stillPlaying} from './endView';
@@ -47,8 +47,6 @@ import {StatisticsWindow} from './Statistics';
 import {
   army,
   bandArm,
-  buildChord,
-  buildOpen,
   debugLines,
   groupChips,
   myPlayerId,
@@ -62,7 +60,6 @@ import {
   rotatePlacing,
   players,
   selectedUnits,
-  setBuildOpen,
   simTick,
   underWay,
   unitFaces,
@@ -626,31 +623,16 @@ function PlacingHint(props: {hooks: HudHooks}): JSX.Element {
   );
 }
 
-/** The buttons a small screen and a finger need on the map's edge. On a
- * small screen the build menu is behind the first. For fingers, what a mouse
- * does with a drag and a keyboard with Escape: draw a band round people, and
- * back out of what is under way. */
-function Rail(props: {hooks: HudHooks; builds: boolean}): JSX.Element {
-  const menu = (): boolean => compactScreen() && props.builds;
+/** The buttons a finger needs on the map's edge, for what a mouse does
+ * with a drag and a keyboard with Escape: draw a band round people, and back
+ * out of what is under way. */
+function Rail(props: {hooks: HudHooks}): JSX.Element {
   return (
-    <Show when={coarsePointer() || menu()}>
+    <Show when={coarsePointer()}>
       <div class="rail panel" role="group" aria-label="Quick actions">
-        <Show when={menu()}>
-          <TipButton
-            aria-label="Build menu"
-            aria-pressed={buildOpen()}
-            tip={{
-              title: 'Build',
-              text: 'Open the list of buildings.',
-            }}
-            onClick={() => setBuildOpen(!buildOpen())}
-          >
-            <Glyph name="build" />
-          </TipButton>
-        </Show>
         {/* A small screen does without the band: a tap selects one, and
             the army's buttons the soldiers. */}
-        <Show when={coarsePointer() && !compactScreen()}>
+        <Show when={!compactScreen()}>
           <TipButton
             aria-label="Band select"
             aria-pressed={bandArm()}
@@ -663,23 +645,21 @@ function Rail(props: {hooks: HudHooks; builds: boolean}): JSX.Element {
             <Glyph name="band" />
           </TipButton>
         </Show>
-        <Show when={coarsePointer()}>
-          {/* Always there, so that nothing moves when there is something
-              to back out of; a small screen shows it only then, after the
-              army's buttons (hud.css). */}
-          <TipButton
-            class="back"
-            aria-label="Back"
-            inactive={!underWay()}
-            tip={{
-              title: 'Back',
-              text: 'Close the open menu or order, then the building in hand, then the selection.',
-            }}
-            onClick={() => props.hooks.onBack()}
-          >
-            <Glyph name="close" />
-          </TipButton>
-        </Show>
+        {/* Always there, so that nothing moves when there is something to
+            back out of; a small screen shows it only then, after the army's
+            buttons (hud.css). */}
+        <TipButton
+          class="back"
+          aria-label="Back"
+          inactive={!underWay()}
+          tip={{
+            title: 'Back',
+            text: 'Close the open menu or order, then the building in hand, then the selection.',
+          }}
+          onClick={() => props.hooks.onBack()}
+        >
+          <Glyph name="close" />
+        </TipButton>
       </div>
     </Show>
   );
@@ -800,10 +780,6 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
     stillPlaying(outcome(), players(), myPlayerId()),
   );
   const builds = (): boolean => !!props.hooks.onCommand && playing();
-  /** A small screen keeps the map clear: the menu opens when asked for, by
-   * its button or by the build key. */
-  const menuShown = (): boolean =>
-    builds() && (!compactScreen() || buildOpen() || buildChord() !== null);
   return (
     // A mouse press must not leave a button focused, or the next Space
     // would press it again instead of pausing. Tab still focuses. A slider
@@ -829,10 +805,10 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
           <Minimap source={props.hooks.minimap} />
         </Show>
       </div>
+      <Show when={builds()}>
+        <BuildFan />
+      </Show>
       <div class="bottom">
-        <Show when={menuShown()}>
-          <BuildMenu />
-        </Show>
         <Show when={props.hooks.watch}>
           {watch => <WatchPanel watch={watch()} />}
         </Show>
@@ -840,7 +816,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
           <PlacingHint hooks={props.hooks} />
           {/* On the screen's edge, under the thumb. */}
           <div class="edge">
-            <Rail hooks={props.hooks} builds={builds()} />
+            <Rail hooks={props.hooks} />
             <ArmyPanel hooks={props.hooks} />
           </div>
           <Groups hooks={props.hooks} />

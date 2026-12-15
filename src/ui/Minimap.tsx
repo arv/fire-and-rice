@@ -7,7 +7,8 @@
  * It turns with the camera, so that up on it is always where the camera
  * looks: at the start (START_HEADING) a square turned a twelfth of a turn
  * anticlockwise, with north-north-east up. Ground never seen is left clear,
- * so that the map shows through it. Beside it a compass needle points where
+ * so that the map shows through it. Its face is round, and the whole square
+ * is in it at every turn. Beside it a compass needle points where
  * north is in the view, and a press on it takes the camera back to look at
  * the headquarters as it did at the start.
  */
@@ -64,9 +65,9 @@ const PAINT_MS = 200;
 
 /** The box, and the picture and outline in it, turned to look as the
  * camera does at the start: anticlockwise, so that what the camera looks
- * toward is up. Shrunk so that turned any way its corners stay within the
- * square it was: the room it takes keeps its size, and nothing beside it
- * moves. */
+ * toward is up. Shrunk so that its diagonal is the side it had: turned any
+ * way, its corners are on the circle of the round face it lies in
+ * (hud.css), and none is ever outside it. */
 const TURNED = {turn: -START_HEADING, scale: Math.SQRT1_2};
 const turnedStyle = {
   rotate: `${TURNED.turn}rad`,

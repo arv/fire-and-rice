@@ -204,6 +204,11 @@ export function glyphPaths(name: GlyphName): readonly string[] {
   return GLYPHS[name];
 }
 
+/** A good's, likewise (fan/draw.ts). */
+export function goodPaths(good: GoodId): readonly string[] {
+  return GOODS[good];
+}
+
 /**
  * How wide the dark edge under a floating icon is, in the icon's units: a
  * pixel each side at the size the HUD draws them. Drawn by the icon itself,

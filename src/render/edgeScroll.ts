@@ -95,14 +95,15 @@ function edgeScrollEnabled(): boolean {
 
 /** The panels that lie against the screen's edge, with no gap there for
  * the map to show through. */
-const AGAINST_EDGE = '.topbar';
+const AGAINST_EDGE = '.topbar, .build-fan';
 
 /** A panel or menu, which the player is reaching for rather than scrolling
  * past. #ui itself takes no pointer events, so the gaps between the panels
  * and the screen's edge are still the map's. The top bar leaves no gap: it
  * is a beam from side to side that covers the whole upper band, so the
  * outermost EDGE_CLAIM_PX of it are the map's as well. A pointer resting
- * there is pushing against the screen, not reading the bar. */
+ * there is pushing against the screen, not reading the bar. The build fan
+ * fills the lower left corner the same way, to the very edge. */
 function overInterface(e: PointerEvent, w: number, h: number): boolean {
   const el = e.target as {closest?: (selector: string) => unknown} | null;
   if (!el?.closest?.('#ui, #menu')) return false;

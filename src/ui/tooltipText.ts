@@ -261,9 +261,43 @@ export function buildingWords(type: BuildingTypeId): string {
   return BUILDING_WORDS[type]();
 }
 
-/** Who works there and what they need, so that a missing tool is no
- * surprise. */
-function postWords(def: BuildingDef): string {
+/** The same in a line or two, without figures: what the build fan's head
+ * has room for (BuildFan.tsx). The figures are in `buildingWords`. */
+const BUILDING_BRIEF: Readonly<Record<BuildingTypeId, string>> = {
+  [B.headquarters]: 'Your main store. Soldiers are armed here.',
+  [B.woodcutter]: 'Fells trees nearby for logs.',
+  [B.charcoalKiln]: 'Burns logs to charcoal. Its ash fertilises rice paddies.',
+  [B.quarry]: 'Digs stone from rock and sulfur from vents nearby.',
+  [B.ricePaddy]: 'Rice and straw, planted in spring and reaped in autumn.',
+  [B.fishery]: 'Catches fish nearby. Slower in winter.',
+  [B.market]: 'Sells and buys goods for coin.',
+  [B.shrine]: 'Your workplaces nearby work faster.',
+  [B.watchtower]: 'Holds a few soldiers and sees far. Upgrades to a fort.',
+  [B.fort]: 'Holds more soldiers. Opens the Domain tier.',
+  [B.forester]: 'Plants trees nearby for the woodcutters.',
+  [B.ironSandPit]: 'Digs iron sand from the ground it stands on.',
+  [B.tatara]: 'Smelts iron sand with charcoal into pig iron and steel.',
+  [B.smithy]: 'Forges tools, spears, armour and matchlocks from pig iron.',
+  [B.granary]: 'Stores rice and fish. Food does not spoil here.',
+  [B.sakeBrewery]: 'Brews sake from rice. Sake raises a soldier’s rank.',
+  [B.stable]: 'Breeds horses from straw, for carrying and for samurai.',
+  [B.scribeHouse]: 'Surveys each paddy nearby once, for a larger crop.',
+  [B.temple]: 'Your workplaces work faster still, and farther off.',
+  [B.castle]: 'Holds the most soldiers and arms them. Opens the Province tier.',
+  [B.swordsmith]: 'Forges swords from steel. A sword arms a samurai.',
+  [B.powderMill]: 'Makes gunpowder from charcoal, sulfur and saltpetre.',
+  [B.harbour]: 'Buys saltpetre. Boats carry goods between your harbours.',
+  [B.teaPlantation]: 'Tea, picked in spring and summer.',
+  [B.teaHouse]: 'Holds tea ceremonies, for prestige.',
+  [B.castleTown]: 'Earns coin. Your markets nearby sell for more.',
+};
+
+export function buildingBrief(type: BuildingTypeId): string {
+  return BUILDING_BRIEF[type];
+}
+
+/** Who works there and with what, so that a missing tool is no surprise. */
+export function workerWords(def: BuildingDef): string {
   if (def.workers === 0) return 'Needs no worker.';
   const trade = professionDef(def.worker);
   const who =
@@ -271,14 +305,21 @@ function postWords(def: BuildingDef): string {
       ? `${def.workers} × ${trade.name.toLowerCase()}`
       : trade.name.toLowerCase();
   const tool = trade.tool ? ` + ${goodDef(trade.tool).name.toLowerCase()}` : '';
-  const food = trade.heavy
-    ? ` Eats 1 rice or fish per ${HEAVY_CYCLES_PER_FOOD} jobs.`
-    : '';
-  return `Worker: ${who}${tool}.${food}`;
+  return `Worker: ${who}${tool}.`;
+}
+
+/** The same, and what the worker eats. */
+function postWords(def: BuildingDef): string {
+  const {heavy} = professionDef(def.worker);
+  const food =
+    def.workers > 0 && heavy
+      ? ` Eats 1 rice or fish per ${HEAVY_CYCLES_PER_FOOD} jobs.`
+      : '';
+  return workerWords(def) + food;
 }
 
 /**
- * A card in the build menu: what the building does, what it takes, and why
+ * A building in the build menu, in full: what it does, what it takes, and why
  * it is locked. `shortcut` is its keys, if it has any.
  */
 export function buildingTip(
