@@ -6,6 +6,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {installOpfs, type OpfsMock} from '../../src/app/opfsMock.ts';
 import {envelopeSave} from '../../src/app/saveEnvelope.ts';
+import {encodeFile} from '../../src/net/fileCodec.ts';
 import {QUOTA_BYTES, fileKey} from '../../src/protocol/files.ts';
 import {accountRoute, type AccountEnv} from './accountRoutes.ts';
 import {cleanFiles, TOMBSTONE_MS} from './fileCleanup.ts';
@@ -66,6 +67,10 @@ async function server() {
     down: false,
     /** Fail every request whose path starts with this. */
     failing: null as string | null,
+    /** Run after the server answers, before the device hears it. */
+    answered: null as
+      | null
+      | ((url: string, init: RequestInit) => Promise<void>),
     fetch: async (url: string, init: RequestInit = {}): Promise<Response> => {
       if (s.down || (s.failing && url.startsWith(s.failing)))
         throw new TypeError('offline');
@@ -76,6 +81,7 @@ async function server() {
         new Request(`https://fireandrice.app${url}`, {...init, headers}),
         env,
       );
+      await s.answered?.(url, init);
       return res ?? new Response(null, {status: 404});
     },
     used: () =>
@@ -314,6 +320,48 @@ describe('saves between two devices', () => {
     expect(srv.r2.objects.size).toBe(1);
   });
 
+  it('applies no upload answer to a save deleted and saved again under its name meanwhile', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    const first = a.entry('s')!.id;
+    srv.answered = async (url, init) => {
+      if (init.method !== 'PUT') return;
+      srv.answered = null;
+      await a.remove('s');
+      await a.save('s', aSave(2));
+      a.use();
+    };
+    await a.syncNow();
+    const second = a.entry('s')!.id;
+    expect(second).not.toBe(first);
+    expect(await a.syncNow()).toBe('done');
+    expect(a.entry('s')).toEqual({id: second, state: 'synced'});
+    const states = srv.db.sqlite
+      .prepare('SELECT id, state FROM files ORDER BY seq')
+      .all();
+    expect(states).toEqual([
+      {id: first, state: 'deleted'},
+      {id: second, state: 'ready'},
+    ]);
+  });
+
+  it('forgets nothing where the files here cannot be read for a moment', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    a.use();
+    const busy = vi
+      .spyOn(navigator.storage, 'getDirectory')
+      .mockRejectedValue(new DOMException('busy', 'InvalidStateError'));
+    expect(await a.syncNow()).toBe('failed');
+    expect(a.entry('s')?.state).toBe('synced');
+    busy.mockRestore();
+    expect(await a.syncNow()).toBe('done');
+    expect(Object.keys(a.files())).toEqual(['s.json']);
+  });
+
   it('brings back a save the browser lost, which the player never deleted', async () => {
     const srv = await server();
     const a = await device(srv);
@@ -359,6 +407,25 @@ describe('the quota', () => {
     expect(a.entry('s')!.state).toBe('synced');
     expect(a.index.roomRefused()).toBeNull();
     expect(srv.r2.objects.size).toBe(2);
+  });
+
+  it('still uploads a smaller save where a larger one does not fit', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const big = aSave(7, 40000);
+    const small = aSave(1);
+    const size = async (t: string) => (await encodeFile(t)).bytes.byteLength;
+    // Room for the small one alone; the big one is listed first.
+    srv.db.sqlite
+      .prepare('UPDATE users SET used_bytes = ?')
+      .run(QUOTA_BYTES - (await size(big)) + 1);
+    expect(await size(small)).toBeLessThan((await size(big)) - 1);
+    await a.save('a', small);
+    await a.save('b', big);
+    expect(await a.syncNow()).toBe('done');
+    expect(a.entry('a')!.state).toBe('synced');
+    expect(a.entry('b')!.state).toBe('new');
+    expect(a.index.roomRefused()).toBe('full');
   });
 
   it('stops saying the account is full once nothing here waits for room', async () => {
@@ -468,6 +535,21 @@ describe('a guest’s saves at the first sign-in', () => {
       await a.guest.answerGuestData(true, {play: false, saves: true}),
     ).toBe(true);
     expect(Object.keys(a.files()).sort()).toEqual(['g.json', 'h.json']);
+  });
+
+  it('kept but not copied, are offered again', async () => {
+    const srv = await server();
+    const a = await device(srv, {g: aSave(4)});
+    a.use();
+    a.opfs.failWrites('write');
+    expect(
+      await a.guest.answerGuestData(true, {play: false, saves: true}),
+    ).toBe(true);
+    a.opfs.failWrites(null);
+    expect(await a.guest.guestDataOffered()).toEqual({
+      play: false,
+      saves: true,
+    });
   });
 
   it('declined, stay the guest’s', async () => {

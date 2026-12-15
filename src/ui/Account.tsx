@@ -272,7 +272,7 @@ function GuestDataDialog(props: {
  * becomes of the save. */
 export function roomNote(room: Room): string {
   return room === 'too-many'
-    ? 'Your account holds as many saved games as it can. New saves stay on this device until you delete some.'
+    ? 'Your account holds as many saved games as it can, counting those deleted in the last six months. New saves stay on this device.'
     : room === 'full'
       ? 'Your account is full. New saves stay on this device until you delete some.'
       : '';
@@ -283,8 +283,13 @@ export function roomNote(room: Room): string {
  * deleted until the player says (net/fileSync.ts). */
 function PutBackDialog(props: {names: string[]; onClose(): void}): JSX.Element {
   let dialog!: HTMLDialogElement;
-  const answer = (putBack: boolean): void => {
-    for (const name of props.names) void answerAsked(saveShelf, name, putBack);
+  const answer = async (putBack: boolean): Promise<void> => {
+    // Every answer first: closed before, a removal still running would
+    // find names left and open the dialog again. One that failed stays
+    // to be asked next time.
+    await Promise.all(
+      props.names.map(name => answerAsked(saveShelf, name, putBack)),
+    );
     dialog.close();
   };
   onMount(() => dialog.showModal());
@@ -307,10 +312,10 @@ function PutBackDialog(props: {names: string[]; onClose(): void}): JSX.Element {
         <For each={props.names}>{name => <li>{name}</li>}</For>
       </ul>
       <div class="actions">
-        <button type="button" class="primary" onClick={() => answer(true)}>
+        <button type="button" class="primary" onClick={() => void answer(true)}>
           Put back in my account
         </button>
-        <button type="button" onClick={() => answer(false)}>
+        <button type="button" onClick={() => void answer(false)}>
           Delete from this device
         </button>
       </div>

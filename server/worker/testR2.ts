@@ -9,6 +9,8 @@ import type {FileBucket} from './fileRoutes.ts';
 interface Stored {
   bytes: Uint8Array;
   sha256: string;
+  /** When it was written, as R2 lists it. */
+  uploaded?: Date;
 }
 
 function object(key: string, {bytes, sha256}: Stored) {
@@ -24,6 +26,8 @@ export class TestR2 {
   readonly objects = new Map<string, Stored>();
   /** Fail every delete, as an R2 outage does. */
   failDeletes = false;
+  /** The clock puts are stamped by. */
+  now: () => number = () => Date.now();
   /** Called as a put starts, before it reads its stream. */
   onPut: (key: string) => void = () => {};
 
@@ -37,7 +41,7 @@ export class TestR2 {
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     if (options.sha256 !== undefined && options.sha256 !== sha256)
       throw new Error('put: the SHA-256 does not match');
-    const stored = {bytes, sha256};
+    const stored = {bytes, sha256, uploaded: new Date(this.now())};
     this.objects.set(key, stored);
     return object(key, stored);
   }
@@ -65,7 +69,10 @@ export class TestR2 {
     const page = keys.slice(0, 2);
     const more = keys.length > 2;
     return {
-      objects: page.map(key => ({key})),
+      objects: page.map(key => ({
+        key,
+        uploaded: this.objects.get(key)!.uploaded ?? new Date(0),
+      })),
       truncated: more,
       ...(more ? {cursor: page.at(-1)} : {}),
     };

@@ -43,15 +43,25 @@ export function reply(
   status: number,
   body?: unknown,
 ): Response {
+  const headers = replyHeaders(request, session);
+  return body === undefined
+    ? new Response(null, {status, headers})
+    : Response.json(body, {status, headers});
+}
+
+/** What every answer to a signed-in request carries: no caching, and the
+ * session's cookie again where this request renewed it. */
+export function replyHeaders(
+  request: Request,
+  session: Session | null,
+): Headers {
   const headers = new Headers({'cache-control': 'no-store'});
   if (session?.renewed)
     headers.append(
       'set-cookie',
       sessionCookie(readCookie(request, SESSION_COOKIE)!),
     );
-  return body === undefined
-    ? new Response(null, {status, headers})
-    : Response.json(body, {status, headers});
+  return headers;
 }
 
 /** A path segment as written, or null where it does not decode. */

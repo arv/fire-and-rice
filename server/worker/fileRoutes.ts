@@ -39,7 +39,7 @@ import {
   type FileRow,
   type FilesBody,
 } from '../../src/protocol/files.ts';
-import {syncAccount} from './syncRoutes.ts';
+import {replyHeaders, syncAccount} from './syncRoutes.ts';
 
 /** What the routes need of R2: the bucket's own API, as much of it as is
  * used. */
@@ -305,11 +305,13 @@ async function list(
         `SELECT ${COLUMNS} FROM files WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT ?`,
       )
       .bind(user, since, FILE_PAGE),
+    // Every live file, read only where it is the answer.
     db
       .prepare(
-        `SELECT ${COLUMNS} FROM files WHERE user_id = ? AND state = 'ready' ORDER BY seq`,
+        `SELECT ${COLUMNS} FROM files WHERE user_id = ?1 AND state = 'ready'
+           AND ?2 < (SELECT purged_seq FROM users WHERE id = ?1) ORDER BY seq`,
       )
-      .bind(user),
+      .bind(user, since),
   ]);
   const {seq, purged} = (
     account!.results as {seq: number; purged: number}[]
@@ -336,6 +338,7 @@ async function download(
   bucket: FileBucket,
   ref: Ref,
   json: (status: number, body?: unknown) => Response,
+  headers: Headers,
 ): Promise<Response> {
   const row = await db
     .prepare(
@@ -345,15 +348,11 @@ async function download(
     .first<{hash: string; size: number; codec: string}>();
   const object = row && (await bucket.get(fileKey(ref.user, ref.kind, ref.id)));
   if (!row || !object) return json(404, {error: 'no such file'});
-  return new Response(object.body, {
-    headers: {
-      'cache-control': 'no-store',
-      'content-type': 'application/octet-stream',
-      'content-length': String(row.size),
-      [FILE_HEADERS.hash]: row.hash,
-      [FILE_HEADERS.codec]: row.codec,
-    },
-  });
+  headers.set('content-type', 'application/octet-stream');
+  headers.set('content-length', String(row.size));
+  headers.set(FILE_HEADERS.hash, row.hash);
+  headers.set(FILE_HEADERS.codec, row.codec);
+  return new Response(object.body, {headers});
 }
 
 async function upload(
@@ -513,7 +512,14 @@ export async function fileRoute(
   if (asker instanceof Response) return asker;
   const {session, json} = asker;
   const ref: Ref = {user: session.userId, kind, id: id!};
-  if (method === 'GET') return download(env.DB, env.FILES, ref, json);
+  if (method === 'GET')
+    return download(
+      env.DB,
+      env.FILES,
+      ref,
+      json,
+      replyHeaders(request, session),
+    );
   if (method === 'DELETE') return remove(env, ref, now, json);
   if (!(await env.UPLOAD_LIMIT.limit({key: session.userId})).success)
     return json(429, {error: 'too many uploads; wait a moment'});

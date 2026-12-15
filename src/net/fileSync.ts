@@ -42,6 +42,8 @@ import {
   setEntry,
   setLastSeq,
   setRoomRefused,
+  type Entry,
+  type Room,
   type Shelf,
 } from './fileIndex';
 
@@ -73,10 +75,48 @@ async function sendDeletes(ask: Ask, kind: FileKind): Promise<void> {
   if (busy) throw new Later();
 }
 
+/** Mark `name`, or stop the sync where the mark cannot be kept (storage
+ * full or denied): going on without it would upload or download the same
+ * file again under a new id. */
+function keep(kind: FileKind, name: string, entry: Entry | null): void {
+  if (!setEntry(kind, name, entry)) throw new Later();
+}
+
+function keepSeq(kinds: readonly FileKind[], seq: number): void {
+  if (!setLastSeq(kinds, seq)) throw new Later();
+}
+
+/** Remove a file here, or stop where the browser refuses: its mark stays,
+ * so it is neither forgotten nor sent up again. */
+async function removeHere(shelf: Shelf, name: string): Promise<void> {
+  if (!(await shelf.remove(name))) throw new Later();
+  keep(shelf.kind, name, null);
+  filesChanged();
+}
+
+/** This device's files, or stop where they cannot be read: an empty list
+ * from a failure would read as every file gone. */
+async function listHere(shelf: Shelf): Promise<{name: string; file: File}[]> {
+  const files = await shelf.list();
+  if (files === null) throw new Later();
+  return files;
+}
+
+/** Where each id of this device's files is, by id; kept current by the
+ * pull that reads it. */
+type Ids = Map<string, string>;
+
+function byId(shelf: Shelf): Ids {
+  const out: Ids = new Map();
+  for (const [name, entry] of entries(shelf.kind)) out.set(entry.id, name);
+  return out;
+}
+
 /** Bring one file of the account's onto this device. */
 async function download(
   ask: Ask,
   shelf: Shelf,
+  ids: Ids,
   row: Extract<FileRow, {state: 'ready'}>,
 ): Promise<void> {
   // A codec this build cannot read: no retry will read it either, so the
@@ -97,56 +137,58 @@ async function download(
   );
   // Damaged on the way: never kept, and fetched again next time.
   if (text === null) throw new Later();
-  const name = await shelf.write(row.name, text);
+  // Where the name and its free variants are taken (or too long to take a
+  // suffix), a name of its own, from its id.
+  const name =
+    (await shelf.write(row.name, text)) ??
+    (await shelf.write(`${row.name.slice(0, 51)} ${row.id.slice(0, 8)}`, text));
   if (name === null) throw new Later();
-  setEntry(shelf.kind, name, {id: row.id, state: 'synced'});
+  keep(shelf.kind, name, {id: row.id, state: 'synced'});
+  ids.set(row.id, name);
   filesChanged();
 }
 
-/** Where each id of this device's files is, by id. */
-function byId(shelf: Shelf): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const [name, entry] of entries(shelf.kind)) out.set(entry.id, name);
-  return out;
-}
-
-async function apply(ask: Ask, shelf: Shelf, row: FileRow): Promise<void> {
-  const here = byId(shelf).get(row.id);
+async function apply(
+  ask: Ask,
+  shelf: Shelf,
+  ids: Ids,
+  row: FileRow,
+): Promise<void> {
+  const here = ids.get(row.id);
   if (row.state === 'deleted') {
     if (here === undefined) return;
-    await shelf.remove(here);
-    setEntry(shelf.kind, here, null);
-    filesChanged();
+    await removeHere(shelf, here);
+    ids.delete(row.id);
     return;
   }
   if (here !== undefined) {
-    setEntry(shelf.kind, here, {id: row.id, state: 'synced'});
+    keep(shelf.kind, here, {id: row.id, state: 'synced'});
     return;
   }
   // Deleted here, and the delete not taken yet: not to be brought back.
   if (deleteOwed(shelf.kind, row.id)) return;
-  await download(ask, shelf, row);
+  await download(ask, shelf, ids, row);
 }
 
 /** The account's changes since the last listing, applied here. */
 async function pull(ask: Ask, shelf: Shelf): Promise<void> {
   const kinds = [shelf.kind];
+  const ids = byId(shelf);
   for (;;) {
     const since = lastSeq(kinds);
     const res = await ask(`/api/files?since=${since}`);
-    if (!res.ok) throw new Later();
     const body = (await res.json()) as FilesBody;
     const rows = body.rows.filter(r => r.kind === shelf.kind);
     if (body.full) {
-      await reconcile(ask, shelf, rows);
-      setLastSeq(kinds, body.seq);
+      await reconcile(ask, shelf, ids, rows);
+      keepSeq(kinds, body.seq);
       return;
     }
     for (const row of rows) {
-      await apply(ask, shelf, row);
-      setLastSeq(kinds, row.seq);
+      await apply(ask, shelf, ids, row);
+      keepSeq(kinds, row.seq);
     }
-    setLastSeq(kinds, body.seq);
+    keepSeq(kinds, body.seq);
     if (!body.more) return;
   }
 }
@@ -157,28 +199,31 @@ async function pull(ask: Ask, shelf: Shelf): Promise<void> {
 async function reconcile(
   ask: Ask,
   shelf: Shelf,
+  ids: Ids,
   rows: FileRow[],
 ): Promise<void> {
   const live = new Set(rows.map(r => r.id));
   for (const [name, entry] of entries(shelf.kind))
     if (entry.state === 'synced' && !live.has(entry.id)) {
-      setEntry(shelf.kind, name, {id: entry.id, state: 'ask'});
+      keep(shelf.kind, name, {id: entry.id, state: 'ask'});
       filesChanged();
     }
-  for (const row of rows) await apply(ask, shelf, row);
+  for (const row of rows) await apply(ask, shelf, ids, row);
 }
 
 /** Every file here the account lacks, uploaded. */
 async function push(ask: Ask, shelf: Shelf): Promise<void> {
   const kind = shelf.kind;
   let later = false;
-  for (const {name, file} of await shelf.list()) {
+  /** Why an upload was refused for want of room, if one was. */
+  let room: Room = null;
+  for (const {name, file} of await listHere(shelf)) {
     let entry = entryOf(kind, name);
     if (!entry) {
       // Written before it could be given an id (or by a build before
       // syncing): one now.
       entry = {id: crypto.randomUUID(), state: 'new'};
-      setEntry(kind, name, entry);
+      keep(kind, name, entry);
     }
     if (entry.state !== 'new') continue;
     const text = await shelf.read(name);
@@ -198,43 +243,45 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
       {method: 'PUT', headers, body: bytes as BodyInit},
       UPLOAD_ANSWERS,
     );
+    // Deleted here while it went up, and maybe a new file saved under its
+    // name: the answer is about a file that is no longer this one.
+    if (entryOf(kind, name)?.id !== entry.id) continue;
     switch (res.status) {
       case 201:
       case 200:
-        setEntry(kind, name, {id: entry.id, state: 'synced'});
+        keep(kind, name, {id: entry.id, state: 'synced'});
         break;
       case 412:
         // The id is taken by other bytes: this file is a file of its own.
-        setEntry(kind, name, {id: crypto.randomUUID(), state: 'new'});
+        keep(kind, name, {id: crypto.randomUUID(), state: 'new'});
         later = true;
         break;
       case 410:
         // Deleted in the account, from another device: deleted here too.
-        await shelf.remove(name);
-        setEntry(kind, name, null);
-        filesChanged();
+        await removeHere(shelf, name);
         break;
       case 507:
-        // No room: the file stays here, and the player is told. The next
-        // change tries again; nothing is retried on a timer meanwhile.
-        setRoomRefused(
+        // No room for this one: it stays here, and the player is told. A
+        // smaller one may still fit, but where the account holds as many
+        // files as it can, none will. The next change tries again.
+        room =
           ((await res.json()) as FileAnswerBody).status === 'too-many'
             ? 'too-many'
-            : 'full',
-        );
-        return;
+            : 'full';
+        break;
       case 400:
       case 404:
       case 413:
-        setEntry(kind, name, {id: entry.id, state: 'refused'});
+        keep(kind, name, {id: entry.id, state: 'refused'});
         break;
       default:
         // 422 (the bytes did not arrive whole), 423 (busy).
         later = true;
     }
+    if (room === 'too-many') break;
   }
-  // Nothing here was refused for want of room: nothing waits on it.
-  setRoomRefused(null);
+  // The last word on room: none refused, nothing here waits on it.
+  setRoomRefused(room);
   if (later) throw new Later();
 }
 
@@ -242,11 +289,11 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
  * by no player (cleared by the browser, say). A file the account had is
  * then listed again from the start, so that it comes back down. */
 async function prune(shelf: Shelf): Promise<void> {
-  const here = new Set((await shelf.list()).map(f => f.name));
+  const here = new Set((await listHere(shelf)).map(f => f.name));
   for (const [name, entry] of entries(shelf.kind)) {
     if (here.has(name)) continue;
-    setEntry(shelf.kind, name, null);
-    if (entry.state === 'synced') setLastSeq([shelf.kind], 0);
+    keep(shelf.kind, name, null);
+    if (entry.state === 'synced') keepSeq([shelf.kind], 0);
   }
 }
 

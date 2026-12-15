@@ -28,6 +28,12 @@ import {
 
 export const ABANDONED_MS = 2 * UPLOAD_MS;
 export const TOMBSTONE_MS = 180 * 24 * 60 * 60_000;
+/** How old an object with no row must be before the sweep deletes it. A
+ * failed upload drops its object and row, and the device may send the
+ * same id again: the sweep, between reading the keys and the rows, must
+ * not take that new object for the old one. Only an object written long
+ * before anything still running is an orphan for certain. */
+export const ORPHAN_MS = 24 * 60 * 60_000;
 /** Rows of one kind of repair taken per run; the rest wait for the next. */
 const BATCH = 200;
 /** R2 listing pages read per run, at most 1000 keys each. */
@@ -39,6 +45,10 @@ export interface CleanupEnv {
 }
 
 const SLICES = '0123456789abcdef';
+
+// The pending-rows index (0004) is partial, `state <> 'ready'`, and
+// SQLite uses it only where a query says so in those words: each query of
+// it below repeats the predicate.
 
 async function step(name: string, run: () => Promise<void>): Promise<void> {
   try {
@@ -53,7 +63,7 @@ export async function cleanFiles(env: CleanupEnv, now: number): Promise<void> {
   await step('abandoned uploads', async () => {
     const {results} = await db
       .prepare(
-        "SELECT user_id AS user, kind, id, hash, size FROM files WHERE state = 'uploading' AND created_at < ? LIMIT ?",
+        "SELECT user_id AS user, kind, id, hash, size FROM files WHERE state = 'uploading' AND state <> 'ready' AND created_at < ? LIMIT ?",
       )
       .bind(now - ABANDONED_MS, BATCH)
       .all<{
@@ -77,7 +87,7 @@ export async function cleanFiles(env: CleanupEnv, now: number): Promise<void> {
   await step('unfinished deletes', async () => {
     const {results} = await db
       .prepare(
-        "SELECT user_id AS user, kind, id FROM files WHERE state = 'deleting' LIMIT ?",
+        "SELECT user_id AS user, kind, id FROM files WHERE state = 'deleting' AND state <> 'ready' LIMIT ?",
       )
       .bind(BATCH)
       .all<{user: string; kind: 'save'; id: string}>();
@@ -86,7 +96,7 @@ export async function cleanFiles(env: CleanupEnv, now: number): Promise<void> {
   });
   await step('old tombstones', async () => {
     // One batch, the same rows in both: the mark first, then the rows.
-    const old = "state = 'deleted' AND deleted_at < ?1";
+    const old = "state = 'deleted' AND state <> 'ready' AND deleted_at < ?1";
     await db.batch([
       db
         .prepare(
@@ -99,7 +109,9 @@ export async function cleanFiles(env: CleanupEnv, now: number): Promise<void> {
     ]);
   });
   const slice = SLICES[new Date(now).getUTCHours() % SLICES.length]!;
-  await step(`objects without a row, slice ${slice}`, () => sweep(env, slice));
+  await step(`objects without a row, slice ${slice}`, () =>
+    sweep(env, slice, now),
+  );
   await step(`used bytes, slice ${slice}`, async () => {
     // One statement: no reservation or refund can land between the sum and
     // the write.
@@ -114,10 +126,15 @@ export async function cleanFiles(env: CleanupEnv, now: number): Promise<void> {
   });
 }
 
-/** Delete every object under the accounts of `slice` that no row records.
- * A row is written before its object and removed only after it, so an
- * object with no row is one nobody will ever ask for. */
-async function sweep(env: CleanupEnv, slice: string): Promise<void> {
+/** Delete every object under the accounts of `slice` that no row records
+ * and that was written a day or more ago (ORPHAN_MS). A row is written
+ * before its object and removed only after it, so an object with no row is
+ * one nobody will ever ask for. */
+async function sweep(
+  env: CleanupEnv,
+  slice: string,
+  now: number,
+): Promise<void> {
   let cursor: string | undefined;
   for (let page = 0; page < PAGES; page++) {
     const listing = await env.FILES.list({
@@ -125,7 +142,8 @@ async function sweep(env: CleanupEnv, slice: string): Promise<void> {
       ...(cursor ? {cursor} : {}),
     });
     const byUser = new Map<string, string[]>();
-    for (const {key} of listing.objects) {
+    for (const {key, uploaded} of listing.objects) {
+      if (uploaded.getTime() > now - ORPHAN_MS) continue;
       const user = key.split('/')[1] ?? '';
       byUser.set(user, [...(byUser.get(user) ?? []), key]);
     }

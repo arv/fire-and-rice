@@ -26,12 +26,14 @@ import {localChanged} from './syncStore';
 /** One kind of file on this device, as the sync reads and changes it. */
 export interface Shelf {
   kind: FileKind;
-  /** Every file, with its name and its bytes (read lazily). */
-  list(): Promise<{name: string; file: File}[]>;
+  /** Every file, with its name and its bytes (read lazily); null where
+   * the files could not be read, which is not the same as none. */
+  list(): Promise<{name: string; file: File}[] | null>;
   read(name: string): Promise<string | null>;
   /** Write under `name`, or a free variant of it; the name used, or null. */
   write(name: string, data: string): Promise<string | null>;
-  remove(name: string): Promise<void>;
+  /** Answers whether the file is gone (or was never there). */
+  remove(name: string): Promise<boolean>;
   /** The head a row shows, from the file's first bytes; null for none. */
   meta(head: string): string | null;
 }
@@ -71,12 +73,14 @@ export function entryOf(kind: FileKind, name: string): Entry | null {
   return id && state ? {id, state: state as EntryState} : null;
 }
 
+/** Answers whether the mark was kept: where storage is full or denied it
+ * is not. */
 export function setEntry(
   kind: FileKind,
   name: string,
   entry: Entry | null,
-): void {
-  stashSet(
+): boolean {
+  return stashSet(
     'local',
     entryKey(kind, name),
     entry && `${entry.id} ${entry.state}`,
@@ -97,9 +101,29 @@ export function entries(kind: FileKind): Map<string, Entry> {
 
 const watchers = new Set<() => void>();
 
-/** Hear of every change the sync makes to the files on this device (a
- * download, a delete from elsewhere) or to what it has to say (the quota,
- * files to ask about). Returns what stops that. */
+/** Another tab changed the index: its files changed too, and a file it
+ * wrote or deleted is owed by this tab as well, since that tab may close
+ * before it syncs. */
+function heard(e: StorageEvent): void {
+  const prefix = accountKey(ENTRY.slice(0, -1));
+  if (
+    activeAccountId() === null ||
+    (e.key !== null && !e.key.startsWith(prefix))
+  )
+    return;
+  filesChanged();
+  if (
+    e.key === null ||
+    e.key.startsWith(accountKey(GONE)) ||
+    (e.newValue?.endsWith(' new') ?? false)
+  )
+    localChanged();
+}
+if (typeof addEventListener === 'function') addEventListener('storage', heard);
+
+/** Hear of every change to the files on this device (a download, a delete
+ * from elsewhere, another tab's save) or to what the sync has to say (the
+ * quota, files to ask about). Returns what stops that. */
 export function onFilesChanged(watch: () => void): () => void {
   watchers.add(watch);
   return () => watchers.delete(watch);
@@ -156,8 +180,12 @@ export function lastSeq(kinds: readonly FileKind[]): number {
   );
 }
 
-export function setLastSeq(kinds: readonly FileKind[], seq: number): void {
-  stashSet('local', accountKey(`${SEQ}:${kinds.join('+')}`), String(seq));
+export function setLastSeq(kinds: readonly FileKind[], seq: number): boolean {
+  return stashSet(
+    'local',
+    accountKey(`${SEQ}:${kinds.join('+')}`),
+    String(seq),
+  );
 }
 
 /** Why the server last refused an upload for want of room: 'full' (the
@@ -196,7 +224,8 @@ export async function answerAsked(
     setEntry(shelf.kind, name, {id: crypto.randomUUID(), state: 'new'});
     localChanged();
   } else {
-    await shelf.remove(name);
+    // Not removed (the browser refused): asked again, never uploaded.
+    if (!(await shelf.remove(name))) return;
     setEntry(shelf.kind, name, null);
   }
   filesChanged();

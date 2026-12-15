@@ -10,7 +10,12 @@ import {
   type FilesBody,
 } from '../../src/protocol/files.ts';
 import {accountRoute, type AccountEnv} from './accountRoutes.ts';
-import {ABANDONED_MS, TOMBSTONE_MS, cleanFiles} from './fileCleanup.ts';
+import {
+  ABANDONED_MS,
+  ORPHAN_MS,
+  TOMBSTONE_MS,
+  cleanFiles,
+} from './fileCleanup.ts';
 import {SESSION_COOKIE, createSession} from './session.ts';
 import {TestD1} from './testD1.ts';
 import {TestR2} from './testR2.ts';
@@ -337,6 +342,21 @@ describe('an upload', () => {
     expect(got.headers.get('x-file-hash')).toBe(sha256(b));
     expect(got.headers.get('x-file-codec')).toBe('zstd');
     expect(new Uint8Array(await got.arrayBuffer())).toEqual(b);
+  });
+
+  it('sends a renewed session cookie with a download too', async () => {
+    const {env, kenji} = await setUp();
+    await upload(env, kenji, ID1);
+    // A day and more on, a request renews the session.
+    const got = await ask(
+      env,
+      `/api/files/save/${ID1}`,
+      {as: kenji},
+      T0 + 25 * 60 * 60_000,
+    );
+    expect(got.status).toBe(200);
+    expect(got.headers.get('set-cookie')).toContain(SESSION_COOKIE);
+    expect(got.headers.get('cache-control')).toBe('no-store');
   });
 
   it.each([
@@ -756,5 +776,22 @@ describe('the cleanup pass', () => {
     );
     expect(user(db, KENJI).used).toBe(100);
     expect(user(db, AIKO).used).toBe(12345);
+  });
+
+  it('leaves an object with no row that was written within the day', async () => {
+    const {r2, env} = await setUp();
+    const now = Date.UTC(2026, 11, 14, 10);
+    const key = fileKey(KENJI, 'save', ID2);
+    // A retry of a failed upload, its row not seen by the sweep yet.
+    r2.objects.set(key, {
+      bytes: bytes(1),
+      sha256: sha256(bytes(1)),
+      uploaded: new Date(now - ORPHAN_MS + 60_000),
+    });
+    await cleanFiles({DB: env.DB, FILES: r2.bucket}, now);
+    expect(r2.objects.has(key)).toBe(true);
+    r2.objects.get(key)!.uploaded = new Date(now - ORPHAN_MS - 1);
+    await cleanFiles({DB: env.DB, FILES: r2.bucket}, now);
+    expect(r2.objects.has(key)).toBe(false);
   });
 });

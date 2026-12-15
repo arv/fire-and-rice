@@ -66,10 +66,12 @@ export async function answerGuestData(
     // All of them: the account may lack one this device's copy has.
     for (const mission of missions) queueMission(mission);
   }
-  if (keep && offer.saves) await copyGuestSaves();
+  // A save that could not be copied keeps the saves question open, so it
+  // is offered again; those copied are not copied twice (copyGuestSaves).
+  const copied = !(keep && offer.saves) || (await copyGuestSaves()) === 0;
   const answer = keep ? 'kept' : 'declined';
   // Asked about one part, the other had nothing to offer: answered too.
-  return [ANSWERED, SAVES_ANSWERED].every(
+  return [ANSWERED, ...(copied ? [SAVES_ANSWERED] : [])].every(
     key => !unanswered(key) || stashSet('local', accountKey(key), answer),
   );
 }

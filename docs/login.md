@@ -437,7 +437,9 @@ complete and dropped (with its refund) if not; a `deleting` row has its
 delete retried. Each run also takes one sixteenth of the accounts, those
 whose id starts with the hex digit of the hour mod 16, lists their R2
 prefixes (up to 20 pages a run) against the rows and deletes any object with
-no row, then recomputes their `used_bytes`. It recomputes
+no row that was written a day or more before (a newer one may be a retry of
+a failed upload whose row the sweep has not seen), then recomputes their
+`used_bytes`. It recomputes
 `used_bytes` in a single statement, `UPDATE users SET used_bytes = (SELECT
 COALESCE(SUM(size), 0) FROM files WHERE user_id = ? AND state IN ('uploading', 'ready',
 'deleting')) WHERE id = ?`. D1 runs each statement alone, so no reservation

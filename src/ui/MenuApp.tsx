@@ -392,8 +392,16 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   onCleanup(onAddressChange(() => setPlace(placeFromUrl())));
   const [saves, savesActions] = createResource(settle(saveRows));
   // A sync can bring saves down from the account, or delete one deleted on
-  // another device: the shelf shows what is here now.
-  onCleanup(onFilesChanged(() => void savesActions.refetch()));
+  // another device: the shelf shows what is here now, read once a run of
+  // changes pauses rather than once for each file.
+  let refetchTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(
+    onFilesChanged(() => {
+      clearTimeout(refetchTimer);
+      refetchTimer = setTimeout(() => void savesActions.refetch(), 150);
+    }),
+  );
+  onCleanup(() => clearTimeout(refetchTimer));
   const [replays, replaysActions] = createResource(settle(replayRows));
   const open = (url: string): void => goto(url);
   const [note, setNote] = createSignal('');

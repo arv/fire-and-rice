@@ -94,7 +94,7 @@ export async function saveWithNotice(
   return room === 'full'
     ? `Saved as ${name} on this device. Your account is full, so it stays here.`
     : room === 'too-many'
-      ? `Saved as ${name} on this device. Your account holds as many saved games as it can, so it stays here.`
+      ? `Saved as ${name} on this device. Your account holds as many saved games as it can (deleted ones count for six months), so it stays here.`
       : `Saved as ${name}`;
 }
 
@@ -127,9 +127,9 @@ export function readSaveFile(name: string): Promise<string | null> {
 }
 
 export async function deleteSaveFile(name: string): Promise<void> {
-  await store.remove(name);
-  // For an account: deleted on its other devices too.
-  fileRemoved('save', name);
+  // For an account: deleted on its other devices too, once it is gone
+  // here.
+  if (await store.remove(name)) fileRemoved('save', name);
 }
 
 /** The saves as the sync sees them (net/fileSync.ts): what it writes and
@@ -137,7 +137,7 @@ export async function deleteSaveFile(name: string): Promise<void> {
  * back. */
 export const saveShelf: Shelf = {
   kind: 'save',
-  list: () => store.list(),
+  list: () => store.scan(),
   read: name => store.read(name),
   write: (name, data) => store.write(name, data),
   remove: name => store.remove(name),
