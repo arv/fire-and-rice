@@ -12,11 +12,15 @@
  *   /api/all-replays[/*]    the replay shelf, not ported yet (replayShelf.ts)
  *   /auth/*, /api/*         accounts (accountRoutes.ts)
  *
+ * and, on the hour's cron trigger, the file routes' cleanup pass
+ * (fileCleanup.ts).
+ *
  * Objects are reached only through here, so what the Worker tells them
  * about a client (socket.ts) is the only account of it they get.
  */
 import {exports} from 'cloudflare:workers';
 import {accountRoute, relayAccount} from './accountRoutes.ts';
+import {cleanFiles} from './fileCleanup.ts';
 import {LobbyObject} from './lobbyObject.ts';
 import {HOME, movedHome, relayOrigin} from './origin.ts';
 import {replayShelfRoute} from './replayShelf.ts';
@@ -37,6 +41,9 @@ function lobby(): DurableObjectStub<LobbyObject> {
 }
 
 export default {
+  scheduled(controller, env, ctx): void {
+    ctx.waitUntil(cleanFiles(env, controller.scheduledTime));
+  },
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     if (movedHome(url)) {
