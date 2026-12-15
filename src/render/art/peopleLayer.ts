@@ -568,6 +568,10 @@ function rehome(playing: Playing, bake: BoneBake): void {
     clip && (maybeClip(bake, clip.name) ?? null);
   playing.shown = own(playing.shown);
   playing.leaving = own(playing.leaving);
+  // One that plays at its own time plays at this bake's.
+  if (playing.leaving && playing.leavingRate > 0) {
+    playing.leavingRate = 1 / playing.leaving.duration;
+  }
   if (!playing.leaving) {
     playing.leavingFade = 0;
     playing.fade = 0;

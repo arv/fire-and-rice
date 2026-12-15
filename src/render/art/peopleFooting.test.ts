@@ -60,16 +60,16 @@ function person(key: string, clips: readonly string[]): PersonModel {
   };
 }
 
-function layer(): PeopleLayer {
+/** The ashigaru with every stride baked. */
+const ARMED = [...strides('walk', 'run', 'charge'), 'idle'];
+
+function layer(armed: readonly string[] = ARMED): PeopleLayer {
   const people = new Map<string, PersonModel>([
     [
       'carrier',
       person('carrier', [...strides('walk', 'run', 'haul', 'haulRun'), 'idle']),
     ],
-    [
-      'ashigaru',
-      person('ashigaru', [...strides('walk', 'run', 'charge'), 'idle']),
-    ],
+    ['ashigaru', person('ashigaru', armed)],
   ]);
   const kit = {
     people,
@@ -125,6 +125,22 @@ describe('footing', () => {
         expect(Number.isFinite(foot.ahead)).toBe(true);
         expect(Number.isFinite(foot.left)).toBe(true);
       }
+    }
+  });
+
+  it('asks no long stride of a design that has not got one', () => {
+    // A spearman baked with only the short run.
+    const art = layer(['walk', 'walk+', 'run', 'charge', 'idle']);
+    for (let i = 0; i < 60; i++) {
+      art.begin();
+      art.add(seen({clip: 'haul'}), DT, goods);
+      art.footing(7, false, 0);
+    }
+    // Long past the fade out of the haul, still at a run.
+    for (let i = 0; i < 30; i++) {
+      art.begin();
+      art.add(seen({kind: U.ashigaru}), DT, goods);
+      expect(art.footing(7, false, 0)).not.toBeNull();
     }
   });
 });

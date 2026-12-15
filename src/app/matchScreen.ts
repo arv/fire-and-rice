@@ -69,6 +69,7 @@ import {
 import {seatLabel} from '../ui/vassalView';
 import {artFailed, showFatal} from './fatalScreen';
 import {stampName} from './fileStore';
+import {frameLoop} from './frameLoop';
 import {missionUrl, type GameConfig} from './gameConfig';
 import {HiddenSync} from './hiddenSync';
 import {hideLoading, progressLoading, showLoading} from './loadingScreen';
@@ -738,41 +739,29 @@ export async function runMatch(
     );
 
     const meter = new FrameMeter();
-    let frame = 0;
-    /** What has gone wrong in a frame, each said once. */
-    const failed = new Set<string>();
-    const loop = (): void => {
-      // The next frame first: one that throws is a frame lost, not the
-      // picture frozen for the rest of the match.
-      frame = requestAnimationFrame(loop);
-      try {
-        const now = performance.now();
-        hidden.frame(now);
-        controls.frame(now);
-        audio.frame(now);
-        view.setPace(speed());
-        if (view.frame(now)) {
-          const reading = meter.drawn(now);
-          if (reading) setFrameReading(reading);
-        }
-        setSimTick(init.reader.tick);
-        if (!opened) {
+    teardown.push(
+      frameLoop([
+        now => hidden.frame(now),
+        now => controls.frame(now),
+        now => audio.frame(now),
+        now => {
+          view.setPace(speed());
+          if (view.frame(now)) {
+            const reading = meter.drawn(now);
+            if (reading) setFrameReading(reading);
+          }
+        },
+        () => setSimTick(init.reader.tick),
+        () => {
+          if (opened) return;
           const at = homeSpot();
           if (at) {
             lookAbove(at);
             opened = true;
           }
-        }
-      } catch (error) {
-        const said = String(error);
-        if (!failed.has(said)) {
-          failed.add(said);
-          console.error('A frame failed:', error);
-        }
-      }
-    };
-    frame = requestAnimationFrame(loop);
-    teardown.push(() => cancelAnimationFrame(frame));
+        },
+      ]),
+    );
     return screen;
   } catch (err) {
     screen.dispose();
