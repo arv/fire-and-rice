@@ -99,9 +99,9 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
   overlay buttons in a column beside it and the overlay's legend as wide as
   it is. Sheets of paper in a stack keep 10px between them where they kept
   4px.
-- The replay list (`src/areas/replays/styles.ts`) wears the same tokens:
-  lacquer panels, cedar buttons, wells for fields (the map editor did, until
-  it went to slate: One look, below). Space Grotesk is no longer used by any screen;
+- The map editor and the replay list wore the same tokens (lacquer panels,
+  cedar buttons, wells for fields) until they went to slate: One look,
+  below. Space Grotesk is no longer used by any screen;
   its files and `@font-face` are still there.
 - The phone layout is looked after again (Erik, 2026-12-05: "Now do the
   HUD/UI", then "scale down/redo the whole UI for mobile. Stay with
@@ -176,12 +176,12 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
 There is one look, and nothing to choose (Erik, 2026-12-15: "Remove the look
 setting"). The 3D view is lit, with its own lights and filters, and the HUD
 floats on it (`float.css` over `hud.css`), with the slates below for the
-build fan, the minimap, the top bar and what is selected. The replay shelf
-wears the base theme (`theme.css`).
+build fan, the minimap, the top bar and what is selected.
 
-The map editor and the guide are in slate too (Erik, 2026-12-15: "The editor
-and the guide should also use Slate"). Each sheet names its own slate inks
-over the base theme's names, so nothing of the lacquer shows:
+The map editor, the guide and the replay shelf are in slate too (Erik,
+2026-12-15: "The editor and the guide should also use Slate", then "Restyle
+replay shelf"). Each sheet names its own slate inks over the base theme's
+names, so nothing of the lacquer shows:
 
 - The editor (`src/editor/editor.css`): a panel is a slate as the match's
   are (slate, a 3px ink edge, a pale line inside it), its name in the serif
@@ -194,6 +194,9 @@ over the base theme's names, so nothing of the lacquer shows:
   what is read is a sheet of washi in an ink edge, in the menu's serif; a
   card is ruled in ink with scooped corners. What is open, or under the
   pointer, is a block of vermilion.
+- The replay shelf (`src/areas/replays/styles.ts`): the guide's slate bar
+  for a head; each replay is a slate, a quit one darker; Refresh is a key
+  of lit slate and Watch a block of vermilion.
 
 There were two, Floating and Woodblock print, chosen under Interface in the
 settings. The print drew the view in flat shaders and the HUD, the editor,
