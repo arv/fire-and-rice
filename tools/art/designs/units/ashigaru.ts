@@ -28,8 +28,8 @@ const WRIST: Vec3 = [-0.343, 1.05, 0.251];
  * whole to 4 m it had a blade a metre long on a shaft as thick as a post
  * (Erik, 2026-12-15, picked this from five side by side).
  *
- * The hands' places on the shaft are metres from the butt, in
- * src/render/art/toolSwing.ts and soldierClips.ts: retune them with this.
+ * The hands' places on the shaft are metres from the butt
+ * (`SPEAR_BUTT_UNDER`), in src/render/art/toolSwing.ts and soldierClips.ts.
  */
 const SPEAR_LENGTH = 3.6;
 /** The pack's spear from its pivot: up to the tip, up to the collar under
@@ -41,15 +41,15 @@ const SPEAR_BUTT = 0.994;
 const SHAFT =
   (SPEAR_LENGTH - (SPEAR_TIP - SPEAR_COLLAR)) / (SPEAR_COLLAR + SPEAR_BUTT);
 
+/** How far under its pivot the drawn-out spear's butt is. */
+export const SPEAR_BUTT_UNDER =
+  (SPEAR_COLLAR + SPEAR_BUTT) * SHAFT - SPEAR_COLLAR;
+
 /** Butt on the ground, upright through the right hand. */
 const SPEAR: Item = {
   piece: 'SM_Wep_Spear_02',
   on: 'hand_r',
-  at: [
-    -0.348 - WRIST[0],
-    (SPEAR_COLLAR + SPEAR_BUTT) * SHAFT - SPEAR_COLLAR - WRIST[1],
-    0.299 - WRIST[2],
-  ],
+  at: [-0.348 - WRIST[0], SPEAR_BUTT_UNDER - WRIST[1], 0.299 - WRIST[2]],
   // The flat of the blade shows from the front and from the side.
   rotate: [0, 45, 0],
   drawn: {below: SPEAR_COLLAR, times: SHAFT},

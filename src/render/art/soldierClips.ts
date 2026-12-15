@@ -2,6 +2,7 @@
  * The soldiers' fighting: the ashigaru's long spear, the musketeer's
  * matchlock, and the samurai's sword from the saddle.
  */
+import {SPEAR_BUTT_UNDER} from '../../../tools/art/designs/units/ashigaru.ts';
 import type {Mover} from './clips.ts';
 import {handTo, mix, pulse, ramp, stance, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
@@ -160,7 +161,8 @@ export function beat(rig: Rig, t: number, {tool}: Mover): void {
  * foot and the spear stays where it is. */
 export function spearIdle(rig: Rig, t: number, {tool}: Mover): void {
   const over = Math.sin(t * TAU);
-  const held = tool && heldAt(tool, [0, -1.085, 0]);
+  // A metre up from the butt, where the design's wrist has it.
+  const held = tool && heldAt(tool, [0, 0.998 - SPEAR_BUTT_UNDER, 0]);
   const planted = held && placementNow(rig, held);
   stance(rig, {
     hips: [0.035 * over, -0.045 - 0.008 * Math.abs(over), -0.01],

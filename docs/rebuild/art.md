@@ -523,7 +523,11 @@ from `tools/art`.
   pick, spade, hammers, sickle, spear, matchlock and sword. A design holds each
   in the right hand, as it is carried. A clip says where it goes, and each
   arm brings its fist round a set place on the handle; the dead let it fall.
-  The places are per piece, so a new tool needs a row there. What a design
+  The places are per piece, so a new tool needs a row there. The ashigaru's
+  spear is 3.6 m (Erik, 2026-12-15, picked from five side by side): the pack's
+  2.5 m piece with its shaft drawn out under the collar (`drawn` on an item)
+  and its head left as it was. Grown whole to 4 m it had a blade a metre long
+  on a shaft 8 cm thick. Its hands' places are measured from the butt. What a design
   builds out of rods (the net, wand, staves, oar, pestle) stays in the hand.
 - **The clips** are in `clips.ts` (walking, standing, falling),
   `workClips.ts` (each trade) and `soldierClips.ts`, with `poseHelpers.ts`
