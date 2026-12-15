@@ -45,6 +45,7 @@ import {
   type UpgradeOffer,
 } from './buildingView';
 import {TIER_NAMES} from './buildLock';
+import './buildingPanel.css';
 import {Goods} from './Cost';
 import {FieldStatus} from './FieldStatus';
 import {fieldLine} from './fieldView';

@@ -1,9 +1,9 @@
-/* The HUD floats over the map: no bars and no sheets. The selected
- * building and a building in hand lie on the map, as cream words and icons
- * with a dark edge painted under them, over a shade at the foot of the
- * screen. One face throughout, Fira Sans Condensed. The top bar, the build
- * fan, the minimap, the people selected and their orders, the army and the
- * groups are slates, the same in every look (hud.css).
+/* The HUD floats over the map: no bars and no sheets. A building in hand
+ * lies on the map, as cream words and icons with a dark edge painted under
+ * them, over a shade at the foot of the screen. One face throughout, Fira
+ * Sans Condensed. The top bar, the build fan, the minimap, the people
+ * selected and their orders, the army and the groups (hud.css) and the
+ * selected building (buildingPanel.css) are slates, the same in every look.
  *
  * Loaded after hud.css, whose boards and frames it takes away: hud.css
  * lays the HUD out, this says how it looks. */
@@ -12,10 +12,6 @@
   --float-gold: #f0c36a;
   --float-edge: #120b06;
   --float-warn: #ff9a6a;
-  /* A soft dark ground under what floats: its colour, and the same colour
-     blurred out past its edge, so that no edge shows. */
-  --float-shade-colour: rgb(12 8 4 / 0.6);
-  --float-shade: 0 0 28px 20px var(--float-shade-colour);
   /* One face for names and for everything read. */
   --display: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
   --text: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
@@ -53,7 +49,7 @@
  * from a wider copy of its own lines drawn under them (icons.tsx). What
  * opens from here on paper or lacquer (a tooltip) is written as it always
  * was. */
-.hud :is(.building-panel, .placing) {
+.hud .placing {
   color: var(--float-ink);
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--float-edge);
@@ -89,7 +85,7 @@
 /* A button on the map is its word or its icon: no board. Under the pointer
  * or chosen, it is gold. Not in what opens from here (a tooltip): the rules
  * from here on keep out of it, and leave it as hud.css has it. */
-.hud :is(.building-panel, .placing) button:where(:not(.info, .tip *)) {
+.hud .placing button:where(:not(.info, .tip *)) {
   color: inherit;
   background: none;
   border: 0;
@@ -172,122 +168,6 @@
   }
 }
 
-/* ——— The selected building ———
- * Its name and what it says, on a soft dark ground with no edge
- * (--float-shade): no sheet. A section's head is a gold word; a good is
- * its icon and count; an order is its icon and word. */
-.hud .building-panel {
-  max-height: 100%;
-  padding: 8px 18px 14px;
-  gap: 8px;
-  font-size: 15px;
-  -webkit-text-stroke-width: 3px;
-  background: var(--float-shade-colour);
-  border: 0;
-  border-radius: 20px;
-  box-shadow: var(--float-shade);
-
-  h2 {
-    font-size: 24px;
-    text-align: center;
-  }
-
-  h3 {
-    margin-bottom: 3px;
-    font-size: 15px;
-    font-weight: 800;
-    color: var(--float-gold);
-  }
-
-  .faint {
-    color: #e6d6b4;
-  }
-
-  .icon {
-    width: 20px;
-    height: 20px;
-  }
-}
-
-/* What it is doing, coloured by how it goes, on no well. */
-.hud .building-panel :is(.status, .tag, .slot) {
-  padding: 0;
-  color: inherit;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
-
-.hud .building-panel {
-  .status {
-    font-size: 17px;
-
-    &.good .icon {
-      color: #b9e08a;
-    }
-
-    &:is(.warn, .idle) {
-      color: var(--float-warn);
-    }
-  }
-
-  .tag {
-    color: var(--float-gold);
-
-    &.warn {
-      color: var(--float-warn);
-    }
-  }
-
-  .slots {
-    gap: 4px 14px;
-  }
-
-  .slot {
-    gap: 4px;
-
-    > .icon {
-      width: 24px;
-      height: 24px;
-    }
-
-    &.missing {
-      color: var(--float-warn);
-    }
-
-    .badge {
-      background: var(--float-edge);
-      border-radius: 50%;
-    }
-  }
-
-  /* A bar is a dark groove with a cream edge. */
-  .bar {
-    height: 6px;
-    background: rgb(12 8 4 / 0.8);
-    box-shadow: 0 0 0 1px var(--float-edge);
-  }
-
-  .actions {
-    gap: 4px 18px;
-  }
-
-  .actions button {
-    gap: 5px;
-    padding: 3px 0;
-    font-size: 16px;
-  }
-
-  .actions .danger:hover {
-    color: var(--float-warn);
-    background: none;
-  }
-
-  .upgrade.locked {
-    opacity: 0.7;
-  }
-}
-
 /* ——— A small screen ———
  * The same, smaller. */
 .hud[data-compact] {
@@ -309,24 +189,6 @@
 
     .note {
       font-size: 13px;
-    }
-  }
-
-  .building-panel {
-    padding: 4px 12px 10px;
-    gap: 6px;
-    font-size: 13px;
-
-    h2 {
-      font-size: 19px;
-    }
-
-    .status {
-      font-size: 15px;
-    }
-
-    .actions button {
-      font-size: 14px;
     }
   }
 }
