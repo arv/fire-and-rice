@@ -1,5 +1,6 @@
-/* The woodblock print (print.css): the side of the screen. What is selected, a
- * building or people, is one framed plate with its name on a band. */
+/* The woodblock print (print.css): the side of the screen. A selected
+ * building is one framed plate with its name on a band. The people
+ * selected are a slate, the same in every look (hud.css). */
 .hud[data-look='print'] {
   /* Its head is kept for the line that comes and goes there
      (print-sheets.css), so that what is selected, however long, stops under
@@ -16,7 +17,7 @@
     padding-top: 0;
   }
 
-  /* ——— The selected building, and the selected people ——— */
+  /* ——— The selected building ——— */
   .building-panel {
     box-sizing: border-box;
     width: 100%;
@@ -252,36 +253,6 @@
 
     &.bought {
       border: 1px dashed var(--faint);
-    }
-  }
-
-  /* The selected people. */
-  .unit-panel {
-    kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
-      margin-left: 4px;
-      padding: 0 5px;
-      font-size: 11.5px;
-      color: var(--gold);
-      box-shadow: none;
-    }
-
-    .faces button {
-      padding: 3px 2px;
-    }
-
-    .face-name {
-      font-size: 13px;
-    }
-
-    .face-rank {
-      color: var(--gold);
-    }
-
-    .faces .bar {
-      height: 5px;
-      margin-inline: 6px;
-      padding: 0;
-      background: var(--well);
     }
   }
 }

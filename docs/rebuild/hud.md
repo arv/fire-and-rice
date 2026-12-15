@@ -301,3 +301,36 @@ from the slate mock-up). Its sizes are the HUD's own pixels, before
   pushed along with a finger where they do not fit, and the keys' slate holds
   Menu alone; the paces, the windows and the policies are in its list, with
   their words. A finger's keys keep the full tap size.
+
+## The people selected and their orders
+
+What is drawn for the people selected is a slate too, the same in every look
+(`UnitPanel` and `Orders` in `src/ui/Hud.tsx`, the "The people selected"
+and "The orders" sections of `hud.css`; Erik, 2026-12-15, from the slate mock-up).
+
+- At the foot of the side column, above the minimap, one slate per
+  selection. Each kind has its name in Shippori Mincho B1 with the count at
+  the far end. Under it is one box per person, vermilion up to that person's
+  health over the dark slate, with their rank as pale pips. Clicking a box
+  selects that one alone, and Shift-clicking leaves it out. One person, or
+  more than `MOST_FACES`, gets no boxes: the kind shows its mean health as a
+  bar instead. The kind's line has the kind's words and mean health in its
+  tooltip. There is no rank word.
+- At the foot of the screen, in its middle and over the map, one slate holds
+  the orders. Each key is its sign over its word in small capitals: Attack,
+  Move, Patrol, Raid (soldiers only), Hold (soldiers only), Stop. With soldiers
+  selected, a hairline is followed by the abilities: Wall, Volley, Charge. Each
+  ability keeps its place, dimmed, where none of its kind is selected. The
+  powder left stands in the Volley key's corner. An armed order or a pressed
+  ability is vermilion. The full name and the key are in the tooltip, and a
+  small gold letter sits in the key's corner where there is a mouse.
+- While an order waits for its click, what the click does is said over the
+  slate, on the map with a shadow under it. The old line that always said
+  "Right-click to send" is gone.
+- The army's keys on the bottom edge are one slate with a hairline between
+  keys. The groups are small slates, and the group selected is vermilion.
+  A finger's rail is a slate of 44px squares. Where the orders are up, the
+  army and the groups stop short of them and wrap upward instead. On a small
+  screen the orders stand on the same row, against the people selected at
+  the right rather than in the middle, so that they clear the army.
+- The build fan is unchanged: the mock-up's "← Build" key was not built.

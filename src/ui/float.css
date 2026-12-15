@@ -1,8 +1,9 @@
-/* The HUD floats over the map: no bars and no sheets. The army's and the
- * groups' buttons, and what is selected lie on the map, as cream words and
- * icons with a dark edge painted under them, over a shade at the foot of
- * the screen. One face throughout, Fira Sans Condensed. The top bar, the
- * build fan and the minimap are the same in every look (hud.css).
+/* The HUD floats over the map: no bars and no sheets. The selected
+ * building and a building in hand lie on the map, as cream words and icons
+ * with a dark edge painted under them, over a shade at the foot of the
+ * screen. One face throughout, Fira Sans Condensed. The top bar, the build
+ * fan, the minimap, the people selected and their orders, the army and the
+ * groups are slates, the same in every look (hud.css).
  *
  * Loaded after hud.css, whose boards and frames it takes away: hud.css
  * lays the HUD out, this says how it looks. */
@@ -52,7 +53,7 @@
  * from a wider copy of its own lines drawn under them (icons.tsx). What
  * opens from here on paper or lacquer (a tooltip) is written as it always
  * was. */
-.hud :is(.building-panel, .army, .rail, .groups, .placing) {
+.hud :is(.building-panel, .placing) {
   color: var(--float-ink);
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--float-edge);
@@ -88,9 +89,7 @@
 /* A button on the map is its word or its icon: no board. Under the pointer
  * or chosen, it is gold. Not in what opens from here (a tooltip): the rules
  * from here on keep out of it, and leave it as hud.css has it. */
-.hud
-  :is(.building-panel, .army, .rail, .groups, .placing)
-  button:where(:not(.info, .tip *)) {
+.hud :is(.building-panel, .placing) button:where(:not(.info, .tip *)) {
   color: inherit;
   background: none;
   border: 0;
@@ -100,75 +99,6 @@
   &[aria-pressed='true'] {
     color: var(--float-gold);
     background: none;
-  }
-}
-
-/* ——— The army ———
- * Its buttons, and a finger's on the same edge, are their icons and words
- * on the map. */
-.hud :is(.army, .rail).panel {
-  padding: 0;
-  background: none;
-  border: 0;
-  border-image: none;
-  box-shadow: none;
-}
-
-.hud .army {
-  gap: 4px 20px;
-  font-size: 17px;
-
-  button {
-    gap: 5px;
-    padding: 2px 0;
-  }
-
-  .icon {
-    width: 22px;
-    height: 22px;
-  }
-
-  .faint {
-    color: #e6d6b4;
-  }
-
-  .unpaid {
-    color: var(--float-warn);
-  }
-}
-
-.hud .rail .icon {
-  width: 26px;
-  height: 26px;
-}
-
-/* ——— The groups ———
- * A group is its number in gold, then what is in it. */
-.hud .groups {
-  gap: 4px 18px;
-  font-size: 17px;
-
-  .group.panel {
-    gap: 5px;
-    padding: 2px 0;
-    background: none;
-    border: 0;
-    border-image: none;
-    box-shadow: none;
-  }
-
-  kbd:where(:not(.tip *)) {
-    padding: 0;
-    font-size: inherit;
-    color: var(--float-gold);
-    background: none;
-    border: 0;
-    box-shadow: none;
-  }
-
-  .icon {
-    width: 22px;
-    height: 22px;
   }
 }
 
@@ -242,9 +172,9 @@
   }
 }
 
-/* ——— The selected building, and the selected people ———
- * (The unit panel shares the building panel's class.) Its name and what it
- * says, on a soft dark ground with no edge (--float-shade): no sheet. A section's head is a gold word; a good is
+/* ——— The selected building ———
+ * Its name and what it says, on a soft dark ground with no edge
+ * (--float-shade): no sheet. A section's head is a gold word; a good is
  * its icon and count; an order is its icon and word. */
 .hud .building-panel {
   max-height: 100%;
@@ -355,36 +285,6 @@
 
   .upgrade.locked {
     opacity: 0.7;
-  }
-}
-
-/* The selected people: an order's key is a gold letter, not a cap; each
- * one picked is a bare name over its rank and health. */
-.hud .unit-panel {
-  kbd:where(:not(.tip *)) {
-    margin-left: 3px;
-    padding: 0;
-    font-size: inherit;
-    color: var(--float-gold);
-    background: none;
-    border: 0;
-    box-shadow: none;
-  }
-
-  .faces button {
-    padding: 2px 0;
-  }
-
-  .face-name {
-    font-size: 13px;
-  }
-
-  .face-rank {
-    color: var(--float-gold);
-  }
-
-  .faint kbd:where(:not(.tip *)) {
-    color: inherit;
   }
 }
 
