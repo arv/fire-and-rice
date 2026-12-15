@@ -385,6 +385,10 @@ an account's seat).
   account's. Saved games are answered apart from progress and settings
   (`guest-saves-answered` beside `guest-data-answered`), so an account that
   answered before saves synced is asked once more, about its saves only.
+  A guest save whose name and free variants the account already uses is
+  copied under a name of its own, as a download is; a guest file under a
+  name no build writes can never be read, so it is neither offered nor
+  waited on. A save that fails to copy for a moment keeps the question open.
 
 **Uploads and quota.** A per-account quota of 500 MB caps R2 use. The
 `files` row is the record of every byte in R2, and it is written before the

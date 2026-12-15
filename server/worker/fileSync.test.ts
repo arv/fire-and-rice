@@ -1002,6 +1002,40 @@ describe('a guest’s saves at the first sign-in', () => {
     });
   });
 
+  it('are copied under a name of their own where theirs and its free variants are taken', async () => {
+    const srv = await server();
+    // An import keeps the dropped file's name, up to the 64 a name may
+    // have: no room for a " (2)".
+    const long = 'x'.repeat(64);
+    const a = await device(srv, {[long]: aSave(4)});
+    await a.save(long, aSave(5));
+    a.use();
+    const offer = await a.guest.guestDataOffered();
+    expect(offer).toEqual({play: false, saves: true});
+    expect(await a.guest.answerGuestData(true, offer!)).toBe(true);
+    expect(await a.guest.guestDataOffered()).toBeNull();
+    // Asked again (a copy cut short elsewhere): not copied twice.
+    expect(await a.saves.copyGuestSaves()).toBe(0);
+    expect(Object.values(a.files()).sort()).toEqual(
+      [aSave(4), aSave(5)].sort(),
+    );
+  });
+
+  it('are neither offered nor owed for a file this build cannot name', async () => {
+    const srv = await server();
+    // No build writes such a name: one put there by hand, say.
+    const a = await device(srv, {café: aSave(4)});
+    a.use();
+    expect(await a.guest.guestDataOffered()).toBeNull();
+    const b = await device(srv, {café: aSave(4), g: aSave(5)});
+    b.use();
+    const offer = await b.guest.guestDataOffered();
+    expect(offer).toEqual({play: false, saves: true});
+    expect(await b.guest.answerGuestData(true, offer!)).toBe(true);
+    expect(await b.guest.guestDataOffered()).toBeNull();
+    expect(Object.values(b.files())).toEqual([aSave(5)]);
+  });
+
   it('are not offered while the browser denies the files, nor answered by the rest of the offer', async () => {
     const srv = await server();
     const a = await device(srv, {g: aSave(4)});

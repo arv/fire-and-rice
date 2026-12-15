@@ -79,6 +79,13 @@ export function stampName(date: Date): string {
   );
 }
 
+/** A name of its own for a file whose name and its free variants are taken,
+ * or too long to take a suffix: its first 51 characters and a tag, which
+ * leaves room for a suffix still. */
+export function nameOfItsOwn(name: string, tag: string): string {
+  return `${name.slice(0, 51)} ${tag.slice(0, 8)}`;
+}
+
 /** Keep names to what stampName() mints — plus the collision suffix below
  * — since a filename also arrives as user-adjacent input (the ?replay= and
  * ?load= URL params). */

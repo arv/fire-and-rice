@@ -22,7 +22,7 @@
  * A failure that may pass (offline, a busy file, too many uploads at once)
  * throws, and sync.ts tries the whole sync again later.
  */
-import {HEAD_BYTES} from '../app/fileStore';
+import {HEAD_BYTES, nameOfItsOwn} from '../app/fileStore';
 import {
   FILE_HEADERS,
   type FileAnswerBody,
@@ -181,10 +181,7 @@ async function download(
   const name = await withFiles(shelf.kind, async () => {
     const name =
       (await shelf.write(row.name, text)) ??
-      (await shelf.write(
-        `${row.name.slice(0, 51)} ${row.id.slice(0, 8)}`,
-        text,
-      ));
+      (await shelf.write(nameOfItsOwn(row.name, row.id), text));
     if (name === null) throw new Later();
     // Unmarked, the copy would come down again beside itself next time,
     // and go up as a save of its own: taken back instead.
