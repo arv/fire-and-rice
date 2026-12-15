@@ -48,6 +48,18 @@ describe('parseSettings', () => {
     expect(parseSettings(JSON.stringify(old)).shareReplays).toBe(true);
   });
 
+  it('keeps a refusal to share when a pulled value does not say', () => {
+    // An older build, in another tab or on another device, writes the
+    // settings without the field. Read with the default, that would turn
+    // sharing back on behind the player's back.
+    const older = JSON.stringify({showFps: true, look: 'print'});
+    const refused = {...DEFAULT_SETTINGS, shareReplays: false};
+    expect(parseSettings(older, refused).shareReplays).toBe(false);
+    expect(parseSettings('{"shareReplays":true}', refused).shareReplays).toBe(
+      true,
+    );
+  });
+
   it('takes the defaults for what is missing or wrong', () => {
     for (const stored of [null, '', 'nonsense', 'null', '7', '{}']) {
       expect(parseSettings(stored)).toEqual(DEFAULT_SETTINGS);

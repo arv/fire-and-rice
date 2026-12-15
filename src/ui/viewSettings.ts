@@ -1,5 +1,6 @@
-/** The player's settings for the picture, the mouse and the replay shelf, remembered in this browser, and for a
- * signed-in player in their account (net/sync.ts). */
+/** The player's settings for the picture, the mouse and the replay shelf,
+ * remembered in this browser, and for a signed-in player in their account
+ * (net/sync.ts). */
 import {createSignal} from 'solid-js';
 import {onSettingPulled, readSetting, writeSetting} from '../net/syncStore.ts';
 import {SETTING_KEYS} from '../protocol/sync.ts';
@@ -35,8 +36,17 @@ export const DEFAULT_SETTINGS: ViewSettings = {
   shareReplays: true,
 };
 
-/** What was stored, with anything missing or wrong left at its default. */
-export function parseSettings(stored: string | null): ViewSettings {
+/**
+ * What was stored, with anything missing or wrong left at its default,
+ * except whether replays are shared, which is left as `current` has it
+ * (the settings in force). An older build writes the settings without that
+ * field, and read with the default it would turn sharing back on for a
+ * player who turned it off.
+ */
+export function parseSettings(
+  stored: string | null,
+  current: ViewSettings = DEFAULT_SETTINGS,
+): ViewSettings {
   let held: Partial<Record<keyof ViewSettings, unknown>> = {};
   try {
     const read: unknown = JSON.parse(stored ?? '{}');
@@ -53,16 +63,16 @@ export function parseSettings(stored: string | null): ViewSettings {
         ? captureMouse
         : DEFAULT_SETTINGS.captureMouse,
     shareReplays:
-      typeof shareReplays === 'boolean'
-        ? shareReplays
-        : DEFAULT_SETTINGS.shareReplays,
+      typeof shareReplays === 'boolean' ? shareReplays : current.shareReplays,
   };
 }
 
 const [settings, setSignal] = createSignal<ViewSettings>(
   parseSettings(readSetting(SETTINGS_KEY)),
 );
-onSettingPulled(SETTINGS_KEY, value => setSignal(parseSettings(value)));
+onSettingPulled(SETTINGS_KEY, value =>
+  setSignal(parseSettings(value, settings())),
+);
 
 export const viewSettings = settings;
 
