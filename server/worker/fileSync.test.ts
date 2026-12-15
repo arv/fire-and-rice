@@ -573,6 +573,69 @@ describe('saves between two devices', () => {
     expect(srv.r2.objects.size).toBe(0);
     expect(a.files()).toEqual({});
   });
+
+  it('owes the delete of a save with no id that a sync was reading as it was deleted', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    a.use();
+    // Written before it could be given an id.
+    a.index.setEntry('save', 's', null);
+    const read = a.saves.saveShelf.read.bind(a.saves.saveShelf);
+    const removing: {done?: Promise<void>} = {};
+    vi.spyOn(a.saves.saveShelf, 'read').mockImplementation(async name => {
+      const text = await read(name);
+      // The player deletes it while the sync has it in hand.
+      removing.done ??= a.remove('s');
+      await new Promise(resolve => setTimeout(resolve, 20));
+      return text;
+    });
+    await a.syncNow();
+    await removing.done;
+    vi.restoreAllMocks();
+    expect(await a.syncNow()).toBe('done');
+    expect(await a.syncNow()).toBe('done');
+    expect(a.files()).toEqual({});
+    expect(srv.r2.objects.size).toBe(0);
+  });
+
+  it('forgets nothing where the browser denies the files here for a moment', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    a.use();
+    const denied = vi
+      .spyOn(navigator.storage, 'getDirectory')
+      .mockRejectedValue(new DOMException('denied', 'SecurityError'));
+    expect(await a.syncNow()).toBe('failed');
+    expect(a.entry('s')?.state).toBe('synced');
+    denied.mockRestore();
+    expect(await a.syncNow()).toBe('done');
+    expect(Object.keys(a.files())).toEqual(['s.json']);
+    expect(srv.r2.objects.size).toBe(1);
+  });
+
+  it('still brings saves down and sends them up while a delete waits on an upload', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await b.save('theirs', aSave(1));
+    await b.syncNow();
+    // An upload of a save A deleted, still under way (or abandoned): its
+    // delete is answered busy until the cleanup settles it.
+    const busy = crypto.randomUUID();
+    srv.db.sqlite
+      .prepare(
+        "INSERT INTO files (user_id, kind, id, hash, name, size, codec, state, seq, created_at) VALUES (?, 'save', ?, 'h', 'x', 1, 'zstd', 'uploading', 0, ?)",
+      )
+      .run(USER, busy, Date.now());
+    a.local.setItem(`u:${USER}:file-gone:save:${busy}`, '1');
+    await a.save('mine', aSave(2));
+    expect(await a.syncNow()).toBe('failed');
+    expect(Object.keys(a.files()).sort()).toEqual(['mine.json', 'theirs.json']);
+    expect(a.entry('mine')!.state).toBe('synced');
+  });
 });
 
 describe('the quota', () => {

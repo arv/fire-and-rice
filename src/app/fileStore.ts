@@ -97,7 +97,7 @@ function fileNameFor(name: string): string | null {
 export function createFileStore(dir: string | readonly string[]): FileStore {
   const path = typeof dir === 'string' ? [dir] : dir;
   /** The directory; 'missing' where it cannot hold anything (not there
-   * yet, or no OPFS in this browser or mode at all), null where opening it
+   * yet, or no OPFS in this browser at all), null where opening it
    * failed. */
   const opened = async (
     create: boolean,
@@ -110,9 +110,9 @@ export function createFileStore(dir: string | readonly string[]): FileStore {
         handle = await handle.getDirectoryHandle(name, {create});
       return handle;
     } catch (err) {
-      // SecurityError: storage this page may never use (a private window).
-      const name = (err as {name?: unknown})?.name;
-      return name === 'NotFoundError' || name === 'SecurityError'
+      // A SecurityError (storage denied) is a failure, not an empty
+      // folder: read as one, every file here would seem gone.
+      return (err as {name?: unknown})?.name === 'NotFoundError'
         ? 'missing'
         : null;
     }

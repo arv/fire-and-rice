@@ -40,6 +40,7 @@ import {
   lastSeq,
   owedDeletes,
   setEntry,
+  withFiles,
   setLastSeq,
   setRoomRefused,
   type Entry,
@@ -64,7 +65,9 @@ const UPLOAD_ANSWERS = new Set([400, 404, 410, 412, 413, 422, 423, 507]);
 
 const path = (kind: FileKind, id: string): string => `/api/files/${kind}/${id}`;
 
-async function sendDeletes(ask: Ask, kind: FileKind): Promise<void> {
+/** Send the deletes owed. Answers whether one waits on an upload still
+ * under way: it is tried again, but nothing else need wait for it. */
+async function sendDeletes(ask: Ask, kind: FileKind): Promise<boolean> {
   // A file still marked here is still being removed (deleteSaveFile): its
   // delete is not owed until the browser has let it go.
   const here = new Set(Array.from(entries(kind).values(), e => e.id));
@@ -76,7 +79,7 @@ async function sendDeletes(ask: Ask, kind: FileKind): Promise<void> {
     if (res.status === 423) busy = true;
     else deleteTaken(kind, id);
   }
-  if (busy) throw new Later();
+  return busy;
 }
 
 /** Mark `name`, or stop the sync where the mark cannot be kept (storage
@@ -149,16 +152,22 @@ async function download(
   const text = decoded.text;
   // Where the name and its free variants are taken (or too long to take a
   // suffix), a name of its own, from its id.
-  const name =
-    (await shelf.write(row.name, text)) ??
-    (await shelf.write(`${row.name.slice(0, 51)} ${row.id.slice(0, 8)}`, text));
-  if (name === null) throw new Later();
-  // Unmarked, the copy would come down again beside itself next time, and
-  // go up as a save of its own: taken back instead.
-  if (!setEntry(shelf.kind, name, {id: row.id, state: 'synced'})) {
-    await shelf.remove(name);
-    throw new Later();
-  }
+  const name = await withFiles(shelf.kind, async () => {
+    const name =
+      (await shelf.write(row.name, text)) ??
+      (await shelf.write(
+        `${row.name.slice(0, 51)} ${row.id.slice(0, 8)}`,
+        text,
+      ));
+    if (name === null) throw new Later();
+    // Unmarked, the copy would come down again beside itself next time,
+    // and go up as a save of its own: taken back instead.
+    if (!setEntry(shelf.kind, name, {id: row.id, state: 'synced'})) {
+      await shelf.remove(name);
+      throw new Later();
+    }
+    return name;
+  });
   ids.set(row.id, name);
   filesChanged();
 }
@@ -179,7 +188,11 @@ async function apply(
   if (row.state === 'deleted') {
     if (here === undefined) return;
     ids.delete(row.id);
-    await removeHere(shelf, here);
+    // Still this file once the lock is held: removed.
+    await withFiles(shelf.kind, async () => {
+      if (entryOf(shelf.kind, here)?.id === row.id)
+        await removeHere(shelf, here);
+    });
     return;
   }
   if (here !== undefined) {
@@ -239,18 +252,24 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
   /** Why an upload was refused for want of room, if one was. */
   let room: Room = null;
   for (const {name, file} of await listHere(shelf)) {
-    let entry = entryOf(kind, name);
-    if (entry && entry.state !== 'new') continue;
-    const text = await shelf.read(name);
-    // Empty: a save still being written, which the browser shows empty
-    // until it is closed. Its write marks it once it is whole.
-    if (!text) continue;
-    if (!entry) {
+    // Read and given its id in one step, so that a delete comes before
+    // (and the file is not read) or after (and the id is owed a delete).
+    const taken = await withFiles(kind, async () => {
+      const entry = entryOf(kind, name);
+      if (entry && entry.state !== 'new') return null;
+      const text = await shelf.read(name);
+      // Empty: a save still being written, which the browser shows empty
+      // until it is closed. Its write marks it once it is whole.
+      if (!text) return null;
+      if (entry) return {entry, text};
       // Written before it could be given an id (or by a build before
       // syncing): one now.
-      entry = {id: crypto.randomUUID(), state: 'new'};
-      keep(kind, name, entry);
-    }
+      const given: Entry = {id: crypto.randomUUID(), state: 'new'};
+      keep(kind, name, given);
+      return {entry: given, text};
+    });
+    if (!taken) continue;
+    const {entry, text} = taken;
     const {bytes, hash} = await encodeFile(text);
     const meta = shelf.meta(await file.slice(0, HEAD_BYTES).text());
     const headers: Record<string, string> = {
@@ -325,7 +344,8 @@ async function prune(shelf: Shelf): Promise<void> {
 /** One sync of `shelf`'s files with the account. */
 export async function syncFiles(ask: Ask, shelf: Shelf): Promise<void> {
   await prune(shelf);
-  await sendDeletes(ask, shelf.kind);
+  const busy = await sendDeletes(ask, shelf.kind);
   await pull(ask, shelf);
   await push(ask, shelf);
+  if (busy) throw new Later();
 }

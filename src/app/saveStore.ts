@@ -17,6 +17,7 @@ import {accountDir} from '../net/activeAccount';
 import {
   fileRemoved,
   fileRemoving,
+  withFiles,
   fileWritten,
   roomRefused,
   type Shelf,
@@ -127,11 +128,14 @@ export function readSaveFile(name: string): Promise<string | null> {
   return store.read(name);
 }
 
-export async function deleteSaveFile(name: string): Promise<void> {
+export function deleteSaveFile(name: string): Promise<void> {
   // For an account: owed to its other devices first, so that the delete
-  // is never lost; where that cannot be kept, nothing is deleted.
-  if (!fileRemoving('save', name)) return;
-  fileRemoved('save', name, await store.remove(name));
+  // is never lost; where that cannot be kept, nothing is deleted. Never in
+  // the middle of a sync's step on the files (withFiles).
+  return withFiles('save', async () => {
+    if (!fileRemoving('save', name)) return;
+    fileRemoved('save', name, await store.remove(name));
+  });
 }
 
 /** The saves as the sync sees them (net/fileSync.ts): what it writes and
