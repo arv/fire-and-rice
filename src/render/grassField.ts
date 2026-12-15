@@ -7,7 +7,7 @@
  *
  * Instanced in chunks that are drawn only when the camera can see them
  * (art/chunked.ts), refilled when the tiles in one change. Small on purpose
- * (about a third of a tile tall): people, goods and selection rings stand
+ * (about a fifth of a tile tall): people, goods and selection rings stand
  * clear of them.
  */
 import * as THREE from 'three';
@@ -18,25 +18,40 @@ import {hash2} from '../shared/math.ts';
 import {forEachKeptTile} from '../sim/footprint.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {Chunked} from './art/chunked.ts';
-import {isOpen} from './art/landscapePlan.ts';
+import {bloomsAt, isOpen} from './art/landscapePlan.ts';
 import {SNOW_ALBEDO, SNOW_UNIFORM, snowTint} from './art/seasonShader.ts';
 import {fogged, type Fog} from './fog.ts';
 import {fordWater, heightAt} from './heights.ts';
 import {meadowAt, meadowColour, soilShare} from './meadow.ts';
 import {vnoise} from './noise.ts';
-import {Painting, blend, pick, random, rgb} from './paintKit.ts';
+import {Painting, blend, pick, random, rgb, type RGB} from './paintKit.ts';
 import {MEADOW_SHARE, TERRAIN_COLOURS, grassOlive} from './palette.ts';
 import {ribbonCover} from './pathRibbon.ts';
 import {SNOW_BANKS, wearTexture} from './wearNoise.ts';
 import {swaying} from './wind.ts';
 
 const CLUMP = 'clump';
-const MAX_PER_TILE = 4;
-/** How a clump bends in the wind (wind.ts): its tips, a third of a tile up,
- * lean about a twentieth of a tile in a gust. */
-const GRASS_SWAY = {bend: 0.3, top: 0.5, key: 'grass'};
+/** The painted flowers: those of the warm half of the year, and spring's. */
+const BLOOM = 'bloom';
+const SPRING_BLOOM = 'springBloom';
+/** The flowers' colours, in the order landscapePlan.ts counts them: a
+ * cream white, a soft yellow and a lilac. */
+const BLOOM_TINTS = [0xf4efe0, 0xeccb52, 0x8c7fd8].map(
+  hex => new THREE.Color(hex),
+);
+/** The flowers' stems and leaves, a little darker than the grass. */
+const STEM = new THREE.Color(0x4c6a2c);
+const MAX_PER_TILE = 24;
+/** How a clump bends in the wind (wind.ts): its tips, a quarter of a tile
+ * up, lean about a twentieth of a tile in a gust. */
+const GRASS_SWAY = {bend: 0.7, top: 0.5, key: 'grass'};
 /** How far a clump's tips stand over the ground's own brightness. */
 const LIFT = 3.3;
+/** The carpet thins with the distance from the camera, in tiles: whole to
+ * THIN_FROM (past the usual view), and FAR_SHARE of it left from THIN_TO. */
+const THIN_FROM = 17;
+const THIN_TO = 30;
+const FAR_SHARE = 0.2;
 
 const tint = new THREE.Color();
 const olive = new THREE.Color(grassOlive);
@@ -54,6 +69,11 @@ export class GrassField {
   #material: THREE.Material;
   #sprite: THREE.Texture;
   #geometry: THREE.BufferGeometry;
+  #blooms: {
+    sprite: THREE.Texture;
+    geometry: THREE.BufferGeometry;
+    materials: THREE.Material[];
+  };
   #kept = new Set<number>();
   #stale = new Set<number>();
 
@@ -64,8 +84,22 @@ export class GrassField {
     /** The year's tint of the grass, as the ground has it (ground.ts). */
     season: THREE.IUniform<THREE.Vector4>,
     buildings: ReadonlyMap<number, BuildingSnap>,
+    /** How far the year's flowers and spring's are open, 0..1
+     * (seasonShader.ts). */
+    bloom: {year: THREE.IUniform<number>; spring: THREE.IUniform<number>},
   ) {
     this.#map = map;
+    const flowers = flowerSprite();
+    this.#blooms = {
+      sprite: flowers,
+      geometry: tuftQuads(0.6, 0.6),
+      materials: [bloom.year, bloom.spring].map((open, n) =>
+        fogged(
+          swaying(bloomMaterial(flowers, open, season, n), BLOOM_SWAY),
+          fog,
+        ),
+      ),
+    };
     this.#sprite = grassSprite();
     this.#geometry = tuftQuads(0.6, 0.42);
     const material = new THREE.MeshLambertMaterial({
@@ -99,6 +133,14 @@ vPokes = step( fract( sin( dot( instanceMatrix[3].xz, vec2( 12.9898, 78.233 ) ) 
 vLying = smoothstep( -0.05, 0.5, snowCover( uSnow ) - snowBanks( uWear, instanceMatrix[3].xz ) );
 // Buried where it lies, but for the few that poke through, short.
 transformed *= 1.0 - vLying * mix( 1.0, 0.45, vPokes );
+{
+  // Far from the camera the carpet thins to a fifth: a clump there is a
+  // few pixels, and the ground's own painting carries the meadow.
+  float away = distance( cameraPosition, instanceMatrix[3].xyz );
+  float keep = 1.0 - ${(1 - FAR_SHARE).toFixed(2)} * smoothstep( ${THIN_FROM.toFixed(1)}, ${THIN_TO.toFixed(1)}, away );
+  float pick = fract( sin( dot( instanceMatrix[3].xz, vec2( 39.346, 11.135 ) ) ) * 24634.6345 );
+  transformed *= 1.0 - smoothstep( keep - 0.06, keep, pick );
+}
 #else
 vPokes = 1.0;
 vLying = 0.0;
@@ -144,6 +186,20 @@ vLying = 0.0;
             tinted: true,
           },
         ],
+        ...[BLOOM, SPRING_BLOOM].map(
+          (key, n) =>
+            [
+              key,
+              {
+                geometry: this.#blooms.geometry,
+                material: this.#blooms.materials[n]!,
+                depth: undefined,
+                shadow: false,
+                receives: true,
+                tinted: true,
+              },
+            ] as const,
+        ),
       ]),
     );
     this.group.add(this.#chunked.group);
@@ -185,6 +241,9 @@ vLying = 0.0;
   dispose(): void {
     this.#chunked.dispose();
     this.#geometry.dispose();
+    this.#blooms.geometry.dispose();
+    this.#blooms.sprite.dispose();
+    for (const material of this.#blooms.materials) material.dispose();
     this.#sprite.dispose();
     this.#material.dispose();
   }
@@ -210,35 +269,57 @@ vLying = 0.0;
       if (!this.#grows(i)) continue;
       const x = i % map.size;
       const y = (i / map.size) | 0;
-      // Beds of long grass, and a stray clump here and there between.
+      // A carpet: grass on every tile of meadow, low and close, thicker and
+      // longer in its beds, with a tussock standing over it here and there.
       const bed = vnoise(65, x, y, 4.2);
       const roll = hash2(i, 401);
-      const thick = bed > 0.5;
-      const n = thick ? 2 + ((roll * 3) | 0) : roll < 0.3 ? 1 : 0;
+      const lush = Math.min(1, Math.max(0, (bed - 0.3) / 0.4));
+      const n = 12 + ((lush * 8 + roll * 4) | 0);
       for (let k = 0; k < Math.min(n, MAX_PER_TILE); k++) {
-        const px = x + 0.08 + hash2(i * 3 + k, 402) * 0.84;
-        const pz = y + 0.08 + hash2(i * 3 + k, 403) * 0.84;
+        const px = x - 0.1 + hash2(i * 32 + k, 402) * 1.2;
+        const pz = y - 0.1 + hash2(i * 32 + k, 403) * 1.2;
         // A few tufts stand inside a patch of bare earth, dry and pale; the
         // rest keep out of it.
         const worn = soilShare(map, px, pz) > 0.35;
-        if (worn && hash2(i * 3 + k, 407) > 0.2) continue;
+        if (worn && hash2(i * 32 + k, 407) > 0.2) continue;
         if (this.#onPath(px, pz)) continue;
-        const size = (thick ? 0.78 : 0.56) + hash2(i * 3 + k, 404) * 0.55;
+        const tussock = hash2(i * 32 + k, 409) < 0.02 + lush * 0.04;
+        const size = tussock
+          ? 0.5 + hash2(i * 32 + k, 404) * 0.3
+          : 0.26 + lush * 0.1 + hash2(i * 32 + k, 404) * 0.18;
+        // Each its own shape: squat or drawn up, and one way round or the
+        // other, so no two beside each other are the one picture.
+        const tall = size * (0.75 + hash2(i * 32 + k, 410) * 0.6);
+        const wide = hash2(i * 32 + k, 411) < 0.5 ? size : -size;
         at.set(px, heightAt(map, px, pz) - 0.02, pz);
         turn.setFromAxisAngle(
           THREE.Object3D.DEFAULT_UP,
-          hash2(i * 3 + k, 405) * Math.PI,
+          hash2(i * 32 + k, 405) * Math.PI,
         );
-        matrix.compose(at, turn, scale.setScalar(size));
+        matrix.compose(at, turn, scale.set(wide, tall, size));
         // The colour of the turf it grows from: the ground's own olive,
         // lightened or darkened as the picture of the meadow does.
         meadowColour(meadowAt(px, pz), tint);
         tint.r *= base.r / olive.r;
         tint.g *= base.g / olive.g;
         tint.b *= base.b / olive.b;
-        tint.multiplyScalar(LIFT * (0.82 + hash2(i * 3 + k, 406) * 0.4));
+        tint.multiplyScalar(LIFT * (0.82 + hash2(i * 32 + k, 406) * 0.4));
         if (worn) tint.multiply(DRY);
         this.#chunked.add(chunk, CLUMP, matrix, tint);
+      }
+      // Flowers standing in it, their heads just over the grass.
+      for (const b of bloomsAt(map, i, this.#kept)) {
+        if (this.#onPath(b.x, b.z) || soilShare(map, b.x, b.z) > 0.35) continue;
+        const size = 0.3 + b.size * 0.34;
+        at.set(b.x, heightAt(map, b.x, b.z) - 0.01, b.z);
+        turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, b.size * 40);
+        matrix.compose(
+          at,
+          turn,
+          scale.set(b.size < 0.5 ? size : -size, size, size),
+        );
+        tint.copy(BLOOM_TINTS[b.colour]!).multiplyScalar(0.85 + b.size * 0.3);
+        this.#chunked.add(chunk, b.spring ? SPRING_BLOOM : BLOOM, matrix, tint);
       }
     }
     this.#chunked.close(chunk);
@@ -315,6 +396,112 @@ function tuftQuads(width: number, height: number): THREE.BufferGeometry {
   const normals = merged.attributes['normal']!;
   for (let i = 0; i < normals.count; i++) normals.setXYZ(i, 0, 1, 0);
   return merged;
+}
+
+/** How a tuft of flowers nods in the wind (wind.ts). */
+const BLOOM_SWAY = {bend: 0.5, top: 0.5, key: 'bloom'};
+
+/**
+ * What draws the flowers' cards. The picture is green where it is stem and
+ * leaf and grey where it is petal: the stems take the grass's colour for the
+ * season, and the petals the colour each tuft brings. A tuft opens when the
+ * year reaches its own moment, each from where it stands, and is nothing
+ * while shut.
+ */
+function bloomMaterial(
+  sprite: THREE.Texture,
+  open: THREE.IUniform<number>,
+  season: THREE.IUniform<THREE.Vector4>,
+  n: number,
+): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({map: sprite, alphaTest: 0.5});
+  material.onBeforeCompile = shader => {
+    shader.uniforms['uOpen'] = open;
+    shader.uniforms['uGrassSeason'] = season;
+    shader.uniforms['uStem'] = {value: STEM};
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uOpen;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+#ifdef USE_INSTANCING
+{
+  float own = fract( sin( dot( instanceMatrix[3].xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+  float opened = clamp( ( uOpen - own * 0.8 ) / 0.18, 0.0, 1.0 );
+  transformed *= opened * opened * ( 3.0 - 2.0 * opened );
+}
+#endif`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec4 uGrassSeason;\nuniform vec3 uStem;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `{
+  vec3 paint = diffuseColor.rgb;
+  float petal = smoothstep( 0.35, 0.75, paint.b / max( paint.g, 0.001 ) );
+  vec3 stem = mix( uStem, uGrassSeason.rgb * 1.6, uGrassSeason.a * 0.8 ) * paint.g * 2.2;
+  vec3 tuft = vec3( 1.0 );
+#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+  tuft = vColor.rgb;
+#endif
+  diffuseColor.rgb = mix( stem, tuft * paint.g, petal );
+}`,
+      );
+  };
+  material.customProgramCacheKey = () => `meadow-bloom:${n}`;
+  return material;
+}
+
+/**
+ * A tuft of flowers, painted in two inks for bloomMaterial: green stems and
+ * leaves, and grey petals round a darker eye, each head a little different.
+ */
+function flowerSprite(): THREE.Texture {
+  const art = new Painting(256);
+  const next = random(0x51f3);
+  const stem = (v: number): RGB => [0, v, 0];
+  const grey = (v: number): RGB => [v, v, v];
+  const count = 7;
+  for (let i = 0; i < count; i++) {
+    // The back of the tuft first.
+    const spread =
+      ((i * 5) % count) / (count - 1) - 0.5 + (next() - 0.5) * 0.12;
+    const x = 128 + spread * 60;
+    const hx = Math.max(26, Math.min(230, 128 + spread * 190));
+    const hy = 120 + next() * 105 - Math.abs(spread) * 40;
+    art.blade(x, 2, hx, hy, 5, 3, stem(0.3), stem(0.46), 1, -spread * 26);
+    // A leaf or two low on the stem.
+    for (let l = 0; l < 2; l++) {
+      const t = 0.18 + next() * 0.3;
+      art.leaf(
+        x + (hx - x) * t,
+        2 + (hy - 2) * t,
+        30 + next() * 14,
+        9,
+        Math.PI / 2 + (l === 0 ? -1 : 1) * (0.5 + next() * 0.5),
+        stem(0.4),
+        stem(0.3),
+      );
+    }
+    // The head: five petals round an eye.
+    const radius = 15 + next() * 6;
+    const round = next() * Math.PI;
+    for (let k = 0; k < 5; k++) {
+      const a = round + (k / 5) * Math.PI * 2;
+      art.disc(
+        hx + Math.cos(a) * radius * 0.62,
+        hy + Math.sin(a) * radius * 0.62,
+        radius * 0.56,
+        radius * 0.56,
+        grey(0.8 + next() * 0.2),
+      );
+    }
+    art.disc(hx, hy, radius * 0.3, radius * 0.3, grey(0.5));
+  }
+  return art.texture({cutout: 0.5});
 }
 
 /** A clump of blades, painted pale: the tint the ground gives colours it. */

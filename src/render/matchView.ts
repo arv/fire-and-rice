@@ -357,6 +357,10 @@ export function createMatchView(
           ground.snow,
           ground.grass,
           world.buildings,
+          {
+            year: landscape.season.uBloom,
+            spring: landscape.season.uSpringBloom,
+          },
         );
   const goods = new GoodsLayer(art.goods(fog));
   const buildingArt = art.buildingLayer(fog);
