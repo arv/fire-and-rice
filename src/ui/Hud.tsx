@@ -23,6 +23,7 @@ import {
   type OrderMode,
 } from '../input/orders';
 import * as NetState from '../protocol/netStateEnum.ts';
+import {healthBand} from '../render/healthBar.ts';
 import {buildingDef} from '../sim/defs/buildings';
 import {unitDef} from '../sim/defs/units';
 import type {UnitTypeId as UnitType} from '../sim/ids/types';
@@ -66,6 +67,7 @@ import {
   unitSummary,
   violations,
   type ArmyRow,
+  type UnitFace,
   type UnitSummary,
 } from './store';
 import {Offers} from './Submission';
@@ -99,6 +101,8 @@ const press = (): string => (coarsePointer() ? 'Tap' : 'Click');
 const ABILITIES: readonly {
   kind: UnitType;
   name: string;
+  /** Its word under its sign on the orders' slate. */
+  short: string;
   glyph: GlyphName;
   key: string;
   help: string;
@@ -106,6 +110,7 @@ const ABILITIES: readonly {
   {
     kind: UnitTypeId.ashigaru,
     name: 'Spear wall',
+    short: 'Wall',
     glyph: 'wall',
     key: SPEAR_WALL_KEY,
     help: SPEAR_WALL_WORDS,
@@ -113,6 +118,7 @@ const ABILITIES: readonly {
   {
     kind: UnitTypeId.musketeer,
     name: 'Volley',
+    short: 'Volley',
     glyph: 'volley',
     key: ORDER_KEYS.volley,
     help: VOLLEY_WORDS,
@@ -120,6 +126,7 @@ const ABILITIES: readonly {
   {
     kind: UnitTypeId.samurai,
     name: 'Charge',
+    short: 'Charge',
     glyph: 'faster',
     key: CHARGE_KEY,
     help: CHARGE_WORDS,
@@ -156,13 +163,18 @@ function AbilityButton(props: {
   };
   return (
     <TipButton
+      class="order-key"
+      aria-label={props.ability.name}
       aria-pressed={volley() ? orderMode() === 'volley' : braced()}
       inactive={waiting()}
       classList={{locked: waiting(), absent: !props.row}}
       aria-hidden={props.row ? undefined : 'true'}
+      tabindex={props.row ? undefined : -1}
       tip={{
         title: props.ability.name,
-        text: props.ability.help,
+        text: volley()
+          ? `${props.ability.help} ${row().ammo} shot between them.`
+          : props.ability.help,
         shortcut: props.ability.key,
         note: waiting()
           ? volley()
@@ -173,46 +185,15 @@ function AbilityButton(props: {
       onClick={use}
     >
       <Glyph name={props.ability.glyph} />
-      {props.ability.name} <kbd>{props.ability.key}</kbd>
-      <Show when={volley()}>
-        <span class="faint">{row().ammo} shot</span>
+      <span class="word">{props.ability.short}</span>
+      <kbd>{props.ability.key}</kbd>
+      {/* The powder carried, in the key's corner. */}
+      <Show when={volley() && props.row}>
+        <span class="ammo" aria-hidden="true">
+          {row().ammo}
+        </span>
       </Show>
     </TipButton>
-  );
-}
-
-/** The selected one by one: click for that one alone, Shift to drop it. */
-function Portraits(props: {hooks: HudHooks}): JSX.Element {
-  return (
-    <Show when={unitFaces().length > 0}>
-      <ul class="faces">
-        {/* By position, as the army and the groups below: a new health
-            figure keeps the same buttons, and an open tooltip with them. */}
-        <Index each={unitFaces()}>
-          {face => (
-            <li>
-              <TipButton
-                tip={{
-                  title: `${unitDef(face().kind).name}, rank ${face().rank}`,
-                  text: `${Math.round(face().health01 * 100)}% health. ${press()} to select this one alone${coarsePointer() ? '' : '; Shift-click to leave it out'}.`,
-                }}
-                onClick={e => props.hooks.onPickUnit(face().id, e.shiftKey)}
-              >
-                <span class="face-name">
-                  {unitDef(face().kind).name.slice(0, 3)}
-                </span>
-                <span class="face-rank">{'▪'.repeat(face().rank)}</span>
-                <span class="bar">
-                  <span
-                    style={{width: `${Math.round(face().health01 * 100)}%`}}
-                  />
-                </span>
-              </TipButton>
-            </li>
-          )}
-        </Index>
-      </ul>
-    </Show>
   );
 }
 
@@ -228,7 +209,7 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
       .join(', ');
   return (
     <Show when={army().rows.length > 0 || army().inside > 0 || army().away > 0}>
-      <div class="army panel" role="group" aria-label="Army">
+      <div class="army" role="group" aria-label="Army">
         <TipButton
           tip="Select every soldier of yours outside buildings."
           onClick={() => props.hooks.onSelectArmy()}
@@ -315,6 +296,8 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
 const ARMED: readonly {
   mode: OrderMode;
   name: string;
+  /** Its word under its sign on the orders' slate. */
+  short: string;
   glyph: GlyphName;
   /** What the next click or tap does while it is armed. */
   hint: (press: string) => string;
@@ -325,6 +308,7 @@ const ARMED: readonly {
   {
     mode: 'attack',
     name: 'Attack move',
+    short: 'Attack',
     glyph: 'soldier',
     about: ATTACK_MOVE_WORDS,
     hint: press =>
@@ -333,6 +317,7 @@ const ARMED: readonly {
   {
     mode: 'move',
     name: 'Move',
+    short: 'Move',
     glyph: 'move',
     about: MOVE_WORDS,
     hint: press => `${press} a spot to walk there past everything.`,
@@ -340,6 +325,7 @@ const ARMED: readonly {
   {
     mode: 'patrol',
     name: 'Patrol',
+    short: 'Patrol',
     glyph: 'patrol',
     about: PATROL_WORDS,
     hint: press => `${press} the far end of the patrol.`,
@@ -347,6 +333,7 @@ const ARMED: readonly {
   {
     mode: 'raid',
     name: 'Raid',
+    short: 'Raid',
     glyph: 'autumn',
     about: RAID_WORDS,
     hint: press => `${press} a rival's rice paddy or store in sight.`,
@@ -369,9 +356,13 @@ function KeysForArmed(): JSX.Element {
   );
 }
 
-function CommandCard(props: {
-  orders: NonNullable<HudHooks['orders']>;
-}): JSX.Element {
+/**
+ * The orders for the people selected, on a slate at the foot of the screen,
+ * in its middle: each its sign over its word, the orders that go anywhere
+ * first, then each selected kind's own. While an order waits for its click,
+ * what the click does is said over the slate.
+ */
+function Orders(props: {orders: NonNullable<HudHooks['orders']>}): JSX.Element {
   const hint = (): string | undefined =>
     orderMode() === 'volley'
       ? volleyHint(press())
@@ -379,88 +370,84 @@ function CommandCard(props: {
   const soldiers = (): boolean =>
     unitSummary().some(row => unitDef(row.kind).soldier);
   return (
-    <>
-      {/* With soldiers selected, every kind's ability keeps its place, so
-          that the last musketeer falling moves nothing. */}
-      <Show when={soldiers()}>
-        <div class="actions">
-          <For each={ABILITIES}>
-            {ability => (
-              <AbilityButton
-                ability={ability}
-                row={unitSummary().find(row => row.kind === ability.kind)}
-                orders={props.orders}
-              />
+    <div class="order-dock">
+      {/* A finger has no Shift and no Escape: Back calls an order off. */}
+      <Show when={hint()}>
+        {text => (
+          <p class="armed-hint">
+            {text()}{' '}
+            <Show when={coarsePointer()} fallback={<KeysForArmed />}>
+              Back calls it off.
+            </Show>
+          </p>
+        )}
+      </Show>
+      <div class="order-slate" role="toolbar" aria-label="Orders">
+        <div class="order-group">
+          <For each={ARMED.filter(order => !order.soldiers || soldiers())}>
+            {order => (
+              <TipButton
+                class="order-key"
+                aria-label={order.name}
+                aria-pressed={orderMode() === order.mode}
+                tip={{
+                  title: order.name,
+                  text: order.about,
+                  shortcut: ORDER_KEYS[order.mode],
+                }}
+                onClick={() =>
+                  props.orders.arm(
+                    orderMode() === order.mode ? null : order.mode,
+                  )
+                }
+              >
+                <Glyph name={order.glyph} />
+                <span class="word">{order.short}</span>
+                <kbd>{ORDER_KEYS[order.mode]}</kbd>
+              </TipButton>
             )}
           </For>
-        </div>
-      </Show>
-      <div class="actions">
-        <For each={ARMED.filter(order => !order.soldiers || soldiers())}>
-          {order => (
+          <Show when={soldiers()}>
             <TipButton
-              aria-pressed={orderMode() === order.mode}
-              tip={{
-                title: order.name,
-                text: order.about,
-                shortcut: ORDER_KEYS[order.mode],
-              }}
-              onClick={() =>
-                props.orders.arm(orderMode() === order.mode ? null : order.mode)
-              }
+              class="order-key"
+              aria-label="Hold"
+              tip={{title: 'Hold', text: HOLD_WORDS, shortcut: HOLD_KEY}}
+              onClick={() => props.orders.hold()}
             >
-              <Glyph name={order.glyph} />
-              {order.name} <kbd>{ORDER_KEYS[order.mode]}</kbd>
+              <Glyph name="hold" />
+              <span class="word">Hold</span>
+              <kbd>{HOLD_KEY}</kbd>
             </TipButton>
-          )}
-        </For>
-        <Show when={soldiers()}>
+          </Show>
           <TipButton
-            tip={{title: 'Hold', text: HOLD_WORDS, shortcut: HOLD_KEY}}
-            onClick={() => props.orders.hold()}
+            class="order-key"
+            aria-label="Stop"
+            tip={{title: 'Stop', text: STOP_WORDS, shortcut: STOP_KEY}}
+            onClick={() => props.orders.stop()}
           >
-            <Glyph name="hold" />
-            Hold <kbd>{HOLD_KEY}</kbd>
+            <Glyph name="stop" />
+            <span class="word">Stop</span>
+            <kbd>{STOP_KEY}</kbd>
           </TipButton>
-        </Show>
-        <TipButton
-          tip={{title: 'Stop', text: STOP_WORDS, shortcut: STOP_KEY}}
-          onClick={() => props.orders.stop()}
-        >
-          <Glyph name="stop" />
-          Stop <kbd>{STOP_KEY}</kbd>
-        </TipButton>
-      </div>
-      {/* A finger has no right button, no Shift and no Escape: its tap
-          sends, and Back calls an order off. */}
-      <div class="faint">
-        <Show
-          when={hint()}
-          fallback={
-            <Show
-              when={coarsePointer()}
-              fallback={
-                <>
-                  Right-click to send. <kbd>Shift</kbd> queues.{' '}
-                  <kbd>{keys('Ctrl+1')}</kbd>…<kbd>9</kbd> makes a group.
-                </>
-              }
-            >
-              Tap the ground to send them, or an enemy to attack it.
-            </Show>
-          }
-        >
-          {text => (
-            <>
-              {text()}{' '}
-              <Show when={coarsePointer()} fallback={<KeysForArmed />}>
-                Back calls it off.
-              </Show>
-            </>
-          )}
+        </div>
+        {/* With soldiers selected, every kind's ability keeps its place,
+            dimmed where none of its kind is selected, so that the last
+            musketeer falling moves nothing. */}
+        <Show when={soldiers()}>
+          <div class="order-group">
+            <For each={ABILITIES}>
+              {ability => (
+                <AbilityButton
+                  ability={ability}
+                  row={unitSummary().find(row => row.kind === ability.kind)}
+                  orders={props.orders}
+                />
+              )}
+            </For>
+          </div>
         </Show>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -506,40 +493,76 @@ function holdHeight(box: HTMLElement): void {
   });
 }
 
-/** As tall as the most it has shown since something was selected: a
- * selection narrowed to fewer people moves neither its head nor its
- * orders. */
+/** The people selected, kind by kind: its name and how many, then one box
+ * for each, filled to its health, with its rank in pips; a box selects that
+ * one alone, or with Shift leaves it out. A selection of one, or a crowd,
+ * has no boxes (controls.ts): its kinds show their mean health instead. As
+ * tall as the most it has shown since something was selected, so that a
+ * selection narrowed to fewer people does not move its head. */
 function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
+  const faces = (kind: UnitType): UnitFace[] =>
+    unitFaces().filter(face => face.kind === kind);
   return (
     <Show when={selectedUnits().length > 0}>
-      <aside
-        ref={holdHeight}
-        class="building-panel unit-panel panel"
-        aria-label="Selected people"
-      >
-        <h2>{selectedUnits().length} selected</h2>
-        <ul class="unit-list">
-          <Index each={unitSummary()}>
-            {row => (
-              <li>
-                <Info
-                  tip={`${unitWords(row().kind)}\nMean health ${Math.round(row().health01 * 100)}%.`}
-                >
-                  {row().count} × {unitDef(row().kind).name}
-                </Info>
-                <div class="bar">
-                  <div
-                    style={{width: `${Math.round(row().health01 * 100)}%`}}
-                  />
-                </div>
-              </li>
-            )}
-          </Index>
-        </ul>
-        <Portraits hooks={props.hooks} />
-        <Show when={props.hooks.orders}>
-          {orders => <CommandCard orders={orders()} />}
-        </Show>
+      <aside ref={holdHeight} class="unit-panel" aria-label="Selected people">
+        <h2 class="sr-only">{selectedUnits().length} selected</h2>
+        <Index each={unitSummary()}>
+          {row => (
+            <section class="unit-kind">
+              <Info
+                class="kind-head"
+                tip={`${unitWords(row().kind)}\nMean health ${Math.round(row().health01 * 100)}%.`}
+              >
+                <span class="kind-name">{unitDef(row().kind).name}</span>
+                <span class="kind-count">{row().count}</span>
+              </Info>
+              <Show
+                when={faces(row().kind).length > 0}
+                fallback={
+                  <div class="bar" data-health={healthBand(row().health01)}>
+                    <div
+                      style={{width: `${Math.round(row().health01 * 100)}%`}}
+                    />
+                  </div>
+                }
+              >
+                {/* By position, as the army and the groups below: a new
+                    health figure keeps the same buttons, and an open
+                    tooltip with them. */}
+                <ul class="faces">
+                  <Index each={faces(row().kind)}>
+                    {face => (
+                      <li>
+                        <TipButton
+                          class="face"
+                          data-health={healthBand(face().health01)}
+                          style={{
+                            '--health': `${Math.round(face().health01 * 100)}%`,
+                          }}
+                          tip={{
+                            title: `${unitDef(face().kind).name}, rank ${face().rank}`,
+                            text: `${Math.round(face().health01 * 100)}% health. ${press()} to select this one alone${coarsePointer() ? '' : '; Shift-click to leave it out'}.`,
+                          }}
+                          onClick={e =>
+                            props.hooks.onPickUnit(face().id, e.shiftKey)
+                          }
+                        >
+                          <span class="face-rank" aria-hidden="true">
+                            {'•'.repeat(face().rank)}
+                          </span>
+                          <span class="sr-only">
+                            {unitDef(face().kind).name}, rank {face().rank},{' '}
+                            {Math.round(face().health01 * 100)}% health
+                          </span>
+                        </TipButton>
+                      </li>
+                    )}
+                  </Index>
+                </ul>
+              </Show>
+            </section>
+          )}
+        </Index>
       </aside>
     </Show>
   );
@@ -629,7 +652,7 @@ function PlacingHint(props: {hooks: HudHooks}): JSX.Element {
 function Rail(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Show when={coarsePointer()}>
-      <div class="rail panel" role="group" aria-label="Quick actions">
+      <div class="rail" role="group" aria-label="Quick actions">
         {/* A small screen does without the band: a tap selects one, and
             the army's buttons the soldiers. */}
         <Show when={!compactScreen()}>
@@ -671,7 +694,7 @@ function Groups(props: {hooks: HudHooks}): JSX.Element {
       <Index each={groupChips()}>
         {chip => (
           <TipButton
-            class="group panel"
+            class="group"
             aria-pressed={chip().current}
             tip={{
               title: `Group ${chip().digit}`,
@@ -822,6 +845,9 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
           <Groups hooks={props.hooks} />
         </div>
       </div>
+      <Show when={selectedUnits().length > 0 && props.hooks.orders}>
+        {orders => <Orders orders={orders()} />}
+      </Show>
       <Show when={builds()}>
         <SurrenderDialog hooks={props.hooks} />
       </Show>

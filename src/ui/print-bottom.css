@@ -1,7 +1,8 @@
-/* The woodblock print (print.css): the foot of the screen. The army, the
- * groups and the building in hand are each a small plate. */
+/* The woodblock print (print.css): the foot of the screen. The building in
+ * hand is a small plate; the army and the groups are slates, the same in
+ * every look (hud.css). */
 .hud[data-look='print'] {
-  /* ——— The army, a finger's buttons, the groups ———
+  /* ——— The army, a finger's buttons, the groups: where they stand ———
    * A line of their own over the build menu, at every width: never squeezed
    * beside it into a tower of short lines, and never moved from beside it
    * to over it by a placing hint that is wider than the army's bar. A small
@@ -14,77 +15,6 @@
        build menu as the army's bar is. */
     .edge:not(:has(> *)) {
       display: none;
-    }
-  }
-
-  .army.panel {
-    gap: 4px 12px;
-    min-height: 38px;
-    box-sizing: border-box;
-    padding: 3px 12px;
-    font-size: 15px;
-
-    button {
-      gap: 6px;
-      padding: 3px 7px;
-    }
-
-    .icon {
-      width: 17px;
-      height: 17px;
-    }
-
-    .figure {
-      font-size: 17px;
-      font-weight: 700;
-    }
-
-    .faint {
-      color: var(--faint);
-    }
-
-    .unpaid {
-      font-weight: 600;
-      color: var(--warn);
-    }
-  }
-
-  .rail.panel {
-    padding: 3px 5px;
-
-    .icon {
-      width: 22px;
-      height: 22px;
-    }
-  }
-
-  .groups {
-    gap: 8px;
-    font-size: 15px;
-
-    .group.panel {
-      gap: 7px;
-      padding: 5px 11px;
-      color: var(--ink);
-      background: var(--key);
-      border: 1px solid #1b2650;
-      border-radius: 2px;
-      box-shadow:
-        var(--key-edge),
-        0 6px 14px rgb(0 0 0 / 0.45);
-    }
-
-    /* The one that is selected: a block of vermilion. */
-    .group.panel[aria-pressed='true'] {
-      color: var(--on-gold);
-      background: var(--leaf-fill);
-      border-color: #c4432b;
-      box-shadow: var(--leaf-edge);
-    }
-
-    .icon {
-      width: 17px;
-      height: 17px;
     }
   }
 

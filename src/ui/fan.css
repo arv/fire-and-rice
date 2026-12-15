@@ -32,6 +32,10 @@
 
 /* The seal's corner is the fan's: what stands on the bottom edge starts
  * beside it. */
+.hud:has(> .build-fan) {
+  --bottom-start: calc(72px / var(--scale));
+}
+
 .hud:has(> .build-fan) .bottom {
-  padding-left: calc(72px / var(--scale));
+  padding-left: var(--bottom-start);
 }

@@ -25,6 +25,8 @@
   --safe-right: calc(var(--safe-right-raw, 0px) / var(--scale));
   --safe-bottom: calc(var(--safe-bottom-raw, 0px) / var(--scale));
   --safe-left: calc(var(--safe-left-raw, 0px) / var(--scale));
+  /* The screen's width in the HUD's own pixels, past both scales. */
+  --screen-w: calc(100vw / var(--scale) / var(--ui-scale, 1));
 
   position: absolute;
   inset: 0;
@@ -129,6 +131,7 @@
 .hud {
   --slate: #2b3547;
   --slate-lit: #3a4760;
+  --slate-dark: #252d3c;
   --slate-ink: #161b26;
   --slate-pale: #f3e8c8;
   --slate-line: rgb(239 227 203 / 0.85);
@@ -173,24 +176,36 @@
   }
 }
 
-/* A slate: the figures, or the keys. Menu's list is inside the keys'
- * slate, so what the slate sets is no type, and its icons' rule names only
- * the slate's own. */
-.hud .topbar .slate {
-  display: flex;
-  align-items: center;
+/* A slate: the top bar's figures and keys, the orders, the people
+ * selected, the army, the groups and a finger's rail, in every look. The
+ * minimap's tool column is drawn the same way. Menu's list is inside the
+ * top bar's keys' slate, so what every slate shares is no type: only the
+ * slate itself. */
+.hud
+  :is(
+    .topbar .slate,
+    .order-slate,
+    .unit-panel,
+    .army,
+    .rail,
+    .groups > .group
+  ) {
   box-sizing: border-box;
-  min-height: 36px;
   color: var(--slate-pale);
   text-shadow: none;
+  -webkit-text-stroke: 0;
   pointer-events: auto;
   background: var(--slate);
   border: 3px solid var(--slate-ink);
+  border-image: none;
   border-radius: 9px;
   box-shadow:
     inset 0 0 0 1.5px var(--slate-line),
     0 3px 5px rgb(0 0 0 / 0.5);
+}
 
+/* The top bar's slates: its icons' rule names only the slate's own. */
+.hud .topbar .slate {
   > .stat > .icon,
   > :is(.segmented, .windows) > button > .icon,
   > .menu-button > .icon {
@@ -203,6 +218,48 @@
       display: none;
     }
   }
+}
+
+/* The selection's slates hold nothing of another's: their type, icons and
+ * keys' letters are the slate's. */
+.hud :is(.order-slate, .unit-panel, .army, .rail, .groups > .group) {
+  font-family: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+  font-weight: 600;
+  line-height: 1;
+
+  .icon {
+    width: 16px;
+    height: 16px;
+    color: inherit;
+    filter: none;
+
+    .icon-edge {
+      display: none;
+    }
+  }
+
+  /* A key's letter: gold, in no cap. */
+  kbd {
+    padding: 0;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--slate-gold);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .faint {
+    color: inherit;
+    opacity: 0.7;
+  }
+}
+
+.hud .topbar .slate {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
 }
 
 /* The season's seal: its sign in pale on vermilion, a pale line inside the
@@ -1138,62 +1195,263 @@
   }
 }
 
-/* The room the panel keeps (Hud.tsx, holdHeight) lies between who is
- * selected and the orders: the head stays at the top and the orders at the
- * foot. */
-.hud .unit-panel > :is(.unit-list, .faces):not(:has(+ .faces)) {
-  margin-bottom: auto;
+/* ——— The people selected ———
+ * A slate at the foot of the side column (Hud.tsx, UnitPanel), kind by
+ * kind: its name and how many in the serif, then a box for each, vermilion
+ * to its health over the dark, its rank in pale pips. */
+.hud .side .unit-panel {
+  /* Health by the map's bars' bands and colours (render/healthBar.ts):
+     plenty green, half amber, little red. */
+  --health-plenty: #7fc34a;
+  --health-half: #e8b13a;
+  --health-little: #d9432f;
+
+  width: 272px;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
 }
 
-.hud .unit-list {
-  margin: 0;
+.hud .unit-panel .unit-kind {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hud .unit-panel button.kind-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
   padding: 0;
-  list-style: none;
-
-  li {
-    display: grid;
-    grid-template-columns: 1fr 70px;
-    align-items: center;
-    gap: 8px;
-  }
+  font-family: 'Shippori Mincho B1', serif;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fbf0d8;
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 
-/* The selected one by one. */
-.hud .faces {
+.hud .unit-panel .faces {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
 
-  button {
-    display: grid;
-    width: 100%;
-    padding: 3px;
-    line-height: 1.1;
-  }
+.hud .unit-panel .faces button.face {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 20px;
+  padding: 0;
+  background: linear-gradient(
+    to top,
+    var(--health-ink) var(--health),
+    var(--slate-dark) 0
+  );
+  border: 0;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(22 27 38 / 0.6);
 
-  .face-name {
-    font-size: 11px;
+  &:hover {
+    background: linear-gradient(
+      to top,
+      var(--health-ink) var(--health),
+      var(--slate-lit) 0
+    );
+    box-shadow: inset 0 0 0 1px var(--slate-line);
   }
 
   .face-rank {
-    min-height: 10px;
+    position: absolute;
+    top: 2px;
+    left: 3px;
     font-size: 9px;
-    color: #e5c469;
+    letter-spacing: 1px;
+    line-height: 1;
+    color: #fbecd4;
+  }
+}
+
+/* A finger's box is a full tap wide: as many to a line as fit. */
+.hud[data-touch] .unit-panel .faces {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+}
+
+/* One selected, or a crowd: the kind's mean health. */
+.hud .unit-panel .bar {
+  height: 8px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--slate-dark);
+  border: 0;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(22 27 38 / 0.6);
+
+  > div {
+    height: 100%;
+    background: var(--health-ink);
+  }
+}
+
+.hud .unit-panel [data-health] {
+  --health-ink: var(--health-plenty);
+}
+
+.hud .unit-panel [data-health='half'] {
+  --health-ink: var(--health-half);
+}
+
+.hud .unit-panel [data-health='little'] {
+  --health-ink: var(--health-little);
+}
+
+/* ——— The orders ———
+ * A slate at the foot of the screen, in its middle (Hud.tsx, Orders): each
+ * key its sign over its word, its letter in its corner where a mouse is.
+ * Over the map, out of the grid, so that it moves nothing as it comes and
+ * goes; what an armed order waits for is said over it. */
+.hud .order-dock {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--gap) + var(--safe-bottom, 0px));
+  z-index: 1;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hud .order-dock .armed-hint {
+  margin: 0;
+  font-size: 15px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--on-map);
+  text-shadow: var(--on-map-shadow);
+
+  kbd {
+    padding: 0;
+    font: inherit;
+    color: var(--slate-gold);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+.hud .order-dock .order-slate {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 2px 3px;
+}
+
+.hud .order-dock .order-group {
+  display: flex;
+  gap: 2px;
+
+  & + .order-group {
+    margin-left: 4px;
+    padding-left: 4px;
+    border-left: 1px solid var(--slate-hair);
+  }
+}
+
+.hud .order-dock .order-slate button.order-key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 52px;
+  height: 44px;
+  padding: 0;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--slate-pale);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  text-shadow: none;
+
+  .icon {
+    width: 16px;
+    height: 16px;
   }
 
-  .bar {
-    display: block;
-    height: 4px;
-
-    > span {
-      display: block;
-      height: 100%;
-      background: linear-gradient(#c3e296, var(--good) 45%, #6f914a);
-    }
+  > :is(kbd, .ammo) {
+    position: absolute;
+    top: 3px;
+    font-size: 9px;
+    letter-spacing: 0;
+    line-height: 1;
   }
+
+  > kbd {
+    right: 4px;
+  }
+
+  > .ammo {
+    left: 4px;
+    opacity: 0.8;
+  }
+
+  &:hover {
+    color: var(--slate-pale);
+    background: var(--slate-lit);
+  }
+
+  /* Waiting: reloading, or not ready to charge. */
+  &.locked {
+    opacity: 0.45;
+  }
+
+  /* No one of its kind is selected: its place kept, dimmed, and not to be
+     pressed. */
+  &.absent {
+    visibility: visible;
+    opacity: 0.3;
+    pointer-events: none;
+  }
+}
+
+.hud .order-dock .order-slate button.order-key[aria-pressed='true'] {
+  color: #fbecd4;
+  background: var(--slate-on);
+  box-shadow:
+    inset 0 0 0 1px #f7dcc0,
+    0 0 0 1px #74270f;
+
+  > kbd {
+    color: #fbecd4;
+  }
+}
+
+/* What stands on the bottom edge at its left, the army and a finger's
+ * rail, stops short of the orders: it wraps upward instead (the orders'
+ * half, at their widest, is 250px). */
+.hud:has(> .order-dock) .bottom-middle .edge {
+  max-width: calc(
+    var(--screen-w) / 2 - 250px - 2 * var(--gap) - var(--bottom-start, 0px)
+  );
 }
 
 /* A count of soldiers keeps room for two digits, so that the next button
@@ -1204,32 +1462,96 @@
   text-align: right;
 }
 
-.hud .army {
+/* The army: one slate of keys on the bottom edge, a hairline between
+ * them. */
+.hud .bottom-middle .army {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  min-height: 36px;
+  padding: 1px 3px;
+  font-size: 15px;
+
+  > :is(button, .info) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    box-shadow: none;
+    text-shadow: none;
+  }
+
+  /* Each key's tooltip comes after it, so not `+`. */
+  > :is(button, .info) ~ :is(button, .info)::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 1px;
+    background: var(--slate-hair);
+  }
+
+  > button:hover {
+    color: inherit;
+    background: var(--slate-lit);
+  }
+
+  /* Send out, with nobody inside: still there, so the row keeps its
+     place, but faded. */
+  > button[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: var(--cur-default, default);
+  }
+
+  .unpaid {
+    color: var(--slate-warn);
+  }
 }
 
-/* Send out, with nobody inside: still there, so the row keeps its place,
- * but faded. */
-.hud .army button[aria-disabled='true'] {
-  opacity: 0.5;
-  cursor: var(--cur-default, default);
-}
-
-/* A finger's buttons on the bottom edge by the map (Hud.tsx). Each a square
- * a thumb can find. */
-.hud .rail {
+/* A finger's keys on the bottom edge by the map (Hud.tsx), on a slate. Each
+ * a square a thumb can find. */
+.hud .bottom-middle .rail {
   display: flex;
-  gap: 6px;
+  gap: 2px;
+  padding: 1px 3px;
 
-  button {
+  > button {
     display: grid;
     place-items: center;
     width: 44px;
     height: 44px;
     padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    box-shadow: none;
+
+    .icon {
+      width: 22px;
+      height: 22px;
+    }
+
+    &:hover {
+      background: var(--slate-lit);
+    }
+
+    &[aria-pressed='true'] {
+      color: #fbecd4;
+      background: var(--slate-on);
+    }
+
+    &[aria-disabled='true'] {
+      opacity: 0.4;
+    }
   }
 }
 
@@ -1490,12 +1812,38 @@
   }
 }
 
-.hud .groups {
+/* The groups: each a small slate, its number in gold; the one selected is
+ * vermilion. */
+.hud .bottom-middle .groups {
   display: flex;
   flex-wrap: wrap;
+  gap: 6px;
 
-  .group[aria-pressed='true'] {
-    background: var(--sealed);
+  > button.group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 10px;
+    font-size: 15px;
+
+    &:hover {
+      color: var(--slate-pale);
+      background: var(--slate-lit);
+    }
+
+    &[aria-pressed='true'] {
+      color: #fbecd4;
+      background: var(--slate-on);
+      border-color: #74270f;
+      box-shadow:
+        inset 0 0 0 1.5px #f7dcc0,
+        0 3px 5px rgb(0 0 0 / 0.5);
+
+      kbd {
+        color: #fbecd4;
+      }
+    }
   }
 }
 
@@ -1618,7 +1966,6 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--warn);
 }
 
 /* ——— No keyboard ———
@@ -1735,18 +2082,16 @@
     width: 232px;
   }
 
-  /* The orders are what a squad is selected for: three to a line, each
-     its sign over its name, so that they are all in sight at once. */
-  .unit-panel .actions {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .side .unit-panel {
+    width: 232px;
+  }
 
-    button {
-      flex-direction: column;
-      justify-content: center;
-      line-height: 1.15;
-      text-align: center;
-    }
+  /* The orders wrap to a second line rather than leave the screen. */
+  .order-slate {
+    max-width: calc(
+      var(--screen-w) - 2 * var(--gap) - var(--safe-left, 0px) -
+        var(--safe-right, 0px)
+    );
   }
 
   /* A window (windows.css) takes the screen, less its mount's 14px, which

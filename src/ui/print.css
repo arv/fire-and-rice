@@ -164,7 +164,7 @@
 
   /* Written on a plate, not floating: no dark edge under a letter or an
      icon. */
-  :is(.building-panel, .army, .rail, .groups, .placing) {
+  :is(.building-panel, .placing) {
     color: var(--ink);
     paint-order: normal;
     -webkit-text-stroke: 0 transparent;
@@ -331,15 +331,12 @@
   :where(
       .alert,
       .game-menu,
-      .faces,
       .sales,
       .buys,
       .orders,
       .targets,
       .contest ol,
-      .good-list,
-      .army,
-      .rail
+      .good-list
     )
     button,
   :where(.window, .policy-sheet) > header button,
@@ -349,18 +346,7 @@
     box-shadow: none;
   }
 
-  :where(
-      .game-menu,
-      .faces,
-      .sales,
-      .buys,
-      .orders,
-      .targets,
-      .contest ol,
-      .good-list,
-      .army,
-      .rail
-    )
+  :where(.game-menu, .sales, .buys, .orders, .targets, .contest ol, .good-list)
     button:where(:not(.info, .locked, [aria-disabled='true'])):hover,
   :where(.window, .policy-sheet) > header button:hover,
   button.step:where(:not([aria-disabled='true'])):hover {
@@ -413,7 +399,7 @@
   }
 
   /* A key's name: a small label sunk into the block. */
-  :is(.panel, .groups, .tip, .placing.panel) kbd {
+  :is(.panel, .tip, .placing.panel) kbd {
     padding: 0 5px;
     font-family: var(--text);
     font-size: 11.5px;
