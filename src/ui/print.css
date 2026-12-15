@@ -8,9 +8,9 @@
  *   with the grain of the wood in it, a hand-cut line of paper colour a
  *   hand's width inside its edge, and on the large ones a thin vermilion
  *   rule inside that (print/cut.svg).
- * - Paper is what is picked up and what is read: building cards, notices
- *   and tooltips are aged washi, inked in indigo, framed by the block's
- *   line and a vermilion rule that was printed a hair out of register
+ * - Paper is what is picked up and what is read: notices and tooltips are
+ *   aged washi, inked in indigo, framed by the block's line and a
+ *   vermilion rule that was printed a hair out of register
  *   (print/card.svg). A key is a lighter block of the same indigo.
  * - Vermilion is the one red: what is chosen, the rule, the seal on a
  *   title, the ghost of a title's second printing. Nothing is gilt, nothing
@@ -27,11 +27,10 @@
 @import './print-bottom.css';
 @import './print-sheets.css';
 
-/* Where the indigo block shows (the tab strip, the minimap, a block that is
-   chosen), the inks are the paper's. */
+/* Where the indigo block shows (the minimap, a block that is chosen), the
+   inks are the paper's. */
 .hud[data-look='print']
   :is(
-    .build-menu .tabs,
     .minimap-dock,
     .building-panel > h2,
     .policy-sheet > header,
@@ -39,14 +38,7 @@
     dialog.panel:not(.report) > h1,
     dialog.report header,
     .building-panel h3,
-    button:is(
-      [aria-pressed='true'],
-      [aria-selected='true'],
-      .primary,
-      .yes,
-      .accept,
-      .waiting
-    )
+    button:is([aria-pressed='true'], .primary, .yes, .accept, .waiting)
   ) {
   --ink: #f3e8c8;
   --soft: #dccfae;
@@ -61,8 +53,8 @@
   --well: #0d1731;
 }
 
-/* Washi, inked in indigo: a card, a notice, a tooltip. */
-.hud[data-look='print'] :is(.tip, .alert, button.building-card) {
+/* Washi, inked in indigo: a notice, a tooltip. */
+.hud[data-look='print'] :is(.tip, .alert) {
   --ink: #1b2650;
   --soft: #2c3862;
   --faint: #4f587a;
@@ -155,7 +147,7 @@
 
   /* One accent on a panel, and only one: a corner of ochre waves that fade
      away from the edge. It lies under the words. */
-  :is(.topbar .figures, .building-panel, .build-menu .tabs, .minimap-dock) {
+  :is(.topbar .figures, .building-panel, .minimap-dock) {
     isolation: isolate;
   }
 
@@ -163,20 +155,12 @@
     position: relative;
   }
 
-  .tabs {
-    position: relative;
-  }
-
-  :is(.topbar .figures, .build-menu .tabs)::after {
+  .topbar .figures::after {
     content: '';
     position: absolute;
     z-index: -1;
     pointer-events: none;
     background: var(--waves) 0 0 / 36px 18px;
-    mask-image: linear-gradient(90deg, transparent, #000 70%);
-  }
-
-  .topbar .figures::after {
     inset: 3px 3px 3px auto;
     width: 96px;
     mask-image: linear-gradient(90deg, transparent, #000 35%);
@@ -198,16 +182,6 @@
     margin: 4px;
   }
 
-  .build-menu .tabs::after {
-    inset: -6px -8px auto auto;
-    width: 220px;
-    height: 36px;
-    mask-image:
-      linear-gradient(90deg, transparent, #000 70%),
-      linear-gradient(#000 60%, transparent);
-    mask-composite: intersect;
-  }
-
   /* The minimap's two upper corners. */
   .minimap-dock::after {
     content: '';
@@ -226,17 +200,10 @@
     );
   }
 
-  /* The tab strip is indigo, across the head of the build menu. */
-  .build-menu {
-    --plate-body:
-      linear-gradient(#142245, #1d3262) 0 0 / 100% 46px no-repeat, var(--sheet);
-  }
-
   /* Written on a plate, not floating: no dark edge under a letter or an
      icon. */
   :is(
     .topbar,
-    .build-menu,
     .building-panel,
     .army,
     .rail,
@@ -275,7 +242,6 @@
       .violation,
       .locked,
       [aria-pressed='true'],
-      [aria-selected='true'],
       .primary,
       .yes,
       .accept,
@@ -388,8 +354,7 @@
   }
 
   /* On the minimap's indigo the keys are still paper. */
-  .minimap-dock
-    button:where(:not(.info, [aria-pressed='true'], [aria-selected='true'])) {
+  .minimap-dock button:where(:not(.info, [aria-pressed='true'])) {
     --ink: #1b2650;
     --soft: #2c3862;
     --faint: #4f587a;
@@ -461,8 +426,8 @@
   }
 
   /* On, chosen, or the one to press: a block of vermilion, paper words. */
-  button:is([aria-pressed='true'], [aria-selected='true']),
-  button:is([aria-pressed='true'], [aria-selected='true']):hover,
+  button[aria-pressed='true'],
+  button[aria-pressed='true']:hover,
   :is(dialog.panel, .policy-sheet, .news .offer, .placing)
     button:is(.primary, .yes, .accept),
   :is(dialog.panel, .policy-sheet, .news .offer, .placing)
@@ -477,12 +442,11 @@
   /* What is written on the vermilion is all paper. Named apart from the
      rule above, whose long list would outweigh the lists that wash a
      pressed row instead. */
-  button:is([aria-pressed='true'], [aria-selected='true'], .primary, .yes)
-    :is(.faint, kbd, .hotkey) {
+  button:is([aria-pressed='true'], .primary, .yes) :is(.faint, kbd) {
     color: inherit;
   }
 
-  button:is([aria-pressed='true'], [aria-selected='true'], .primary, .yes) kbd {
+  button:is([aria-pressed='true'], .primary, .yes) kbd {
     background: none;
     border-color: rgb(251 240 216 / 0.55);
   }
@@ -516,14 +480,6 @@
     border: 1px solid var(--line);
     border-radius: 3px;
     box-shadow: none;
-  }
-
-  /* The letter a chord is waiting for: vermilion. */
-  .build-menu[data-wants='tab'] .tabs .hotkey,
-  .build-menu[data-wants='building'] .cards .hotkey {
-    color: var(--on-gold);
-    background: var(--vermilion);
-    box-shadow: 0 0 0 1px var(--vermilion);
   }
 
   /* ——— Bars ———
@@ -565,26 +521,5 @@
 
   .bar-value {
     font-weight: 700;
-  }
-}
-
-/* A shortcut's letter in its name: a line under it. Only where there
- * are keys: without them hud.css leaves the letter unmarked, and this must
- * not mark it again. */
-@media (any-pointer: fine) {
-  .hud[data-look='print'] .hotkey,
-  .hud[data-look='print']
-    :is([aria-pressed='true'], [aria-selected='true'])
-    .hotkey {
-    color: inherit;
-    text-decoration: underline 1px;
-    text-decoration-color: var(--gold);
-    text-underline-offset: 3px;
-  }
-
-  .hud[data-look='print']
-    :is([aria-pressed='true'], [aria-selected='true'])
-    .hotkey {
-    text-decoration-color: currentColor;
   }
 }

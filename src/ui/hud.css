@@ -3,9 +3,8 @@
  * #ui takes no pointer events; every panel opts in. */
 .hud {
   --gap: 8px;
-  /* How tall the build palette and the minimap both stand, side by side on
-     the bottom edge: the palette's two rows of cards, less on a short
-     window. One height whatever tab is open, so that nothing above moves. */
+  /* How tall and wide the minimap stands on the bottom edge, less on a short
+     window. */
   --dock: clamp(170px, 34vh, 218px);
   /* What sheets of paper in a stack keep between them: the 4px that each
      one's torn edge hangs out (--deckle), and a little ground to tell them
@@ -1006,9 +1005,8 @@
   cursor: var(--cur-default, default);
 }
 
-/* The buttons on the bottom edge by the map (Hud.tsx): a small screen's
- * way to the build menu, and a finger's own. Each a square a thumb can
- * find. */
+/* A finger's buttons on the bottom edge by the map (Hud.tsx). Each a square
+ * a thumb can find. */
 .hud .rail {
   display: flex;
   gap: 6px;
@@ -1139,7 +1137,7 @@
   }
 }
 
-/* ——— Bottom: build menu, placing hint, groups ——— */
+/* ——— Bottom: placing hint, army, groups ——— */
 .hud .bottom {
   grid-area: bottom;
   display: flex;
@@ -1158,24 +1156,7 @@
   align-content: flex-start;
 }
 
-/* Where the build menu is a line of its own (float.css), what comes and goes
- * above it has all the room up to the top bar, and lies at its foot: the
- * box it is in stays put too. */
-.hud[data-look='float']:not([data-compact]) .bottom:not(:has(> .watch)) {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-
-  > .bottom-middle {
-    grid-row: 1;
-    align-self: stretch;
-  }
-
-  > .build-menu {
-    grid-row: 2;
-  }
-}
-
-/* On the bottom edge, beside the palette: the army's bar lowest, and what
+/* On the bottom edge, beside the build fan's seal: the army's bar lowest, and what
  * comes and goes (a placing hint, the groups) above it. The row wraps in
  * reverse, so its cross axis runs upward and `flex-start` is the bottom. */
 .hud .bottom-middle {
@@ -1196,38 +1177,10 @@
   }
 }
 
-.hud .build-menu {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-}
-
-.hud .tabs {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.hud .cards {
-  flex: 1;
-  min-height: 0;
-}
-
 /* What a mission leaves out keeps its place. Hidden this way it also takes
  * no pointer or focus, and screen readers pass it by. */
 .hud .absent {
   visibility: hidden;
-}
-
-.hud .building-card {
-  flex-direction: column;
-}
-
-.hud .card-name {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  width: 100%;
-  line-height: 1.25;
 }
 
 .hud .card-note {
@@ -1243,29 +1196,6 @@
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
-}
-
-/* A shortcut's letter in its name. The line under it says so without the
- * colour. */
-.hud .hotkey {
-  color: var(--warn);
-  text-decoration: underline 2px;
-  text-underline-offset: 2px;
-}
-
-/* On vermilion the gold is too faint. */
-.hud :is([aria-pressed='true'], [aria-selected='true']) .hotkey {
-  color: #ffe9a8;
-}
-
-/* The letters a chord is waiting for stand out as keys. A shadow, not
- * padding: nothing may move or rewrap while the chord is being typed. */
-.hud .build-menu[data-wants='tab'] .tabs .hotkey,
-.hud .build-menu[data-wants='building'] .cards .hotkey {
-  border-radius: 2px;
-  background: var(--warn);
-  box-shadow: 0 0 0 1px var(--warn);
-  color: var(--lacquer-solid);
 }
 
 .hud .placing {
@@ -1481,13 +1411,6 @@
   .hud button:not(.group) > kbd {
     display: none;
   }
-
-  /* The letter a key would take, in a name, on vermilion too. */
-  .hud .hotkey,
-  .hud :is([aria-pressed='true'], [aria-selected='true']) .hotkey {
-    color: inherit;
-    text-decoration: none;
-  }
 }
 
 /* ——— For a finger (data-touch: screen.ts) ———
@@ -1496,9 +1419,8 @@
   --tap: 44px;
 
   /* Not what only tells (<Info>): that is read, and pressed for its words
-     alone. Nor a building's card, which is larger, and which a least height
-     of its own would let its row squeeze. */
-  button:where(:not(.info, .building-card)) {
+     alone. */
+  button:where(:not(.info)) {
     min-width: var(--tap);
     min-height: var(--tap);
   }
@@ -1518,8 +1440,8 @@
 
 /* ——— A small screen (data-compact: screen.ts) ———
  * A phone held sideways, or a window as small. The map is what the screen
- * is for: the bar is one thin line, the build menu and what is selected
- * open over the map when asked for, and the minimap is small. */
+ * is for: the bar is one thin line, what is selected opens over the map
+ * when asked for, and the minimap is small. */
 .hud[data-compact] {
   /* Drawn smaller than it was designed, as index.html draws it larger on a
      large screen: a layout scale, so that a window made for a desk has the
@@ -1640,9 +1562,8 @@
     overscroll-behavior: contain;
   }
 
-  /* The rail is no box of its own: its buttons stand in the army's line,
-     the build menu's first and Back last, and Back only while there is
-     something to back out of. */
+  /* The rail is no box of its own: its button stands in the army's line,
+     last, and only while there is something to back out of. */
   .rail {
     display: contents;
 
@@ -1683,45 +1604,6 @@
     hr {
       flex: none;
     }
-  }
-
-  /* The bottom: the rail and the army on the edge, and the build menu,
-     when it is open, above them: two lines of bare buttons on the map,
-     the categories and the open one's buildings, each pushed along with a
-     finger. The row wraps upward, so what comes first lies lowest. */
-  .bottom-middle {
-    order: -1;
-  }
-
-  .build-menu {
-    flex: 1 1 100%;
-  }
-
-  :is(.tabs, .cards) {
-    flex: none;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-
-    button {
-      flex: none;
-    }
-  }
-
-  /* What a mission leaves out has no place to keep in a line that is
-     pushed along. A building is not in the line at all. A category is, so
-     that the line is the same five in every mission, but unlit and not to
-     be opened. */
-  .cards .absent {
-    display: none;
-  }
-
-  .tabs .absent {
-    visibility: visible;
-  }
-
-  .building-card {
-    justify-content: center;
   }
 }
 

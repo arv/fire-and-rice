@@ -30,3 +30,10 @@ export const coarsePointer = media('(pointer: coarse)');
  * when asked.
  */
 export const compactScreen = media('(max-height: 540px), (max-width: 700px)');
+
+/**
+ * Whether anything points finely: a mouse or a trackpad, which is the sign
+ * of a keyboard, as no media query sees one. Without it the HUD does not
+ * speak of keys (keyHints.lint.test.ts).
+ */
+export const finePointer = media('(any-pointer: fine)');

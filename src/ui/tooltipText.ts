@@ -263,7 +263,7 @@ export function buildingWords(type: BuildingTypeId): string {
 
 /** Who works there and what they need, so that a missing tool is no
  * surprise. */
-function postWords(def: BuildingDef): string {
+export function postWords(def: BuildingDef): string {
   if (def.workers === 0) return 'Needs no worker.';
   const trade = professionDef(def.worker);
   const who =

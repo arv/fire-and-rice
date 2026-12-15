@@ -1,9 +1,8 @@
 /* The HUD floats over the map: no bars and no sheets. The top row, the
- * build menu, the army's, the groups' and the minimap's buttons, and what
- * is selected lie on the map, as cream words and icons with a dark edge
- * painted under them, over a shade at the top and the foot of the screen.
- * The buildings to build are cards of words (the end of this sheet). One
- * face throughout, Fira Sans Condensed.
+ * army's, the groups' and the minimap's buttons, and what is selected lie
+ * on the map, as cream words and icons with a dark edge painted under
+ * them, over a shade at the top and the foot of the screen. One face
+ * throughout, Fira Sans Condensed.
  *
  * Loaded after hud.css, whose boards and frames it takes away: hud.css
  * lays the HUD out, this says how it looks. */
@@ -51,7 +50,7 @@
   }
 
   /* A name or a title is set in the same face, at its own weight. */
-  :is(h1, h2, .season-name, .card-name, .place) {
+  :is(h1, h2, .season-name, .place) {
     font-weight: 800;
     letter-spacing: 0;
   }
@@ -66,7 +65,6 @@
 .hud
   :is(
     .topbar,
-    .build-menu,
     .building-panel,
     .army,
     .rail,
@@ -111,16 +109,7 @@
  * list, the policy sheet): the rules from here on keep out of those, and
  * leave them as hud.css has them. */
 .hud
-  :is(
-    .topbar,
-    .build-menu,
-    .building-panel,
-    .army,
-    .rail,
-    .groups,
-    .placing,
-    .minimap-tools
-  )
+  :is(.topbar, .building-panel, .army, .rail, .groups, .placing, .minimap-tools)
   button:where(:not(.info, :is(.tip, .game-menu, .policy-sheet) *)) {
   color: inherit;
   background: none;
@@ -128,8 +117,7 @@
   box-shadow: none;
 
   &:hover,
-  &[aria-pressed='true'],
-  &[aria-selected='true'] {
+  &[aria-pressed='true'] {
     color: var(--float-gold);
     background: none;
   }
@@ -239,143 +227,6 @@
   }
 }
 
-/* ——— The build menu ———
- * The categories as words, and each building as its name over its
- * and price, or the lock and what would open it. Picked up, a building
- * rises and glows. */
-.hud .build-menu {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  pointer-events: none;
-
-  button {
-    pointer-events: auto;
-  }
-}
-
-.hud .tabs {
-  gap: 24px;
-  margin: 0 0 2px;
-
-  button {
-    padding: 2px 0;
-    font-size: 19px;
-    color: #e6d6b4;
-  }
-}
-
-.hud .cards {
-  display: flex;
-  flex-wrap: nowrap;
-  /* From the top: each card's name and price (or lock) at the
-     same heights as its neighbours', however long its line under them. */
-  align-items: flex-start;
-  /* A lock line ends in an ellipsis inside its own card, so 8px keeps it
-     clear of the next card and leaves the cards more room. */
-  gap: 8px;
-  /* Where the window is too narrow even for the smallest cards (below),
-     the row is pushed along (a trackpad, shift and the wheel, or the thin
-     bar under it) rather than run under the minimap. The room above is for a picked-up
-     building's rise and glow, which the scrolling box would cut off; the
-     room below is the bar's, kept whether it shows or not, and the room
-     at the end is the last lock's (.why below), so that a row that fits
-     does not scroll. */
-  overflow-x: auto;
-  scrollbar-width: thin;
-  padding: 10px 6px 12px 0;
-  margin-top: -10px;
-}
-
-/* The bottom's whole column, beside the minimap, and never wider: the
- * cards share what there is (a card that can shrink tells its row nothing
- * of its width, so the menu cannot size itself to them). */
-.hud .build-menu {
-  flex: 1 1 100%;
-  min-width: 0;
-}
-
-.hud .building-card {
-  justify-content: flex-start;
-  gap: 2px;
-  /* 122px wide where there is room. Where there is not, the cards
-     share it, down to 78px, and all that is in them shrinks
-     with them (the clamps below, in the card's own width). The widest
-     price, three goods with a two-digit count, takes 117px of a 122px
-     card; at 78px, where the text stops shrinking at 11px, a three-good
-     price of single digits (Tatara furnace's) still fits. A card cannot
-     widen for its price: its contents give it no width. */
-  flex: 0 1 122px;
-  min-width: 78px;
-  container-type: inline-size;
-  padding: 0;
-
-  &.locked {
-    background: none;
-    border: 0;
-  }
-
-  /* A locked building tells what would open it, not its price. */
-  :is(.footprint, .card-note.faint),
-  &.locked .goods {
-    display: none;
-  }
-
-  /* One line, as the price under it. */
-  .card-name {
-    justify-content: center;
-    white-space: nowrap;
-    font-size: clamp(11px, 13.1cqi, 16px);
-    line-height: 20px;
-  }
-
-  .goods {
-    flex-wrap: nowrap;
-    justify-content: center;
-    gap: clamp(4px, 6.5cqi, 8px);
-    font-size: clamp(11px, 13.1cqi, 16px);
-  }
-
-  /* A price and a lock are one line of the same height. */
-  :is(.goods, .card-note) {
-    align-items: center;
-    line-height: 20px;
-  }
-
-  /* Smaller words, a thinner dark edge, so that they stay open. */
-  :is(.card-name, .goods, .card-note) {
-    -webkit-text-stroke-width: clamp(3px, 3.3cqi, 4px);
-  }
-
-  :is(.goods, .card-note) .icon {
-    width: 1.25em;
-    height: 1.25em;
-  }
-
-  /* The lock and its word, laid out as a price. */
-  .card-note {
-    align-items: center;
-    gap: 3px;
-    max-width: 100%;
-    white-space: nowrap;
-    font-size: clamp(11px, 13.1cqi, 16px);
-    color: var(--float-warn);
-
-    /* Two reasons are too long for a card: the second trails off, and the
-       tooltip says both. */
-    .why {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      /* The box is grown past the line on every side and pulled back by
-         as much, so the clip stays clear of the words' dark edge and
-         shadow, and cuts only what runs past the card. */
-      padding: 4px 6px 8px;
-      margin: -4px -6px -8px;
-    }
-  }
-}
-
 /* The minimap, unframed: on the same soft dark ground as the selected
  * building, turned with the camera (Minimap.tsx). Ground never seen is left
  * clear, so that the shaded map shows through it; what was seen has the
@@ -403,7 +254,7 @@
 
 /* ——— The army ———
  * Its buttons, and a finger's on the same edge, are their icons and words
- * on the map, like the build menu's. */
+ * on the map. */
 .hud :is(.army, .rail).panel {
   padding: 0;
   background: none;
@@ -471,8 +322,7 @@
 }
 
 /* ——— Placing a building ———
- * What is in hand and how it goes down, as words on the map above the build
- * menu's row: no lacquer. Rotate is its icon and word, and its key a gold
+ * What is in hand and how it goes down, as words on the map: no lacquer. Rotate is its icon and word, and its key a gold
  * letter, not a cap (where there is no keyboard the key goes: hud.css). The
  * line under it is the same, smaller; a refusal takes its place. */
 .hud .placing.panel {
@@ -489,7 +339,7 @@
     font-weight: 800;
   }
 
-  /* hud.css sets a card's small figures; here they are a word of the line. */
+  /* hud.css sets them small; here they are a word of the line. */
   > .footprint {
     font-size: inherit;
   }
@@ -745,40 +595,6 @@
     }
   }
 
-  .tabs {
-    gap: 16px;
-
-    button {
-      font-size: 15px;
-    }
-  }
-
-  /* A finger's row shows no bar (hud.css), so keeps no room for it. */
-  .cards {
-    gap: 12px;
-    padding-bottom: 0;
-  }
-
-  /* As wide as its words, and no narrower than its least width; the row is
-     pushed along with a finger where it does not fit, not shrunk. */
-  .building-card {
-    flex: none;
-    container-type: normal;
-    min-width: 86px;
-    max-width: 136px;
-
-    :is(.goods, .card-note) .icon {
-      width: 20px;
-      height: 20px;
-    }
-
-    .card-name,
-    .goods,
-    .card-note {
-      font-size: 13px;
-    }
-  }
-
   .placing.panel {
     gap: 2px 12px;
     font-size: 15px;
@@ -811,118 +627,6 @@
 
     .actions button {
       font-size: 14px;
-    }
-  }
-}
-
-/* ——— The build menu's cards ———
- * No look shows a picture of a building (Erik, 2026-12-09). In this one the
- * buildings to build are cards with their names, a price or a lock under
- * each, in one row along the foot of the screen under their categories. A
- * small screen keeps its own sizes for the row (above): the cards and the
- * bar under the open category are for where there is room. */
-.hud[data-look='float']:not([data-compact]) {
-  .build-menu {
-    justify-content: flex-end;
-  }
-
-  .cards {
-    flex: none;
-    gap: 8px;
-  }
-
-  /* The categories: words in a row, the open one gold with a gold bar
-     under it; under the pointer a word brightens and a faint bar shows. */
-  .tabs {
-    gap: 6px;
-    margin: 0 0 8px;
-
-    button {
-      padding: 2px 10px 4px;
-      /* Cream, well apart from the open one's gold. */
-      color: var(--float-ink);
-      border-bottom: 3px solid transparent;
-      border-radius: 0;
-    }
-
-    button:hover {
-      color: var(--float-ink);
-      border-bottom-color: rgb(240 195 106 / 0.45);
-    }
-
-    button[aria-selected='true'],
-    button[aria-selected='true']:hover {
-      color: var(--float-gold);
-      border-bottom-color: var(--float-gold);
-    }
-  }
-
-  /* A card: a soft dark ground of its own under the name and the price,
-     all of one width so that the row reads as a hand of cards. */
-  .building-card {
-    flex: 0 1 164px;
-    min-width: 104px;
-    container-type: normal;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 6px;
-    min-height: 78px;
-    padding: 12px 14px;
-    background: rgb(12 8 4 / 0.55);
-    border: 1px solid rgb(255 243 214 / 0.14);
-    border-radius: 8px;
-    transition:
-      background-color 0.12s ease,
-      border-color 0.12s ease,
-      translate 0.12s ease;
-
-    &.locked {
-      background: rgb(12 8 4 / 0.4);
-      border: 1px solid rgb(255 243 214 / 0.08);
-    }
-
-    :is(.card-name, .goods, .card-note) {
-      justify-content: flex-start;
-      font-size: 16px;
-      -webkit-text-stroke-width: 0;
-      text-shadow: none;
-    }
-
-    .card-name {
-      font-size: 18px;
-    }
-
-    .goods {
-      gap: 8px;
-    }
-  }
-
-  /* Under the pointer or in hand the card is lit: a gold edge, a warmer
-     ground, and it rises a little. A locked one is lit too, more quietly,
-     so that the pointer is seen to be on it. */
-  .building-card:is(:hover, [aria-pressed='true']) {
-    background: rgb(52 36 16 / 0.82);
-    border-color: var(--float-gold);
-    translate: 0 -2px;
-
-    .card-name {
-      color: var(--float-gold);
-    }
-  }
-
-  .building-card.locked:hover {
-    background: rgb(12 8 4 / 0.6);
-    border-color: rgb(255 243 214 / 0.35);
-    translate: none;
-  }
-
-  .building-card.locked .card-name {
-    opacity: 0.6;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .building-card {
-      transition: none;
     }
   }
 }

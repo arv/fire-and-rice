@@ -22,11 +22,13 @@
     "smoke": "pnpm --dir server smoke"
   },
   "dependencies": {
+    "clipper-lib": "^6.4.2",
     "solid-js": "^1.9.14",
     "three": "^0.185.1"
   },
   "devDependencies": {
     "@tanstack/oracles": "^0.0.1",
+    "@types/clipper-lib": "^6.4.0",
     "@types/node": "^24.0.0",
     "@types/three": "^0.185.1",
     "fast-check": "^4.11.0",

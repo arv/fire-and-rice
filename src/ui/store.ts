@@ -16,7 +16,6 @@ import type {
 import type {StatsSample} from '../protocol/statsFeed';
 import type {FrameReading} from '../render/frameMeter';
 import {nextQuarter, type PlacementProblem} from '../sim/footprint';
-import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import type {
   BuildMenuTab,
   BuildingTypeId,
@@ -82,20 +81,20 @@ export function setPlacing(type: BuildingTypeId | null): void {
   if (type !== placingType()) setPlacingAngle(0);
   setPlacingPin(null);
   setPlacingType(type);
-  // On a small screen the menu lies over the ground the building goes on.
+  // The open menu lies over the ground the building goes on.
   if (type !== null) setBuildOpen(false);
 }
-/** Whether the build menu is open, where it is not always: on a small
- * screen it is behind a button (Hud.tsx), and picking a building puts it
- * away. */
+/** Whether the build menu is open (BuildFan.tsx): its seal and the build
+ * key open it, and picking a building puts it away. */
 export const [buildOpen, setBuildOpen] = createSignal(false);
 /** Turn the building in hand to the next quarter, clockwise as seen on
  * screen. */
 export function rotatePlacing(): void {
   setPlacingAngle(nextQuarter);
 }
-/** The build menu's open tab, which a build chord turns too. */
-export const [menuTab, setMenuTab] = createSignal<BuildMenuTab>(Tab.materials);
+/** The build menu's open category, which a build chord turns too; null
+ * while its buildings are folded away, as they are at first. */
+export const [menuTab, setMenuTab] = createSignal<BuildMenuTab | null>(null);
 /** The build chord part way typed, or null. */
 export const [buildChord, setBuildChord] = createSignal<BuildChord | null>(
   null,
@@ -214,7 +213,7 @@ export function resetMatchState(): void {
   setSelectedUnits([]);
   setSelectedBuilding(null);
   setPlacing(null);
-  setMenuTab(Tab.materials);
+  setMenuTab(null);
   setBuildChord(null);
   setBuildOpen(false);
   setOrderMode(null);

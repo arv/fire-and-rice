@@ -31,5 +31,6 @@ License above and keeps its own terms:
     docs/rebuild/asset-licence.md.
   - synty/animals (Quaternius, Ultimate Animated Animal Pack): CC0
 
-three.js (MIT) and SolidJS (MIT) are dependencies rather than bundled
-source; their licenses travel with the packages.
+three.js (MIT), SolidJS (MIT) and clipper-lib (Boost Software License 1.0)
+are dependencies rather than bundled source; their licenses travel with the
+packages.

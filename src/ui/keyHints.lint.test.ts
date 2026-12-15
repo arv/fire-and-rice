@@ -6,7 +6,8 @@ import {describe, expect, it} from 'vitest';
  * sees a keyboard; a mouse or a trackpad is the sign of one, so the hints go
  * where nothing points finely (`not (any-pointer: fine)`). Not under
  * `pointer: coarse` (data-touch), which asks only of the first way to point:
- * an iPad with a keyboard case and its trackpad keeps its keys.
+ * an iPad with a keyboard case and its trackpad keeps its keys. The build
+ * fan, which is drawn and not styled, asks the same question (screen.ts).
  */
 const sheet = (name: string): string =>
   readFileSync(new URL(name, import.meta.url), 'utf8');
@@ -54,13 +55,6 @@ describe('key hints without a keyboard', () => {
     );
   });
 
-  it('leave a name’s letter unmarked, at its width', () => {
-    const letter = declarationsFor(hud, '.hotkey');
-    expect(letter).toMatch(/text-decoration:\s*none/);
-    expect(letter).toMatch(/color:\s*inherit/);
-    expect(letter).not.toMatch(/display|width|padding|margin|font/);
-  });
-
   it('drop the cap in a tooltip', () => {
     expect(declarationsFor(tooltip, 'kbd')).toMatch(/display:\s*none/);
   });
@@ -70,6 +64,6 @@ describe('key hints without a keyboard', () => {
       /\.hud\[data-touch\]\s*\{[\s\S]*?\n\}/,
     )?.[0];
     expect(touch).toBeDefined();
-    expect(touch).not.toMatch(/kbd|\.hotkey/);
+    expect(touch).not.toMatch(/kbd/);
   });
 });

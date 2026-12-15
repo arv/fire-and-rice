@@ -5,7 +5,7 @@
  * - Black lacquer is every panel. The big ones stand in a red lacquer
  *   frame with a gilt fitting on each corner, and what lies over
  *   everything is mounted in brocade.
- * - Cedar is what is picked up or pressed: buttons, cards, keys.
+ * - Cedar is what is picked up or pressed: buttons, keys.
  * - Washi paper is what is written to the player, in ink.
  * - Vermilion is what is chosen, as a seal is.
  */
@@ -163,7 +163,7 @@
 
 /* A name or a title: the display face, gilt on lacquer and ink on paper.
  * Lilita One has one weight. */
-:is(.hud, .menu, .editor) :is(h1, h2, .season-name, .card-name, .place) {
+:is(.hud, .menu, .editor) :is(h1, h2, .season-name, .place) {
   font-family: var(--display);
   font-weight: 400;
   letter-spacing: 0.02em;
@@ -260,14 +260,12 @@
 }
 
 /* Chosen: vermilion lacquer with a gilt edge, pressed in. */
-:is(.hud, .menu, .editor) button[aria-pressed='true'],
-:is(.hud, .menu, .editor) button[aria-selected='true'] {
+:is(.hud, .menu, .editor) button[aria-pressed='true'] {
   background: var(--sealed);
   border-color: var(--gilt);
   color: var(--on-accent);
 
-  .faint,
-  .card-name {
+  .faint {
     color: inherit;
   }
 }

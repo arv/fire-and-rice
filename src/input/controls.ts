@@ -465,8 +465,12 @@ export class Controls {
       return true;
     }
     const chord = buildChord();
-    // One step at a time: the category first, then the chord.
-    if (chord) setBuildChord(chord.tab === null ? null : {tab: null});
+    // One step at a time: the category first, then the chord, and with it
+    // the menu its first key opened.
+    if (chord?.tab === null) {
+      setBuildChord(null);
+      setBuildOpen(false);
+    } else if (chord) setBuildChord({tab: null});
     else if (buildOpen()) setBuildOpen(false);
     else if (bandArm()) setBandArm(false);
     else if (orderMode() !== null) this.arm(null);
@@ -1579,7 +1583,10 @@ export class Controls {
         // A key held a moment too long is one press.
         if (e.repeat) return;
         if (chord) this.#chordKey(chord, letter);
-        else setBuildChord({tab: null});
+        else {
+          setBuildChord({tab: null});
+          setBuildOpen(true);
+        }
         return;
       }
       if (letter === ROTATE_KEY && placing() !== null) {
