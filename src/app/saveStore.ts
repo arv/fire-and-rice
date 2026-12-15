@@ -13,6 +13,13 @@
  * imported file has to pass.
  */
 
+import {accountDir} from '../net/activeAccount';
+import {
+  fileRemoved,
+  fileWritten,
+  roomRefused,
+  type Shelf,
+} from '../net/fileIndex';
 import {
   createFileStore,
   stampName,
@@ -27,7 +34,9 @@ import {
   type SaveMeta,
 } from './saveEnvelope';
 
-const store = createFileStore('saves');
+/** This page's saves: the account's own, or the guest's (docs/login.md,
+ * "Each account has its own local copy"). */
+const store = createFileStore(accountDir('saves'));
 
 export interface SaveFileInfo extends StoredFileInfo {
   /** What the file's head says about the village; undefined for a save
@@ -47,11 +56,14 @@ export type {ImportResult};
  * name is taken. Returns the name actually used, or null when OPFS is
  * unavailable.
  */
-export function saveGameFile(
+export async function saveGameFile(
   name: string,
   data: string,
 ): Promise<string | null> {
-  return store.write(name, data);
+  const saved = await store.write(name, data);
+  // For an account: its id, and owed to the server.
+  if (saved !== null) fileWritten('save', saved);
+  return saved;
 }
 
 /** Write a save under the current datetime — what every save button does. */
@@ -75,9 +87,15 @@ export async function saveWithNotice(
     return 'Could not save: the game could not be captured. Try again.';
   }
   const name = await saveGameNow(data);
-  return name
-    ? `Saved as ${name}`
-    : 'Could not save: this browser refused the file or has no room. Your other saves are untouched.';
+  if (!name)
+    return 'Could not save: this browser refused the file or has no room. Your other saves are untouched.';
+  // The account's last word on room: this save will not get in either.
+  const room = roomRefused();
+  return room === 'full'
+    ? `Saved as ${name} on this device. Your account is full, so it stays here.`
+    : room === 'too-many'
+      ? `Saved as ${name} on this device. Your account holds as many saved games as it can, so it stays here.`
+      : `Saved as ${name}`;
 }
 
 /** Every saved game, newest first. */
@@ -108,8 +126,43 @@ export function readSaveFile(name: string): Promise<string | null> {
   return store.read(name);
 }
 
-export function deleteSaveFile(name: string): Promise<void> {
-  return store.remove(name);
+export async function deleteSaveFile(name: string): Promise<void> {
+  await store.remove(name);
+  // For an account: deleted on its other devices too.
+  fileRemoved('save', name);
+}
+
+/** The saves as the sync sees them (net/fileSync.ts): what it writes and
+ * deletes on the account's behalf is no change of the player's to send
+ * back. */
+export const saveShelf: Shelf = {
+  kind: 'save',
+  list: () => store.list(),
+  read: name => store.read(name),
+  write: (name, data) => store.write(name, data),
+  remove: name => store.remove(name),
+  meta: head => {
+    const meta = readSaveMeta(head);
+    return meta ? JSON.stringify(meta) : null;
+  },
+};
+
+/** The guest's saves on this device (net/guestData.ts). */
+const guestStore = createFileStore(['saves']);
+
+export async function guestHasSaves(): Promise<boolean> {
+  return (await guestStore.list()).length > 0;
+}
+
+/** Copy every guest save into this page's account, each as a new file of
+ * its own, owed to the server. Answers how many could not be copied. */
+export async function copyGuestSaves(): Promise<number> {
+  let failed = 0;
+  for (const {name} of await guestStore.list()) {
+    const data = await guestStore.read(name);
+    if (data === null || (await saveGameFile(name, data)) === null) failed++;
+  }
+  return failed;
 }
 
 /**

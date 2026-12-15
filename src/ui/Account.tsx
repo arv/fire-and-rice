@@ -10,6 +10,7 @@
  * set up yet) there is no control at all.
  */
 import {
+  For,
   Match,
   Show,
   Switch,
@@ -20,6 +21,7 @@ import {
   onMount,
   type JSX,
 } from 'solid-js';
+import {saveShelf} from '../app/saveStore';
 import {
   herePath,
   landAt,
@@ -35,7 +37,18 @@ import {
   clearShortLived,
   switchAccount,
 } from '../net/activeAccount';
-import {answerGuestData, guestDataOffered} from '../net/guestData';
+import {
+  answerAsked,
+  filesToAsk,
+  onFilesChanged,
+  roomRefused,
+  type Room,
+} from '../net/fileIndex';
+import {
+  answerGuestData,
+  guestDataOffered,
+  type GuestOffer,
+} from '../net/guestData';
 import {
   checkName,
   NAME_INPUT_MAX,
@@ -48,9 +61,16 @@ import {TipButton} from './Tooltip';
 const ACCOUNT_MENU = 'account-menu';
 const NAME_DIALOG = 'name-dialog';
 
-/** What a guest keeps on a device that an account can take in. Saves and
- * replays join it as they come to sync (docs/login.md, steps 3 and 4). */
-const GUEST_DATA = 'progress and settings';
+/** What a guest keeps on a device that an account can take in, as far as
+ * the account has yet to be asked about it (net/guestData.ts). Replays
+ * join it at step 4 (docs/login.md). */
+function guestData(offer: GuestOffer): string {
+  return offer.saves && offer.play
+    ? 'saved games, progress and settings'
+    : offer.saves
+      ? 'saved games'
+      : 'progress and settings';
+}
 
 /** How long typing must pause before the server is asked about a name. */
 const CHECK_AFTER_MS = 300;
@@ -210,10 +230,14 @@ function NameDialog(props: {
 /** Asked once, at the first sign-in on a device a guest has played on:
  * whether the guest's data goes into the account (net/guestData.ts).
  * Dismissed without an answer, it asks again on the next visit. */
-function GuestDataDialog(props: {onClose(): void}): JSX.Element {
+function GuestDataDialog(props: {
+  offer: GuestOffer;
+  onClose(): void;
+}): JSX.Element {
   let dialog!: HTMLDialogElement;
   const answer = (keep: boolean): void => {
-    answerGuestData(keep);
+    // Closed at once: copying the saves goes on behind it.
+    void answerGuestData(keep, props.offer);
     dialog.close();
   };
   onMount(() => dialog.showModal());
@@ -228,9 +252,9 @@ function GuestDataDialog(props: {onClose(): void}): JSX.Element {
     >
       <h1 id="guest-data-title">Keep this device’s play?</h1>
       <p id="guest-data-about">
-        This device has {GUEST_DATA} from playing without an account. Kept in
-        your account, they follow you to every device you sign in on. Either
-        way, they stay here for playing signed out.
+        This device has {guestData(props.offer)} from playing without an
+        account. Kept in your account, they follow you to every device you sign
+        in on. Either way, they stay here for playing signed out.
       </p>
       <div class="actions">
         <button type="button" class="primary" onClick={() => answer(true)}>
@@ -238,6 +262,56 @@ function GuestDataDialog(props: {onClose(): void}): JSX.Element {
         </button>
         <button type="button" onClick={() => answer(false)}>
           Leave on this device
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+/** What the account says when the quota refused a save: plainly, and what
+ * becomes of the save. */
+export function roomNote(room: Room): string {
+  return room === 'too-many'
+    ? 'Your account holds as many saved games as it can. New saves stay on this device until you delete some.'
+    : room === 'full'
+      ? 'Your account is full. New saves stay on this device until you delete some.'
+      : '';
+}
+
+/** Saves the account no longer has, found by a full listing: they may
+ * have been deleted on another device, so they are neither uploaded nor
+ * deleted until the player says (net/fileSync.ts). */
+function PutBackDialog(props: {names: string[]; onClose(): void}): JSX.Element {
+  let dialog!: HTMLDialogElement;
+  const answer = (putBack: boolean): void => {
+    for (const name of props.names) void answerAsked(saveShelf, name, putBack);
+    dialog.close();
+  };
+  onMount(() => dialog.showModal());
+  return (
+    <dialog
+      ref={dialog}
+      onClose={() => props.onClose()}
+      class="account-dialog panel"
+      aria-labelledby="put-back-title"
+      aria-describedby="put-back-about"
+      attr:closedby="closerequest"
+    >
+      <h1 id="put-back-title">Put these saves back?</h1>
+      <p id="put-back-about">
+        Your account no longer has{' '}
+        {props.names.length === 1 ? 'this saved game' : 'these saved games'}.
+        They may have been deleted on another device.
+      </p>
+      <ul class="names">
+        <For each={props.names}>{name => <li>{name}</li>}</For>
+      </ul>
+      <div class="actions">
+        <button type="button" class="primary" onClick={() => answer(true)}>
+          Put back in my account
+        </button>
+        <button type="button" onClick={() => answer(false)}>
+          Delete from this device
         </button>
       </div>
     </dialog>
@@ -280,7 +354,20 @@ export function accountControl(): {
   const [signOutFailed, setSignOutFailed] = createSignal(false);
   /** Whether to ask about the guest's data: once a visit, outside the
    * panels a rename redraws. */
-  const [offerGuestData, setOfferGuestData] = createSignal(guestDataOffered());
+  const [offerGuestData, {mutate: setOfferGuestData}] = createResource(() =>
+    guestDataOffered().catch(() => null),
+  );
+
+  /** What the saves' sync has to tell: the quota refused one, or some
+   * wait on the player. Read again whenever it changes. */
+  const [room, setRoom] = createSignal(roomRefused());
+  const [toAsk, setToAsk] = createSignal(filesToAsk(saveShelf));
+  onCleanup(
+    onFilesChanged(() => {
+      setRoom(roomRefused());
+      setToAsk(filesToAsk(saveShelf));
+    }),
+  );
 
   const signedIn = (): SignedIn | false => {
     const m = me();
@@ -309,7 +396,8 @@ export function accountControl(): {
           <TipButton
             class="account"
             aria-label={`Your account, ${account().name}`}
-            tip={`Signed in as ${account().name}. Change your name or sign out.`}
+            tip={`Signed in as ${account().name}. ${roomNote(room()) || 'Change your name or sign out.'}`}
+            data-notice={room() ? '' : undefined}
             attr:commandfor={ACCOUNT_MENU}
             attr:command="toggle-popover"
           >
@@ -355,6 +443,9 @@ export function accountControl(): {
               <p>
                 Signed in as <b>{name}</b>
               </p>
+              <Show when={room()}>
+                {r => <p class="note">{roomNote(r())}</p>}
+              </Show>
               <button
                 type="button"
                 attr:commandfor={NAME_DIALOG}
@@ -387,8 +478,16 @@ export function accountControl(): {
               send={rename}
               onNamed={named => mutate(named.me)}
             />
-            <Show when={offerGuestData()}>
-              <GuestDataDialog onClose={() => setOfferGuestData(false)} />
+            <Show when={toAsk().length > 0 && !offerGuestData()}>
+              <PutBackDialog names={toAsk()} onClose={() => setToAsk([])} />
+            </Show>
+            <Show when={offerGuestData()} keyed>
+              {offer => (
+                <GuestDataDialog
+                  offer={offer}
+                  onClose={() => setOfferGuestData(null)}
+                />
+              )}
             </Show>
           </>
         )}

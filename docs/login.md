@@ -1,6 +1,8 @@
 # Login and cloud saves — design
 
-Status: agreed design, not built yet.
+Status: agreed design. Steps 1–3 of the build order are built: sign-in,
+settings and campaign sync, and saved games with R2 and the quota. Replays
+and passkeys are not.
 
 ## Decisions so far
 
@@ -134,9 +136,10 @@ CREATE TABLE files (
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind       TEXT NOT NULL,               -- 'save' | 'replay'
   id         TEXT NOT NULL,               -- random UUID; the R2 key's last part
-  hash       TEXT NOT NULL,               -- SHA-256 of the bytes, to check uploads and downloads
+  hash       TEXT NOT NULL,               -- SHA-256 of the stored (compressed) bytes; see "Compression"
   name       TEXT NOT NULL,               -- the OPFS name it was uploaded under, for display
-  size       INTEGER NOT NULL,
+  size       INTEGER NOT NULL,            -- of the stored (compressed) bytes, as the quota counts them
+  codec      TEXT NOT NULL,               -- how the stored bytes are compressed: 'zstd' (0004)
   meta       TEXT,                        -- the head a list row shows
   state      TEXT NOT NULL,               -- 'uploading' | 'ready' | 'deleting' | 'deleted'
   seq        INTEGER NOT NULL,            -- the account's change number of this row's last change
@@ -260,7 +263,8 @@ it while signed in.
 origin, not to a player, so they are split by owner. Signed out, the game
 uses the guest store, exactly today's keys and directories. Signed in, it
 uses the account's: OPFS under `/u/<userId>/saves` and `/u/<userId>/replays`,
-and localStorage keys prefixed `u:<userId>:`. Signing out switches back to
+and localStorage keys prefixed `u:<userId>:`. (Built so far for saves only:
+replays stay in the shared `/replays` until step 4 syncs them.) Signing out switches back to
 the guest store and leaves the account's local copy in place for the next
 sign-in, so nothing of one account is ever shown to, or uploaded into,
 another. (A shared computer can remove it with "Sign out and forget this
@@ -325,7 +329,11 @@ an account's seat).
 - **Saves and replays:** files are never edited, so there is nothing to
   merge. Each local file has a random id, given when it is written and kept
   in the account's local sync index beside the files (a downloaded file
-  keeps the id it came with). Each sync lists `GET /api/files` (both kinds,
+  keeps the id it came with). The index lives in localStorage under the
+  account's prefix, one `file:<kind>:<name>` key per file holding its id
+  and whether the server has it; a file that has no entry (written before
+  sync existed, or copied in from the guest store) gets its id at the next
+  sync. Each sync lists `GET /api/files` (both kinds,
   live files and tombstones), paged by change number: `?since=<seq>`
   answers the rows with a larger `seq`, at most 500, in `seq` order, and the
   device stores the last `seq` it saw. Every change to a `files` row
@@ -334,9 +342,14 @@ an account's seat).
   the statement that writes the row sets `seq = (SELECT file_seq FROM users
   WHERE id = ?)`. A D1 batch runs its statements in order as one
   transaction, so the subquery reads the number just taken, and a crash
-  leaves neither change. No value is passed between statements. Numbers are per
+  leaves neither change. No value is passed between statements. (The
+  reserve is the one batch in the other order; see "Uploads and quota".) Numbers are per
   account and strictly increasing, so two devices' changes at the same
   moment still get distinct, ordered numbers, and a device never misses one.
+  The listing leaves out `uploading` rows (they are not files yet) but
+  still counts them in its paging: each page answers `seq`, the number to
+  ask from next, and `more`, true when the page was full. The device saves
+  its `seq` after every row it applies, so a sync cut short resumes there.
   Then it first deletes locally every file whose id is
   tombstoned, then copies whatever one side has and the other lacks,
   matching by id.
@@ -364,7 +377,9 @@ an account's seat).
   "Keep this device's saves, progress and settings in your account?" Yes
   copies the guest store into the account's local copy, which then uploads;
   no leaves it as guest data. Only guest data is ever offered, never another
-  account's.
+  account's. Saved games are answered apart from progress and settings
+  (`guest-saves-answered` beside `guest-data-answered`), so an account that
+  answered before saves synced is asked once more, about its saves only.
 
 **Uploads and quota.** A per-account quota of 500 MB caps R2 use. The
 `files` row is the record of every byte in R2, and it is written before the
@@ -373,17 +388,31 @@ bytes, so R2 never holds an object D1 does not know about:
 0. **Check the request.** `kind` must be `save` or `replay` and `id` a
    lowercase UUID, on every file route (list, download, upload, delete);
    anything else answers 404 before D1 or R2 is touched. The declared size must be a whole number from 1
-   to 500 MB, and the hash 64 hex digits; anything else is refused before D1
-   is touched. An account may hold at most 2,000 rows of each kind,
-   tombstones included, and uploads are rate-limited per account, so tiny
-   files cannot fill D1 or bloat every sync.
+   to 500 MB, and the hash 64 hex digits; anything else is refused (400) before D1
+   is touched. So are a name outside `[A-Za-z0-9_ .()-]{1,64}`, a codec the
+   server does not know, and a `meta` over 512 bytes. These checks read only
+   the request, so they come before the session is looked up; then a missing
+   session answers 401 and a wrong `X-Account` 409. An account may hold at most 2,000 rows of each kind,
+   tombstones included, and uploads are rate-limited per account (30 a
+   minute), so tiny files cannot fill D1 or bloat every sync.
 1. **Reserve.** One D1 batch inserts the row as `uploading` and adds its
    declared size to `used_bytes`, but only if the new total stays within
-   500 MB and the user is not being deleted. If a row with that id already
+   500 MB and the user is not being deleted. The insert comes first here:
+   it is an `INSERT ... SELECT` from the user's row that writes nothing when
+   the checks fail (or the id exists), with `seq = file_seq + 1`; then
+   `UPDATE users SET file_seq = file_seq + 1, used_bytes = used_bytes + ?
+   WHERE EXISTS` a row of this user with `seq = users.file_seq + 1`. So the
+   number and the bytes are taken only if the row was written, without
+   passing a value between statements, and every row's `seq` is at most
+   `file_seq` once the batch ends. If a row with that id already
    exists, nothing is reserved: `ready` answers "already have it" only if its stored hash and size equal the declared ones, and "conflict" (the device gives its file a new id) otherwise;
    `uploading` answers "busy, try later", and `deleting` or `deleted`
    answers "deleted". If no row was written for lack of room, the upload is
-   refused and the game says so.
+   refused (507) and the game says so: the save still happens on the
+   device, and the account menu says the account is full until a delete
+   makes room. The answers are 201 stored, 200 already have it, 412
+   conflict, 423 busy, 410 deleted, 507 full or too many files, and 422
+   when the bytes did not match.
 2. **Stream** into R2 at the row's key. Exactly the declared number of
    bytes must arrive. A stream that goes past the declared size, ends short
    of it, or is still running after 30 minutes fails as a whole: nothing it
@@ -402,15 +431,47 @@ never runs while bytes for that id are being written, and quota is never
 freed for bytes that still exist. Because ids are never reused, there is no
 way back from `deleting` or `deleted`.
 
-A cleanup pass on the cron trigger repairs anything a crash left between the
+A cleanup pass on the cron trigger (hourly) repairs anything a crash left between the
 steps: an `uploading` row older than an hour is finished if its R2 object is
 complete and dropped (with its refund) if not; a `deleting` row has its
-delete retried. Now and then the pass also lists the user's R2 prefix
-against the rows and deletes any object with no row. It recomputes
+delete retried. Each run also takes one sixteenth of the accounts, those
+whose id starts with the hex digit of the hour mod 16, lists their R2
+prefixes (up to 20 pages a run) against the rows and deletes any object with
+no row, then recomputes their `used_bytes`. It recomputes
 `used_bytes` in a single statement, `UPDATE users SET used_bytes = (SELECT
 COALESCE(SUM(size), 0) FROM files WHERE user_id = ? AND state IN ('uploading', 'ready',
 'deleting')) WHERE id = ?`. D1 runs each statement alone, so no reservation
 or refund can land between the sum and the write and be lost.
+
+### Compression
+
+A file is stored in R2 compressed with zstd, level 9, and the row's
+`codec` says so; a new codec, or a dictionary, would be a new `codec`
+value, so every stored file keeps saying how to read it. The quota, `size`
+and `hash` all count the compressed bytes: the hash is SHA-256 of what R2
+holds, so R2 checks it on the write (`put` with `sha256`) and the server
+never decompresses anything, and the client checks a download before it
+decodes it. The local OPFS copy stays plain JSON, so the save list still
+reads only a file's head; the client compresses on upload and decompresses
+on download, on the main thread (about 20 ms for a late-game save).
+
+Measured on real saves (AI matches on hard, from the start to 75 minutes
+in, 0.4 to 1.3 MB of JSON), in Chromium:
+
+| Codec | Late save, 1,343,093 B | Small save, 413,719 B | Compress, late |
+| --- | --- | --- | --- |
+| gzip (CompressionStream) | 87,011 | 9,122 | 20 ms |
+| brotli 5 (wasm) | 72,017 | 8,033 | 44 ms |
+| brotli 11 (wasm) | 54,796 | 6,220 | 2,332 ms |
+| zstd 9 (wasm) | 66,460 | 8,155 | 21 ms |
+| zstd 19 (wasm) | 58,613 | 6,719 | 424 ms |
+
+Why zstd 9: browsers' CompressionStream has only gzip and deflate, so
+anything better is wasm, and zstd's (80 KB gzipped) is a fifth of
+brotli's (500 KB). At the same cost as gzip it is 11–24 % smaller; the
+slower levels save more but take long enough to need a worker. A trained
+dictionary made the files larger, also on saves held out of training,
+because a save's bulk is its own map, not shared text.
 
 The anonymous replay upload stays as it is: it is a training set, not the
 player's shelf. A signed-in player's replays also go to their account.

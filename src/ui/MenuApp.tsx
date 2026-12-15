@@ -32,6 +32,7 @@ import {deleteReplayFile, listReplayFiles} from '../app/replayStore';
 import {backClick, cameFrom, goto, onAddressChange} from '../app/router';
 import {deleteSaveFile, listSaveFiles} from '../app/saveStore';
 import {setUpdateStage} from '../app/serviceWorker';
+import {onFilesChanged} from '../net/fileIndex';
 import type {LobbyRequest, LobbyResult} from '../net/lobbyClient';
 import {defaultLobbyConfig} from '../protocol/lobby';
 import {REPLAY_VERSION} from '../shared/replayVersion';
@@ -390,6 +391,9 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   const [place, setPlace] = createSignal(placeFromUrl());
   onCleanup(onAddressChange(() => setPlace(placeFromUrl())));
   const [saves, savesActions] = createResource(settle(saveRows));
+  // A sync can bring saves down from the account, or delete one deleted on
+  // another device: the shelf shows what is here now.
+  onCleanup(onFilesChanged(() => void savesActions.refetch()));
   const [replays, replaysActions] = createResource(settle(replayRows));
   const open = (url: string): void => goto(url);
   const [note, setNote] = createSignal('');

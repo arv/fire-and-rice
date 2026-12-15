@@ -84,18 +84,23 @@ function fileNameFor(name: string): string | null {
 }
 
 /**
- * One directory of documents. `dir` names it under the OPFS root and also
- * scopes the write lock, so replays and saves never wait on each other.
+ * One directory of documents. `dir` is its path under the OPFS root (a
+ * name, or the names down to it: an account's saves are under
+ * u/<userId>/saves) and also scopes the write lock, so replays and saves,
+ * and two accounts, never wait on each other.
  */
-export function createFileStore(dir: string): FileStore {
+export function createFileStore(dir: string | readonly string[]): FileStore {
+  const path = typeof dir === 'string' ? [dir] : dir;
   const open = async (
     create: boolean,
   ): Promise<FileSystemDirectoryHandle | null> => {
     if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory)
       return null;
     try {
-      const root = await navigator.storage.getDirectory();
-      return await root.getDirectoryHandle(dir, {create});
+      let handle = await navigator.storage.getDirectory();
+      for (const name of path)
+        handle = await handle.getDirectoryHandle(name, {create});
+      return handle;
     } catch {
       // Without `create`, a missing directory lands here too: nothing
       // written yet.
@@ -111,7 +116,7 @@ export function createFileStore(dir: string): FileStore {
    * winning. Web Locks closes that across every tab of this origin, which
    * is the whole surface OPFS is shared over.
    */
-  const lock = `serf-${dir}-write`;
+  const lock = `serf-${path.join('/')}-write`;
 
   /** Run under the lock; a lock that cannot be had (denied, or a context
    * with none) is a failed write, never a throw into the caller. */

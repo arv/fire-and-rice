@@ -644,6 +644,20 @@
       object-fit: cover;
       border-radius: 50%;
     }
+
+    /* The account has something to say (its quota refused a save): a mark
+       over the button's corner, so nothing moves when it comes. */
+    &[data-notice]::after {
+      content: '';
+      position: absolute;
+      inset-block-start: 3px;
+      inset-inline-end: 3px;
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 50%;
+      background: var(--title);
+      box-shadow: 0 0 0 1.5px var(--lacquer-solid);
+    }
   }
 
   /* Its tooltip would cover the menu. */
@@ -674,6 +688,11 @@
 
     p {
       margin: 0 0 4px;
+    }
+
+    .note {
+      max-inline-size: 30ch;
+      color: var(--faint);
     }
   }
 
@@ -707,6 +726,15 @@
     p {
       margin: 0 0 12px;
       color: var(--faint);
+    }
+
+    /* The files a question is about, a few lines tall at most. */
+    ul.names {
+      margin: 0 0 12px;
+      padding: 0;
+      list-style: none;
+      max-block-size: 7.5em;
+      overflow-y: auto;
     }
 
     /* A column the dialog's width, not the menu's centred row of forms. */

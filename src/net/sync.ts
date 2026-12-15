@@ -1,7 +1,10 @@
+import {saveShelf} from '../app/saveStore';
 /**
- * Settings and campaign progress, mirrored to a signed-in player's account
- * (docs/login.md, "Syncing"). The local copy stays the one the game reads
- * and writes; this only carries it to the server and back.
+ * Settings, campaign progress and saved games, mirrored to a signed-in
+ * player's account (docs/login.md, "Syncing"). The local copy stays the one
+ * the game reads and writes; this only carries it to the server and back.
+ * Saved games, which are files, are copied by fileSync.ts as the last part
+ * of each sync.
  *
  * Each sync pushes first, then pulls. It sends every setting changed here
  * and every mission won here that the server has yet to take (syncStore.ts
@@ -26,6 +29,7 @@ import {
 } from '../protocol/sync';
 import {mergeMissions} from '../ui/campaign';
 import {activeAccount, activeAccountId} from './activeAccount';
+import {syncFiles} from './fileSync';
 import {
   dirtySettings,
   missionTaken,
@@ -60,11 +64,12 @@ class Retry extends Error {}
 
 /** Send one request as `account`'s store. Throws SignedOut where there is
  * no session, Stop where it is another account's, Retry where the request
- * did not get through. */
+ * did not get through or failed with a status not in `accept`. */
 async function ask(
   account: string,
   url: string,
   init: RequestInit = {},
+  accept: ReadonlySet<number> = REFUSED,
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set(ACCOUNT_HEADER, account);
@@ -76,7 +81,7 @@ async function ask(
   }
   if (res.status === 401) throw new SignedOut();
   if (res.status === 409) throw new Stop();
-  if (!res.ok && !REFUSED.has(res.status)) throw new Retry();
+  if (!res.ok && !accept.has(res.status)) throw new Retry();
   return res;
 }
 
@@ -109,6 +114,10 @@ async function syncAs(account: string): Promise<void> {
   for (const {key, value} of settings.settings)
     if (isSettingKey(key)) settingPulled(key, value);
   mergeMissions(campaign.missions.map(m => m.mission));
+  await syncFiles(
+    (url, init, accept) => ask(account, url, init, accept),
+    saveShelf,
+  );
 }
 
 /** Run `sync` while no other tab of this browser syncs `account`: two

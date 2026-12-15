@@ -22,8 +22,18 @@ function missing(name: string): Error {
   return err;
 }
 
+interface MockDir {
+  kind: 'directory';
+  name: string;
+  getDirectoryHandle(name: string, opts?: {create?: boolean}): Promise<MockDir>;
+  getFileHandle(name: string, opts?: {create?: boolean}): Promise<unknown>;
+  removeEntry(name: string): Promise<void>;
+  values(): AsyncGenerator<unknown>;
+}
+
 export interface OpfsMock {
-  /** Everything in one directory, as name → text. */
+  /** Everything in one directory (by its path, "u/k1/saves"), as name →
+   * text. */
   dump(dir: string): Record<string, string>;
   /** Put a file there without going through a store. */
   put(dir: string, name: string, text: string, lastModified?: number): void;
@@ -81,9 +91,21 @@ export function installOpfs(extra: Record<string, unknown> = {}): OpfsMock {
     },
   });
 
-  const dirHandle = (dirName: string, dir: Map<string, Entry>) => ({
+  /** A directory, by its path from the root ("u/k1/saves"); files only,
+   * though any path may hold directories under it. */
+  const dirHandle = (dirName: string, dir: Map<string, Entry>): MockDir => ({
     kind: 'directory' as const,
     name: dirName,
+    getDirectoryHandle: (name: string, opts?: {create?: boolean}) => {
+      const path = dirName ? `${dirName}/${name}` : name;
+      let sub = dirs.get(path);
+      if (!sub) {
+        if (!opts?.create) throw missing(name);
+        sub = new Map();
+        dirs.set(path, sub);
+      }
+      return Promise.resolve(dirHandle(path, sub));
+    },
     getFileHandle: (name: string, opts?: {create?: boolean}) => {
       if (!dir.has(name) && !opts?.create) throw missing(name);
       // As in the browser, creating a handle creates the (empty) file.
@@ -101,18 +123,7 @@ export function installOpfs(extra: Record<string, unknown> = {}): OpfsMock {
     },
   });
 
-  const root = {
-    getDirectoryHandle: (name: string, opts?: {create?: boolean}) => {
-      let dir = dirs.get(name);
-      if (!dir) {
-        if (!opts?.create) throw missing(name);
-        dir = new Map();
-        dirs.set(name, dir);
-      }
-      return Promise.resolve(dirHandle(name, dir));
-    },
-  };
-
+  const root = dirHandle('', new Map());
   vi.stubGlobal('navigator', {
     storage: {getDirectory: () => Promise.resolve(root)},
     ...extra,
