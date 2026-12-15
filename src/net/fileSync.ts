@@ -103,10 +103,13 @@ async function removeHere(shelf: Shelf, name: string): Promise<void> {
 
 /** Remove `name` for the account, if it is still the file `id` once the
  * lock is held: one deleted here meanwhile, and maybe another saved under
- * its name, is not the file the account deleted. */
+ * its name, is not the file the account deleted. One the player is being
+ * asked about stays, for the answer to decide. */
 function removeIfStill(shelf: Shelf, name: string, id: string): Promise<void> {
   return withFiles(shelf.kind, async () => {
-    if (entryOf(shelf.kind, name)?.id === id) await removeHere(shelf, name);
+    const entry = entryOf(shelf.kind, name);
+    if (entry?.id === id && entry.state !== 'ask')
+      await removeHere(shelf, name);
   });
 }
 

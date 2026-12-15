@@ -251,14 +251,17 @@ export async function answerAsked(
   name: string,
   putBack: boolean,
 ): Promise<void> {
-  if (entryOf(shelf.kind, name)?.state !== 'ask') return;
-  if (putBack) {
-    setEntry(shelf.kind, name, {id: crypto.randomUUID(), state: 'new'});
-    localChanged();
-  } else {
-    // Not removed (the browser refused): asked again, never uploaded.
-    if (!(await shelf.remove(name))) return;
-    setEntry(shelf.kind, name, null);
-  }
-  filesChanged();
+  // Never in the middle of a sync's step on the files.
+  return withFiles(shelf.kind, async () => {
+    if (entryOf(shelf.kind, name)?.state !== 'ask') return;
+    if (putBack) {
+      setEntry(shelf.kind, name, {id: crypto.randomUUID(), state: 'new'});
+      localChanged();
+    } else {
+      // Not removed (the browser refused): asked again, never uploaded.
+      if (!(await shelf.remove(name))) return;
+      setEntry(shelf.kind, name, null);
+    }
+    filesChanged();
+  });
 }

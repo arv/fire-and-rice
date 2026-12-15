@@ -158,11 +158,13 @@ const guestStore = createFileStore(['saves']);
 
 /** Whether the guest has saves on this device; null where they cannot be
  * read (storage denied, a failure of the moment, or one the browser will
- * not open, which a listing shows empty), which neither offers them nor
- * answers for them. */
+ * not open, which a listing shows empty, as it does an empty file), which
+ * neither offers them nor answers for them. */
 export async function guestHasSaves(): Promise<boolean | null> {
   const saves = await guestStore.scan();
-  if (!saves || saves.some(s => s.size === 0)) return null;
+  if (!saves) return null;
+  for (const {name, size} of saves)
+    if (size === 0 && (await guestStore.read(name)) === null) return null;
   return saves.length > 0;
 }
 

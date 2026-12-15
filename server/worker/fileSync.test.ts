@@ -781,6 +781,28 @@ describe('a full listing', () => {
     expect(Object.keys(a.files()).sort()).toEqual(['gone.json', 'kept.json']);
   });
 
+  it('leaves a save the player is being asked about where a delete of it lands', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('gone', aSave(2));
+    await a.syncNow();
+    await b.syncNow();
+    const oldId = b.entry('gone')!.id;
+    await a.remove('gone');
+    await a.syncNow();
+    // B is asking the player about it when the delete reaches B.
+    b.use();
+    b.index.setEntry('save', 'gone', {id: oldId, state: 'ask'});
+    expect(await b.syncNow()).toBe('done');
+    expect(Object.keys(b.files())).toEqual(['gone.json']);
+    expect(b.entry('gone')).toEqual({id: oldId, state: 'ask'});
+    await b.index.answerAsked(b.saves.saveShelf, 'gone', true);
+    expect(await b.syncNow()).toBe('done');
+    await a.syncNow();
+    expect(Object.keys(a.files())).toEqual(['gone.json']);
+  });
+
   it('deletes the save here where the player says not to put it back', async () => {
     const srv = await server();
     const a = await device(srv);
@@ -906,6 +928,16 @@ describe('a guest’s saves at the first sign-in', () => {
     a.opfs.failReading('g.json');
     expect(await a.guest.guestDataOffered()).toBeNull();
     a.opfs.failReading(null);
+    expect(await a.guest.guestDataOffered()).toEqual({
+      play: false,
+      saves: true,
+    });
+  });
+
+  it('are offered beside an empty guest file', async () => {
+    const srv = await server();
+    const a = await device(srv, {g: aSave(4), empty: ''});
+    a.use();
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,
