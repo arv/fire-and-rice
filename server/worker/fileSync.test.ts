@@ -440,6 +440,53 @@ describe('saves between two devices', () => {
     expect(Object.keys(a.files())).toEqual(['s.json']);
   });
 
+  it('leaves no copy behind where a download cannot be marked, and brings it down once', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    const set = b.local.setItem.bind(b.local);
+    b.local.setItem = (key, value) => {
+      if (key.includes(':file:save:')) throw new DOMException('full');
+      set(key, value);
+    };
+    expect(await b.syncNow()).toBe('failed');
+    expect(b.files()).toEqual({});
+    expect(await b.syncNow()).toBe('failed');
+    b.local.setItem = set;
+    expect(await b.syncNow()).toBe('done');
+    expect(Object.keys(b.files())).toEqual(['s.json']);
+  });
+
+  it('keeps a save made under a listed save’s name, deleted here while it was listed', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    await b.syncNow();
+    const old = b.entry('s')!.id;
+    // Listed again from the start, as after a lost save: the save comes as
+    // a live row.
+    b.index.setLastSeq(['save'], 0);
+    const other = aSave(2);
+    srv.answered = async url => {
+      if (!url.startsWith('/api/files?')) return;
+      srv.answered = null;
+      await b.remove('s');
+      await b.save('s', other);
+      b.use();
+    };
+    await b.syncNow();
+    expect(b.entry('s')!.id).not.toBe(old);
+    expect(await b.syncNow()).toBe('done');
+    expect(await a.syncNow()).toBe('done');
+    // The new save went up before the delete of the old: here it came down
+    // beside the old one, whichever name it took.
+    expect(Object.values(a.files())).toEqual([other]);
+  });
+
   it('brings back a save the browser lost, which the player never deleted', async () => {
     const srv = await server();
     const a = await device(srv);
@@ -636,6 +683,23 @@ describe('a guest’s saves at the first sign-in', () => {
       await a.guest.answerGuestData(true, {play: false, saves: true}),
     ).toBe(true);
     a.opfs.failWrites(null);
+    expect(await a.guest.guestDataOffered()).toEqual({
+      play: false,
+      saves: true,
+    });
+  });
+
+  it('kept, are offered again where the saves cannot be read for a moment', async () => {
+    const srv = await server();
+    const a = await device(srv, {g: aSave(4)});
+    a.use();
+    const busy = vi
+      .spyOn(navigator.storage, 'getDirectory')
+      .mockRejectedValue(new DOMException('busy', 'InvalidStateError'));
+    expect(
+      await a.guest.answerGuestData(true, {play: false, saves: true}),
+    ).toBe(true);
+    busy.mockRestore();
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,

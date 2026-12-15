@@ -149,7 +149,12 @@ async function download(
     (await shelf.write(row.name, text)) ??
     (await shelf.write(`${row.name.slice(0, 51)} ${row.id.slice(0, 8)}`, text));
   if (name === null) throw new Later();
-  keep(shelf.kind, name, {id: row.id, state: 'synced'});
+  // Unmarked, the copy would come down again beside itself next time, and
+  // go up as a save of its own: taken back instead.
+  if (!setEntry(shelf.kind, name, {id: row.id, state: 'synced'})) {
+    await shelf.remove(name);
+    throw new Later();
+  }
   ids.set(row.id, name);
   filesChanged();
 }
@@ -160,13 +165,16 @@ async function apply(
   ids: Ids,
   row: FileRow,
 ): Promise<void> {
-  const here = ids.get(row.id);
+  let here = ids.get(row.id);
+  // Deleted here meanwhile, and maybe another save made under its name:
+  // that one is not this file.
+  if (here !== undefined && entryOf(shelf.kind, here)?.id !== row.id) {
+    ids.delete(row.id);
+    here = undefined;
+  }
   if (row.state === 'deleted') {
     if (here === undefined) return;
     ids.delete(row.id);
-    // Deleted here meanwhile, and maybe another save made under its name:
-    // that one is not the file deleted elsewhere.
-    if (entryOf(shelf.kind, here)?.id !== row.id) return;
     await removeHere(shelf, here);
     return;
   }

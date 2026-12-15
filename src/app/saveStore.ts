@@ -152,19 +152,26 @@ export const saveShelf: Shelf = {
 /** The guest's saves on this device (net/guestData.ts). */
 const guestStore = createFileStore(['saves']);
 
+/** Unread (a failure of the moment) counts as having some: the question
+ * is asked, and its answer finds out. */
 export async function guestHasSaves(): Promise<boolean> {
-  return (await guestStore.list()).length > 0;
+  return (await guestStore.scan())?.length !== 0;
 }
 
 /** Copy every guest save into this page's account, each as a new file of
  * its own, owed to the server. One the account already holds, the same
  * bytes under its name or a variant of it (a copy cut short and asked
  * again), is not copied twice; a different save of the same name is.
- * Answers how many could not be copied. */
+ * Answers how many could not be copied, or 1 where the saves on
+ * either side could not be read. */
 export async function copyGuestSaves(): Promise<number> {
+  const mine = await store.scan();
+  const theirs = await guestStore.scan();
+  // Unread, either side: none copied, so the question stays open.
+  if (!mine || !theirs) return 1;
   let failed = 0;
-  const have = (await store.list()).map(f => f.name);
-  for (const {name} of await guestStore.list()) {
+  const have = mine.map(f => f.name);
+  for (const {name} of theirs) {
     const data = await guestStore.read(name);
     if (data === null) {
       failed++;
