@@ -41,8 +41,10 @@ export default defineConfig({
       // Accounts, names, sessions, settings and campaign progress
       // (migrations/). The deploy (tools/deploy/cloudflare.mjs) applies the
       // migrations first, with migrate.mjs; `pnpm db:local` does the same
-      // for cf dev.
-      DB: bindings.d1(database),
+      // for cf dev. Bound by id alone: Cloudflare does not report a
+      // binding's database name back, so a name here reads as a dashboard
+      // change at every deploy after the first, which then aborts.
+      DB: bindings.d1({id: database.id}),
       // The Google Cloud OAuth client ("Web application") that signs players
       // in. The ID is public; the secret is set with
       // `cf workers secrets put GOOGLE_CLIENT_SECRET` (or .dev.vars for cf dev).
