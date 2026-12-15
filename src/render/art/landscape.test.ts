@@ -23,6 +23,9 @@ import {SEEN} from '../jetty.ts';
 import {butterflyAnchors, wander} from './butterflies.ts';
 import {Chunked, CHUNK} from './chunked.ts';
 import {
+  BLOOM_KINDS,
+  bloomsAt,
+  KIKYO,
   isOpen,
   nodesAt,
   saplingStage,
@@ -442,6 +445,57 @@ describe('chimney smoke', () => {
       );
       smoke.dispose();
     }
+  });
+});
+
+describe('the painted flowers', () => {
+  const none = new Set<number>();
+
+  it('stand on open flat tiles, inside their own tile', () => {
+    let seen = 0;
+    for (let i = 0; i < map.terrain.length; i++) {
+      const blooms = bloomsAt(map, i, none);
+      if (blooms.length === 0) continue;
+      seen += blooms.length;
+      expect(map.terrain[i]).toBe(Terrain.flat);
+      expect(map.node[i]).toBe(Node.none);
+      const x = i % map.size;
+      const y = (i / map.size) | 0;
+      for (const b of blooms) {
+        expect(Math.floor(b.x)).toBe(x);
+        expect(Math.floor(b.z)).toBe(y);
+        expect(Number.isInteger(b.kind)).toBe(true);
+        expect(b.kind).toBeGreaterThanOrEqual(0);
+        expect(b.kind).toBeLessThan(BLOOM_KINDS);
+        expect(b.spring).toBe(b.kind !== KIKYO);
+      }
+    }
+    expect(seen).toBeGreaterThan(50);
+  });
+
+  it('are the same every time, and none on a doorstep', () => {
+    const i = Array.from(map.terrain.keys()).find(
+      t => bloomsAt(map, t, none).length > 0,
+    )!;
+    expect(bloomsAt(map, i, none)).toEqual(bloomsAt(map, i, none));
+    expect(bloomsAt(map, i, new Set([i]))).toEqual([]);
+  });
+});
+
+describe('small chunks', () => {
+  it('list each tile in the chunk it belongs to, once', () => {
+    const side = 10;
+    const chunked = new Chunked(side, new Map(), 4);
+    expect(chunked.across).toBe(3);
+    const listed = new Map<number, number>();
+    for (let chunk = 0; chunk < chunked.across ** 2; chunk++) {
+      for (const tile of chunked.tiles(chunk)) {
+        expect(listed.has(tile)).toBe(false);
+        listed.set(tile, chunk);
+        expect(chunked.chunkOf(tile)).toBe(chunk);
+      }
+    }
+    expect(listed.size).toBe(side * side);
   });
 });
 
