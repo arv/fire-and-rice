@@ -11,11 +11,10 @@
  * compress neither brotli nor zstd themselves, so the codec is a small
  * WebAssembly build, loaded the first time a file is synced.
  */
-import type {FileCodec} from '../protocol/files';
+import {ZSTD_LEVEL, type FileCodec} from '../protocol/files';
 
 /** The codec this build writes with. */
 export const CODEC: FileCodec = 'zstd';
-const LEVEL = 9;
 
 type Zstd = typeof import('@bokuweb/zstd-wasm');
 let zstd: Promise<Zstd> | undefined;
@@ -46,7 +45,7 @@ export async function encodeFile(
 ): Promise<{bytes: Uint8Array; hash: string}> {
   const bytes = (await loaded()).compress(
     new TextEncoder().encode(text),
-    LEVEL,
+    ZSTD_LEVEL,
   );
   return {bytes, hash: await sha256(bytes)};
 }

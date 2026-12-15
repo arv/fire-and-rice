@@ -20,8 +20,9 @@
  * a failed recording: it is the commoner event, and the one that says
  * where the game loses someone.
  *
- * The other half is the shelf: server/src/replayApi.ts lists what has been
- * uploaded, and areas/replays puts it on a page at /all-replays.
+ * The other half is the shelf: server/worker/replayShelf.ts (on Railway,
+ * server/src/replayApi.ts) lists what has been uploaded, and
+ * areas/replays puts it on a page at /all-replays.
  */
 
 import {relayUrl} from '../net/lobbyClient';
@@ -45,8 +46,8 @@ export type ReplaySource = 'solo' | 'net';
 export type ReplayEnding = 'decided' | 'abandoned';
 
 /** How the server describes one uploaded recording. Mirrors
- * ReplaySummary in server/src/replayUploads.ts; the shelf page is the
- * only reader, and it treats everything here as text to print. */
+ * ReplaySummary in server/src/shelf.ts; the shelf page is the only
+ * reader, and it treats everything here as text to print. */
 export interface UploadedReplay {
   id: string;
   uploadedMs: number;
@@ -74,7 +75,7 @@ export interface UploadedReplay {
  * How far a match has to have got before quitting it is worth filing.
  *
  * Thirty seconds at the sim's own rate. The shelf a recording lands on is
- * finite (server/src/replayUploads.ts prunes oldest-first), so a launch
+ * finite (server/src/shelf.ts: it is pruned oldest-first), so a launch
  * opened and backed straight out of — the commonest thing that happens to
  * the match screen — would otherwise crowd out the games this exists to
  * collect. Thirty seconds is short enough that a genuine "I did not like
