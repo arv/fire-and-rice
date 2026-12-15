@@ -101,6 +101,20 @@ async function removeHere(shelf: Shelf, name: string): Promise<void> {
   filesChanged();
 }
 
+/** Mark `name` with `entry` if it is still the file `id` once the lock is
+ * held: one deleted here meanwhile, and maybe another saved under its
+ * name, is not the file the answer is about. */
+function markIfStill(
+  kind: FileKind,
+  name: string,
+  id: string,
+  entry: Entry,
+): Promise<void> {
+  return withFiles(kind, async () => {
+    if (entryOf(kind, name)?.id === id) keep(kind, name, entry);
+  });
+}
+
 /** Remove `name` for the account, if it is still the file `id` once the
  * lock is held: one deleted here meanwhile, and maybe another saved under
  * its name, is not the file the account deleted. One the player is being
@@ -204,7 +218,11 @@ async function apply(
     return;
   }
   if (here !== undefined) {
-    keep(shelf.kind, here, {id: row.id, state: 'synced'});
+    if (entryOf(shelf.kind, here)?.state !== 'synced')
+      await markIfStill(shelf.kind, here, row.id, {
+        id: row.id,
+        state: 'synced',
+      });
     return;
   }
   // Deleted here, and the delete not taken yet: not to be brought back.
@@ -245,11 +263,16 @@ async function reconcile(
   rows: FileRow[],
 ): Promise<void> {
   const live = new Set(rows.map(r => r.id));
-  for (const [name, entry] of entries(shelf.kind))
-    if (entry.state === 'synced' && !live.has(entry.id)) {
-      keep(shelf.kind, name, {id: entry.id, state: 'ask'});
+  const gone = (entry: Entry | null): entry is Entry =>
+    entry?.state === 'synced' && !live.has(entry.id);
+  if (Array.from(entries(shelf.kind).values()).some(gone))
+    // Read again once the lock is held: a delete here, and a save under the
+    // name, may have come first.
+    await withFiles(shelf.kind, async () => {
+      for (const [name, entry] of entries(shelf.kind))
+        if (gone(entry)) keep(shelf.kind, name, {id: entry.id, state: 'ask'});
       filesChanged();
-    }
+    });
   for (const row of rows) await apply(ask, shelf, ids, row);
 }
 
@@ -297,16 +320,23 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
       UPLOAD_ANSWERS,
     );
     // Deleted here while it went up, and maybe a new file saved under its
-    // name: the answer is about a file that is no longer this one.
+    // name: the answer is about a file that is no longer this one (and is
+    // asked again under the lock before anything is marked).
     if (entryOf(kind, name)?.id !== entry.id) continue;
     switch (res.status) {
       case 201:
       case 200:
-        keep(kind, name, {id: entry.id, state: 'synced'});
+        await markIfStill(kind, name, entry.id, {
+          id: entry.id,
+          state: 'synced',
+        });
         break;
       case 412:
         // The id is taken by other bytes: this file is a file of its own.
-        keep(kind, name, {id: crypto.randomUUID(), state: 'new'});
+        await markIfStill(kind, name, entry.id, {
+          id: crypto.randomUUID(),
+          state: 'new',
+        });
         later = true;
         break;
       case 410:
@@ -325,7 +355,10 @@ async function push(ask: Ask, shelf: Shelf): Promise<void> {
       case 400:
       case 404:
       case 413:
-        keep(kind, name, {id: entry.id, state: 'refused'});
+        await markIfStill(kind, name, entry.id, {
+          id: entry.id,
+          state: 'refused',
+        });
         break;
       default:
         // 422 (the bytes did not arrive whole), 423 (busy).

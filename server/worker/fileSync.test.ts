@@ -96,6 +96,7 @@ async function server() {
 }
 
 type Server = Awaited<ReturnType<typeof server>>;
+type Device = Awaited<ReturnType<typeof device>>;
 
 /** One device signed in as the account: its own storage, files and modules. */
 async function device(srv: Server, guestSaves: Record<string, string> = {}) {
@@ -188,7 +189,10 @@ describe('saves between two devices', () => {
     expect(row).toEqual({
       size: stored.byteLength,
       codec: 'zstd',
-      meta: JSON.stringify({world: JSON.parse(text).meta.world, opponents: 1}),
+      meta: JSON.stringify({
+        world: JSON.parse(text).meta.world,
+        opponents: 1,
+      }),
     });
 
     // The device's own copy stays plain JSON, head first.
@@ -667,6 +671,49 @@ describe('saves between two devices', () => {
     expect(a.entry('s')!.id).not.toBe(id);
   });
 
+  it('marks an uploaded save only once a delete here has let go of the files', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    const id = a.entry('s')!.id;
+    // Another tab of A's takes the files as the upload is answered.
+    let release = async (): Promise<void> => {};
+    srv.answered = async url => {
+      if (!url.startsWith('/api/files/save/')) return;
+      srv.answered = null;
+      release = await holdFiles(a);
+      held = true;
+    };
+    let held = false;
+    const syncing = a.syncNow();
+    await vi.waitFor(() => expect(held).toBe(true));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(a.entry('s')).toEqual({id, state: 'new'});
+    await release();
+    expect(await syncing).toBe('done');
+    expect(a.entry('s')).toEqual({id, state: 'synced'});
+  });
+
+  it('marks a save the listing names only once a delete here has let go of the files', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    const id = a.entry('s')!.id;
+    // Its upload's answer was lost: the listing is the first word of it.
+    a.use();
+    a.index.setEntry('save', 's', {id, state: 'new'});
+    a.index.setLastSeq(['save'], 0);
+    const release = await holdFiles(a);
+    const listed = answeredOnce(srv, '/api/files?');
+    const syncing = a.syncNow();
+    await listed;
+    expect(a.entry('s')).toEqual({id, state: 'new'});
+    await release();
+    expect(await syncing).toBe('done');
+    expect(a.entry('s')).toEqual({id, state: 'synced'});
+  });
+
   it('asks for no lock for a save the account already has', async () => {
     const srv = await server();
     const a = await device(srv);
@@ -742,6 +789,33 @@ describe('the quota', () => {
   });
 });
 
+/** Another tab of `dev`'s holding the files lock, as a delete does, until
+ * the returned release is called. */
+async function holdFiles(dev: Device): Promise<() => Promise<void>> {
+  dev.use();
+  let release = (): void => {};
+  const held = new Promise<void>(resolve => (release = resolve));
+  let holding = (): void => {};
+  const taken = new Promise<void>(resolve => (holding = resolve));
+  const other = dev.index.withFiles('save', () => (holding(), held));
+  await taken;
+  return async () => {
+    release();
+    await other;
+  };
+}
+
+/** Once `url` is answered, a moment for the device to act on it. */
+function answeredOnce(srv: Server, start: string): Promise<void> {
+  return new Promise(resolve => {
+    srv.answered = async url => {
+      if (!url.startsWith(start)) return;
+      srv.answered = null;
+      setTimeout(resolve, 20);
+    };
+  });
+}
+
 describe('a full listing', () => {
   it('asks about a save the account no longer has, and uploads it only if put back', async () => {
     const srv = await server();
@@ -779,6 +853,32 @@ describe('a full listing', () => {
     expect(b.entry('gone')!.state).toBe('synced');
     await a.syncNow();
     expect(Object.keys(a.files()).sort()).toEqual(['gone.json', 'kept.json']);
+  });
+
+  it('marks a save to ask about only once a delete here has let go of the files', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('gone', aSave(2));
+    await a.syncNow();
+    await b.syncNow();
+    const oldId = b.entry('gone')!.id;
+    await a.remove('gone');
+    await a.syncNow();
+    await cleanFiles(
+      {DB: srv.env.DB, FILES: srv.r2.bucket},
+      Date.now() + TOMBSTONE_MS + 60_000,
+    );
+    // Another tab of B's holds the files, mid-delete, as the sync reaches
+    // the save: nothing is marked until it lets go.
+    const release = await holdFiles(b);
+    const listed = answeredOnce(srv, '/api/files?');
+    const syncing = b.syncNow();
+    await listed;
+    expect(b.entry('gone')).toEqual({id: oldId, state: 'synced'});
+    await release();
+    expect(await syncing).toBe('done');
+    expect(b.entry('gone')).toEqual({id: oldId, state: 'ask'});
   });
 
   it('leaves a save the player is being asked about where a delete of it lands', async () => {
