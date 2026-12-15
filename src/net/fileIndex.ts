@@ -160,7 +160,9 @@ export function fileRemoving(kind: FileKind, name: string): boolean {
 }
 
 /** The delete fileRemoving began is done: the file is `gone`, or the
- * browser kept it, and then nothing is owed after all. */
+ * browser kept it, and then nothing is owed after all. A file that had no
+ * id when the delete began may have been given one, and uploaded, by a
+ * sync meanwhile: its delete is owed now. */
 export function fileRemoved(kind: FileKind, name: string, gone: boolean): void {
   if (activeAccountId() === null) return;
   const entry = entryOf(kind, name);
@@ -168,7 +170,10 @@ export function fileRemoved(kind: FileKind, name: string, gone: boolean): void {
     if (entry) deleteTaken(kind, entry.id);
     return;
   }
-  if (entry) setEntry(kind, name, null);
+  if (entry) {
+    stashSet('local', accountKey(`${GONE}${kind}:${entry.id}`), '1');
+    setEntry(kind, name, null);
+  }
   localChanged();
 }
 

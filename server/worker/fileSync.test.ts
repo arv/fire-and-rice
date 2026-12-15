@@ -548,6 +548,31 @@ describe('saves between two devices', () => {
     expect(srv.r2.objects.size).toBe(1);
     expect(a.entry('s')!.state).toBe('synced');
   });
+  it('deletes everywhere a save with no id yet that a sync uploaded while it was deleted', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    a.use();
+    // Written before it could be given an id.
+    a.index.setEntry('save', 's', null);
+    // The delete begins with nothing to mark; a sync then gives the save
+    // an id and uploads it; then the file goes.
+    expect(a.index.fileRemoving('save', 's')).toBe(true);
+    expect(await a.syncNow()).toBe('done');
+    expect(srv.r2.objects.size).toBe(1);
+    a.use();
+    await (
+      await navigator.storage.getDirectory()
+    )
+      .getDirectoryHandle('u')
+      .then(u => u.getDirectoryHandle(USER))
+      .then(u => u.getDirectoryHandle('saves'))
+      .then(d => d.removeEntry('s.json'));
+    a.index.fileRemoved('save', 's', true);
+    expect(await a.syncNow()).toBe('done');
+    expect(srv.r2.objects.size).toBe(0);
+    expect(a.files()).toEqual({});
+  });
 });
 
 describe('the quota', () => {
