@@ -118,42 +118,375 @@
 }
 
 /* ——— Top bar ———
- * One line where the window is wide enough for everything at its longest,
- * and two where it is not, the controls on the second: the window's width
- * decides, so that a longer word or a bigger figure never sends the
- * controls from one line to the other. (Most windows are scaled to between
- * 1440 and 1600 of these pixels: two lines.)
+ * The same in every look, as the build fan and the minimap are: at its left
+ * the season's seal, its name and the year beside it on the map, and one
+ * slate of figures; at its right one slate of keys, icons alone. A slate is
+ * the minimap's tool column: slate, an ink edge, a pale line inside it.
+ * Vermilion, the one accent, is what is on. Only the slates and what is
+ * pressed or pointed at take the pointer; the rest of the bar is the map.
  * Every figure keeps room for more digits, and what comes and goes keeps
  * its place unseen (stack.css). */
-/* One line, whatever its words say: what would not fit is in the menu
- * under Menu (TopBar.tsx). */
+.hud {
+  --slate: #2b3547;
+  --slate-lit: #3a4760;
+  --slate-ink: #161b26;
+  --slate-pale: #f3e8c8;
+  --slate-line: rgb(239 227 203 / 0.85);
+  --slate-hair: rgb(239 227 203 / 0.22);
+  --slate-on: #b4472a;
+  --slate-gold: #ffd27a;
+  --slate-warn: #ff9a6a;
+  /* Words on the map, with no slate under them. */
+  --on-map: #fbf0d8;
+  --on-map-shadow: 0 1px 0 #1e1d27, 0 0 6px rgb(0 0 0 / 0.8), 0 0 2px #000;
+}
+
 .hud .topbar {
   grid-area: top;
   display: flex;
+  align-items: center;
+  gap: 12px;
   /* Against the top of the screen, from side to side: it takes back the
      room the HUD keeps round its edge, and keeps what a notch needs inside
-     itself. */
+     itself. The seal is 10px from the top and the slates 14px, from the
+     left and the right. */
   margin: calc(-1 * (var(--gap) + var(--safe-top, 0px)))
     calc(-1 * (var(--gap) + var(--safe-right, 0px))) 0
     calc(-1 * (var(--gap) + var(--safe-left, 0px)));
-  padding: calc(6px + var(--safe-top, 0px)) calc(10px + var(--safe-right, 0px))
-    6px calc(10px + var(--safe-left, 0px));
+  padding: calc(10px + var(--safe-top, 0px)) calc(14px + var(--safe-right, 0px))
+    0 calc(14px + var(--safe-left, 0px));
+  pointer-events: none;
 
-  /* What the bar tells (TopBar.tsx) is no box of its own where there is
-     room: its parts lie in the bar's line beside the controls. */
+  /* What the bar tells (TopBar.tsx); on a small screen it is pushed along
+     with a finger (below). */
   .figures {
-    display: contents;
-  }
-
-  /* Nothing gives way but the policy button and the vassals' room. */
-  > *,
-  .figures > * {
-    flex-shrink: 0;
-  }
-
-  .figures > .stats:has(.policy) {
-    flex-shrink: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1 1 auto;
     min-width: 0;
+  }
+
+  .figures > *,
+  .controls {
+    flex: none;
+  }
+}
+
+/* A slate: the figures, or the keys. */
+.hud .topbar .slate {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 36px;
+  color: var(--slate-pale);
+  font-family: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: none;
+  pointer-events: auto;
+  background: var(--slate);
+  border: 3px solid var(--slate-ink);
+  border-radius: 9px;
+  box-shadow:
+    inset 0 0 0 1.5px var(--slate-line),
+    0 3px 5px rgb(0 0 0 / 0.5);
+
+  .icon {
+    width: 16px;
+    height: 16px;
+    color: inherit;
+    filter: none;
+
+    .icon-edge {
+      display: none;
+    }
+  }
+}
+
+/* The season's seal: its sign in pale on vermilion, a pale line inside the
+ * rim, and the rim dark red, filling with gold as the season passes. */
+.hud .topbar .season {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--on-map);
+  text-shadow: var(--on-map-shadow);
+}
+
+.hud .topbar .ring {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  pointer-events: auto;
+  background: conic-gradient(var(--slate-gold) var(--p), #74270f 0);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.5);
+
+  &::before {
+    content: '';
+    grid-area: 1 / 1;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #d2583a, #a93a20);
+    box-shadow: inset 0 0 0 1.5px #f7dcc0;
+  }
+
+  .icon {
+    grid-area: 1 / 1;
+    z-index: 1;
+    width: 24px;
+    height: 24px;
+    color: #fbecd4;
+    stroke-width: 1.6;
+    filter: none;
+
+    .icon-edge {
+      display: none;
+    }
+  }
+}
+
+.hud .topbar .season .season-name {
+  font-family: 'Shippori Mincho B1', serif;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--on-map);
+  text-shadow: var(--on-map-shadow);
+}
+
+.hud .topbar .season .year {
+  margin-top: 2px;
+  font-family: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+/* The figures: a sign and its number, a hairline between one and the
+ * next. */
+.hud .topbar .stats .stat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: inherit;
+  cursor: var(--cur-help, help);
+
+  /* Each figure's tooltip comes after it, so not `+`. */
+  & ~ .stat::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 1px;
+    background: var(--slate-hair);
+  }
+
+  &.warn {
+    color: var(--slate-warn);
+  }
+
+  .cap {
+    font-size: 13px;
+    opacity: 0.6;
+  }
+}
+
+/* The room a figure keeps for more digits (`--digits`, TopBar.tsx), in its
+ * own type. */
+.hud .topbar .stat-value {
+  min-width: calc(var(--digits, 0) * 1ch);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The room between the figures and the keys: the vassals, and the weather
+ * at its far end, on the map. It takes what the line has to spare, and
+ * nothing of the keys' room; where there is too little, it is what gives
+ * way. */
+.hud .topbar .topbar-news {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  overflow-x: clip;
+  font-size: 15px;
+  color: var(--on-map);
+  text-shadow: var(--on-map-shadow);
+
+  .icon {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.hud .weather {
+  flex-shrink: 0;
+  margin-left: auto;
+  /* Never narrower than its longest warning, so that the room around it
+   * cannot squeeze it. */
+  white-space: nowrap;
+
+  > * {
+    justify-self: start;
+  }
+}
+
+/* The warning as wide as its longest, counting down or not. */
+.hud .weather > [role='alert'] {
+  justify-self: stretch;
+}
+
+.hud .rain {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud .typhoon {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--slate-warn);
+
+  .figure {
+    display: inline-block;
+    min-width: 2ch;
+    text-align: right;
+  }
+}
+
+/* The keys: the paces, the windows, and Menu, a hairline between the
+ * groups. */
+.hud .topbar .controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+
+  > .slate {
+    padding: 0 3px;
+  }
+
+  > .slate > :is(.segmented, .windows) {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  > .slate > .windows {
+    margin: 0 4px;
+    padding: 0 4px;
+    border-inline: 1px solid var(--slate-hair);
+  }
+}
+
+/* Named this closely so that no look's own keys dress them. Not what is in
+ * Menu's list, which is inside the slate too. */
+.hud .topbar .controls > .slate > :is(.segmented, .windows) > button,
+.hud .topbar .controls > .slate > .menu-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  color: var(--slate-pale);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  text-shadow: none;
+
+  &:hover {
+    color: var(--slate-pale);
+    background: var(--slate-lit);
+  }
+
+  &[aria-disabled='true'] {
+    opacity: 0.4;
+  }
+
+  /* The words are for a screen reader: the tooltip says the rest. */
+  > :is(.label, .words) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Vermilion for what is on: the pace, an open window, Menu's open list. */
+.hud .topbar .controls > .slate > .segmented > button[aria-pressed='true'],
+.hud:has(#distribution-window:popover-open)
+  .topbar
+  .windows
+  > [popovertarget='distribution-window'],
+.hud:has(#statistics-window:popover-open)
+  .topbar
+  .windows
+  > [popovertarget='statistics-window'],
+.hud:has(#policy-sheet:popover-open)
+  .topbar
+  .windows
+  > [popovertarget='policy-sheet'],
+.hud .topbar .controls > .slate > .menu-button:has(~ .game-menu:popover-open) {
+  color: #fbecd4;
+  background: var(--slate-on);
+  box-shadow:
+    inset 0 0 0 1px #f7dcc0,
+    0 0 0 1px #74270f;
+}
+
+/* A policy waits to be chosen: a gold dot on its key, or on Menu where the
+ * key is in Menu's list. */
+.hud .topbar .windows > .policy.waiting::after,
+.hud .topbar .menu-button:has(~ .game-menu .policy.waiting)::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--slate-gold);
+  box-shadow: 0 0 0 1.5px var(--slate-ink);
+}
+
+/* For whoever tunes the game, on the map before the keys. */
+.hud .fps {
+  font-size: 13px;
+  color: var(--on-map);
+  text-shadow: var(--on-map-shadow);
+  pointer-events: auto;
+
+  .figure {
+    display: inline-block;
+    min-width: 3ch;
+    text-align: right;
+  }
+
+  &.waiting {
+    visibility: hidden;
   }
 }
 
@@ -162,12 +495,6 @@
  * window has no room. */
 .hud .menu-button {
   anchor-name: --game-menu;
-
-  /* Pressed-looking while its list is open. */
-  &:has(~ .game-menu:popover-open) {
-    background: var(--lacquer);
-    border-color: var(--faint);
-  }
 
   /* Its tooltip would cover the list. */
   &:has(~ .game-menu:popover-open) + .tip {
@@ -262,131 +589,6 @@
 @media (prefers-reduced-motion: reduce) {
   .hud .game-menu {
     transition: none;
-  }
-}
-
-/* As wide in every season: the name is laid over all of them. */
-.hud .season {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* The room between the figures and the controls: the vassals, and the
- * weather at its far end. It takes what the line has to spare, and nothing
- * of the controls' room; it is never narrower than the weather. */
-.hud .topbar .topbar-news {
-  flex: 1 1 0;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.hud .weather {
-  flex-shrink: 0;
-  margin-left: auto;
-  /* Never narrower than its longest warning, so that the room around it
-   * cannot squeeze it. */
-  white-space: nowrap;
-
-  > * {
-    justify-self: start;
-  }
-}
-
-/* The warning as wide as its longest, counting down or not. */
-.hud .weather > [role='alert'] {
-  justify-self: stretch;
-}
-
-/* The season's crest: its icon on a disc, in a rim that fills as the
- * season passes (float.css). */
-.hud .ring {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-
-  .icon {
-    grid-area: 1 / 1;
-  }
-
-  &::before {
-    content: '';
-    grid-area: 1 / 1;
-    border-radius: 50%;
-  }
-
-  .icon {
-    z-index: 1;
-  }
-}
-
-.hud .rain {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  border-radius: var(--radius);
-}
-
-.hud .typhoon {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  border-radius: var(--radius);
-  font-weight: 800;
-
-  .figure {
-    display: inline-block;
-    min-width: 2ch;
-    text-align: right;
-  }
-}
-
-.hud .stats {
-  display: flex;
-}
-
-/* The room a figure keeps for more digits (`--digits`, TopBar.tsx), in its
- * own type. */
-.hud .stat-value {
-  min-width: calc(var(--digits, 0) * 1ch);
-  text-align: left;
-}
-
-/* A figure's sign and its number (TopBar.tsx): no box, so they lie in the
- * figure's own line. */
-.hud .stat-figure {
-  display: contents;
-}
-
-.hud .stat {
-  display: flex;
-  align-items: center;
-  font-weight: 800;
-  border-radius: 15px;
-
-  &.warn {
-    color: var(--warn);
-  }
-}
-
-.hud .controls {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-}
-
-.hud .fps {
-  font-size: 11px;
-
-  .figure {
-    display: inline-block;
-    min-width: 3ch;
-    text-align: right;
-  }
-
-  &.waiting {
-    visibility: hidden;
   }
 }
 
@@ -1286,45 +1488,6 @@
   }
 }
 
-/* A narrow window: the windows' buttons keep their signs and drop their
- * words from sight (not from a screen reader), so that the policy button
- * keeps its word. */
-@media (max-width: 1400px) {
-  .hud .controls > [popovertarget] > .label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/* Narrower still: the bar closes up. The policy button is its sign alone,
- * its words kept for a screen reader, and the room kept for the longest
- * weather warning is what gives way. */
-@media (max-width: 1200px) {
-  .hud .topbar {
-    .figures > .stats:has(.policy) {
-      flex-shrink: 0;
-    }
-
-    .figures button.policy .words {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      clip-path: inset(50%);
-    }
-
-    .topbar-news,
-    .weather {
-      flex-shrink: 1;
-      min-width: 0;
-      overflow: clip;
-    }
-  }
-}
-
 @media (max-width: 760px) {
   .hud .building-panel {
     width: 220px;
@@ -1480,8 +1643,8 @@
     width: var(--tap);
   }
 
-  /* The one button that gives way in the bar (policies.css) stops here,
-     and so does one that only steps a number. */
+  /* The one button that gives way in Menu's list (policies.css) stops
+     here, and so does one that only steps a number. */
   button:is(.policy, .step) {
     min-width: var(--tap);
     justify-content: center;
@@ -1510,25 +1673,22 @@
   /* The bar: what it tells closes up and is pushed along with a finger
      where it does not fit; the controls keep their place at its end. */
   .topbar {
-    gap: 6px;
-    padding-top: calc(3px + var(--safe-top, 0px));
-    padding-bottom: 3px;
+    gap: 8px;
+    padding-top: calc(4px + var(--safe-top, 0px));
   }
 
   .figures {
-    display: flex;
-    align-items: center;
-    gap: 5px;
+    gap: 8px;
     flex: 1 1 0;
-    min-width: 0;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
-    /* The medals' shadows, which the scrolling would cut. */
-    padding: 3px 0;
+    /* The shadows of the seal and the slate, which the scrolling would
+       cut. */
+    padding: 2px 0 8px;
   }
 
-  /* The crest alone tells the season; its tooltip says the rest. */
+  /* The seal alone tells the season; its tooltip says the rest. */
   .season > div {
     display: none;
   }
@@ -1549,8 +1709,9 @@
   }
 
   .controls {
-    flex: none;
     margin-left: 0;
+    /* Level with the figures' slate, over the room kept for its shadow. */
+    margin-bottom: 6px;
   }
 
   /* The side: nothing, until something is selected, and then its panel,
@@ -1624,12 +1785,6 @@
         display: none;
       }
     }
-  }
-
-  /* A policy waits to be chosen in Menu's list: Menu says so. */
-  .menu-button:has(~ .game-menu .policy.waiting) {
-    border-color: var(--warn);
-    color: var(--warn);
   }
 
   /* What the bar was pressed for is in Menu's list: the paces in a line,

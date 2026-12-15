@@ -1,8 +1,8 @@
-/* The HUD floats over the map: no bars and no sheets. The top row, the
- * army's and the groups' buttons, and what is selected lie
- * on the map, as cream words and icons with a dark edge painted under
- * them, over a shade at the top and the foot of the screen. One face
- * throughout, Fira Sans Condensed.
+/* The HUD floats over the map: no bars and no sheets. The army's and the
+ * groups' buttons, and what is selected lie on the map, as cream words and
+ * icons with a dark edge painted under them, over a shade at the foot of
+ * the screen. One face throughout, Fira Sans Condensed. The top bar, the
+ * build fan and the minimap are the same in every look (hud.css).
  *
  * Loaded after hud.css, whose boards and frames it takes away: hud.css
  * lays the HUD out, this says how it looks. */
@@ -19,11 +19,10 @@
   --display: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
   --text: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
 
-  /* The shades are behind every child (z-index -1 in its own stacking
-     context), and take no pointer. */
+  /* The shade is behind every child (z-index -1 in its own stacking
+     context), and takes no pointer. */
   isolation: isolate;
 
-  &::before,
   &::after {
     content: '';
     position: absolute;
@@ -31,15 +30,6 @@
     right: 0;
     z-index: -1;
     pointer-events: none;
-  }
-
-  &::before {
-    top: 0;
-    height: 90px;
-    background: linear-gradient(rgb(12 8 4 / 0.45), transparent);
-  }
-
-  &::after {
     bottom: 0;
     height: 240px;
     background: linear-gradient(
@@ -50,7 +40,7 @@
   }
 
   /* A name or a title is set in the same face, at its own weight. */
-  :is(h1, h2, .season-name, .place) {
+  :is(h1, h2, .place) {
     font-weight: 800;
     letter-spacing: 0;
   }
@@ -60,9 +50,9 @@
  * Cream, with a dark edge painted under the letters and a soft shadow, so
  * that they read on snow, grass and dusk alike. An icon gets the same edge
  * from a wider copy of its own lines drawn under them (icons.tsx). What
- * opens from here on paper or lacquer (a tooltip, the Menu's list, the
- * policy sheet) is written as it always was. */
-.hud :is(.topbar, .building-panel, .army, .rail, .groups, .placing) {
+ * opens from here on paper or lacquer (a tooltip) is written as it always
+ * was. */
+.hud :is(.building-panel, .army, .rail, .groups, .placing) {
   color: var(--float-ink);
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--float-edge);
@@ -81,7 +71,7 @@
     }
   }
 
-  :is(.tip, .game-menu, .policy-sheet) {
+  .tip {
     -webkit-text-stroke: 0;
     text-shadow: none;
 
@@ -96,12 +86,11 @@
 }
 
 /* A button on the map is its word or its icon: no board. Under the pointer
- * or chosen, it is gold. Not in what opens from here (a tooltip, the Menu's
- * list, the policy sheet): the rules from here on keep out of those, and
- * leave them as hud.css has them. */
+ * or chosen, it is gold. Not in what opens from here (a tooltip): the rules
+ * from here on keep out of it, and leave it as hud.css has it. */
 .hud
-  :is(.topbar, .building-panel, .army, .rail, .groups, .placing)
-  button:where(:not(.info, :is(.tip, .game-menu, .policy-sheet) *)) {
+  :is(.building-panel, .army, .rail, .groups, .placing)
+  button:where(:not(.info, .tip *)) {
   color: inherit;
   background: none;
   border: 0;
@@ -111,110 +100,6 @@
   &[aria-pressed='true'] {
     color: var(--float-gold);
     background: none;
-  }
-}
-
-/* ——— The top row ———
- * Its two ends share one height and one middle, and one size of word and
- * icon. Only what is pressed or pointed at takes the pointer; the rest of
- * the row is the map. */
-.hud .topbar {
-  align-items: center;
-  gap: 18px;
-  min-height: 44px;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  pointer-events: none;
-  font-size: 20px;
-  line-height: 1;
-
-  button {
-    pointer-events: auto;
-  }
-
-  /* What opens from the row is read at the HUD's size (hud.css), not the
-     row's. */
-  :is(.game-menu, .policy-sheet) {
-    font-size: 13px;
-    line-height: 1.35;
-  }
-
-  .stats {
-    align-items: center;
-    gap: 18px;
-  }
-
-  .stat {
-    gap: 4px;
-
-    .icon {
-      width: 24px;
-      height: 24px;
-    }
-
-    &.warn {
-      color: var(--float-warn);
-    }
-  }
-
-  .controls {
-    gap: 14px;
-
-    button:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
-      gap: 5px;
-      padding: 4px 2px;
-      font-size: 20px;
-    }
-
-    .icon:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
-      width: 24px;
-      height: 24px;
-    }
-  }
-
-  .segmented:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
-    gap: 10px;
-  }
-
-  .season-name {
-    font-size: 20px;
-  }
-
-  .season .faint {
-    color: inherit;
-    font-size: 13px;
-    margin-top: 3px;
-  }
-
-  .typhoon {
-    color: var(--float-warn);
-  }
-}
-
-/* The season's ring: its icon on a dark disc, in a gold arc that fills as
- * the season passes. */
-.hud .ring {
-  width: 44px;
-  height: 44px;
-  background: conic-gradient(
-    var(--float-gold) var(--p),
-    rgb(255 243 214 / 0.25) 0
-  );
-  box-shadow:
-    0 0 0 1px var(--float-edge),
-    0 2px 4px rgb(0 0 0 / 0.5);
-
-  &::before {
-    width: 36px;
-    height: 36px;
-    background: rgb(18 11 6 / 0.75);
-    box-shadow: 0 0 0 1px var(--float-edge);
-  }
-
-  .icon {
-    width: 26px;
-    height: 26px;
   }
 }
 
@@ -272,7 +157,7 @@
     box-shadow: none;
   }
 
-  kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+  kbd:where(:not(.tip *)) {
     padding: 0;
     font-size: inherit;
     color: var(--float-gold);
@@ -310,22 +195,22 @@
     font-size: inherit;
   }
 
-  .faint:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+  .faint:where(:not(.tip *)) {
     color: #e6d6b4;
   }
 
-  button:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+  button:where(:not(.tip *)) {
     gap: 5px;
     padding: 2px 0;
     font-size: 17px;
   }
 
-  .icon:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+  .icon:where(:not(.tip *)) {
     width: 22px;
     height: 22px;
   }
 
-  kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+  kbd:where(:not(.tip *)) {
     padding: 0;
     font-size: inherit;
     color: var(--float-gold);
@@ -335,7 +220,7 @@
   }
 
   /* A finger's Build here: what the panel is for, in gold. */
-  button.primary:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+  button.primary:where(:not(.tip *)) {
     color: var(--float-gold);
 
     /* Until there is a spot to build on, cream and faded, under the
@@ -476,7 +361,7 @@
 /* The selected people: an order's key is a gold letter, not a cap; each
  * one picked is a bare name over its rank and health. */
 .hud .unit-panel {
-  kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+  kbd:where(:not(.tip *)) {
     margin-left: 3px;
     padding: 0;
     font-size: inherit;
@@ -498,56 +383,16 @@
     color: var(--float-gold);
   }
 
-  .faint kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+  .faint kbd:where(:not(.tip *)) {
     color: inherit;
   }
 }
 
 /* ——— A small screen ———
- * The same, smaller: a phone's bar and build row. */
-/* A finger's top row keeps the floating gaps (hud.css closes them up). */
-.hud[data-touch] .topbar {
-  gap: 18px;
-}
-
+ * The same, smaller. */
 .hud[data-compact] {
-  &::before {
-    height: 60px;
-  }
-
   &::after {
     height: 170px;
-  }
-
-  .topbar {
-    min-height: 34px;
-    font-size: 17px;
-
-    .stat,
-    .controls button:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
-      font-size: 17px;
-    }
-
-    :is(.stat, .controls)
-      .icon:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
-      width: 20px;
-      height: 20px;
-    }
-  }
-
-  .ring {
-    width: 34px;
-    height: 34px;
-
-    &::before {
-      width: 28px;
-      height: 28px;
-    }
-
-    .icon {
-      width: 20px;
-      height: 20px;
-    }
   }
 
   .placing.panel {
@@ -558,7 +403,7 @@
       font-size: 17px;
     }
 
-    button:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+    button:where(:not(.tip *)) {
       font-size: 15px;
     }
 

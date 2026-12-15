@@ -267,3 +267,37 @@ square.
 
 The overlay buttons and the compass stand in a slate column at its left, and
 the chosen overlay is vermilion. The colours are the build fan's.
+
+## The top bar
+
+The top bar is the same in every look, after the build fan and the minimap
+(`src/ui/TopBar.tsx`, the "Top bar" section of `hud.css`; Erik, 2026-12-15,
+from the slate mock-up). Its sizes are the HUD's own pixels, before
+`--scale`.
+
+- At the left, 14px in and 10px down, the season's seal: 46px, vermilion,
+  a pale line inside its rim, its sign in pale. The rim is dark red and
+  fills with gold as the season passes; the tooltip says how far.
+- Beside it, on the map with no panel behind, the season's name in Shippori
+  Mincho B1 and the year in small capitals, with a dark shadow under them so
+  that they read on any ground.
+- Then one slate of figures: rice, coin, prestige, people over their limit
+  (the limit smaller and dimmer), and the tier by name. A hairline stands
+  between neighbours. Each figure keeps room for more digits, so that
+  nothing after it moves.
+- The vassals and the weather (rain, or the typhoon's warning) follow on
+  the map, the weather at the far end of the room the bar has to spare. On
+  a narrow window that room is what gives way.
+- At the right, 14px in, one slate of keys, icons alone: the paces, then
+  the windows (Goods, Statistics) and the policies, then Menu, a hairline
+  between the groups. The pace that is on, an open window or sheet, and
+  Menu with its list open are a vermilion square; the pointer lights a key.
+  Every key keeps its name for a screen reader and its tooltip. The policies'
+  key shows a gold dot while a choice waits, and its tooltip names the
+  chosen policies. With `?admin` the frame rate stands before this slate.
+- A slate is the minimap's tool column: slate, an ink edge, a pale line just
+  inside it, a small shadow. Vermilion is the one accent.
+- On a small screen the season's words and the tier go, the figures are
+  pushed along with a finger where they do not fit, and the keys' slate holds
+  Menu alone; the paces, the windows and the policies are in its list, with
+  their words. A finger's keys keep the full tap size.

@@ -1,10 +1,11 @@
-/* The policy button in the top bar and its sheet (Policies.tsx). */
+/* The policy button and its sheet (Policies.tsx). The top bar shows the
+ * button as its icon alone (hud.css); Menu's list on a small screen shows
+ * its words, which give way when the line is full. */
 .hud button.policy.waiting {
   border-color: var(--warn);
   color: var(--warn);
 }
 
-/* The one thing in the top bar that gives way when the line is full. */
 .hud button.policy {
   min-width: 0;
 

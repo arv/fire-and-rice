@@ -1,7 +1,9 @@
 /**
- * The top bar (hand-off section 13): the season and year with a ring that
- * fills as the season passes, the typhoon warning, rice, coin, prestige,
- * people and their limit, the tier, and the chosen policies.
+ * The top bar (hand-off section 13, docs/rebuild/hud.md): the season's seal,
+ * whose rim fills as the season passes, its name and the year; rice, coin,
+ * prestige, people and their limit, and the tier on one slate; the vassals
+ * and the weather; and at the far end, the paces, the windows, the policies
+ * and Menu as icons on another.
  */
 import {For, Show, createMemo, createUniqueId, type JSX} from 'solid-js';
 import {
@@ -94,15 +96,10 @@ function Pace(props: {onSpeed: (speed: number) => void}): JSX.Element {
 
 function Stat(props: {
   label: string;
-  /** The label as the woodblock print writes it beside the figure
-   * (print-top.css), where it is not `label` itself. */
-  short?: string;
   about: string;
   value: JSX.Element;
   /** Room kept for the figure, in digits: it grows into it, and nothing
-   * after it moves. Its sign stays put too, but in the woodblock print,
-   * where the sign stands against the figure and steps with it
-   * (print-top.css). */
+   * after it moves. */
   digits: number;
   children: JSX.Element;
   warn?: boolean;
@@ -113,20 +110,11 @@ function Stat(props: {
       classList={{warn: props.warn}}
       tip={{title: props.label, text: props.about}}
     >
-      {/* The sign and its figure, and the room the figure keeps
-          (`--digits`, hud.css). No box of its own but where a look keeps
-          that room before the sign, so that the sign stands against its
-          figure (print-top.css). */}
-      <span class="stat-figure" style={{'--digits': `${props.digits}`}}>
-        {props.children}
-        <span class="stat-value">{props.value}</span>
+      {props.children}
+      <span class="stat-value" style={{'--digits': `${props.digits}`}}>
+        {props.value}
       </span>
       <span class="sr-only">{props.label}</span>
-      {/* Hidden by its attribute; the woodblock print alone shows it, to
-          the eye only: a screen reader has the line above. */}
-      <span class="stat-label" hidden aria-hidden="true">
-        {props.short ?? props.label}
-      </span>
     </Info>
   );
 }
@@ -194,6 +182,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
     <>
       <DistributionButton />
       <StatisticsButton />
+      <PolicyButton />
     </>
   );
   const pace = (): JSX.Element => (
@@ -202,7 +191,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
     </Show>
   );
   return (
-    <header class="topbar panel">
+    <header class="topbar">
       {/* What the bar tells, apart from what it is pressed for: on a small
           screen this part is pushed along with a finger, and the controls
           stay where they are. */}
@@ -226,11 +215,11 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
                 shown={SEASON_NAMES[season()]!}
               />
             </div>
-            <div class="faint">Year {yearAt(simTick())}</div>
+            <div class="year">Year {yearAt(simTick())}</div>
           </div>
         </div>
 
-        <div class="stats">
+        <div class="stats slate">
           <Stat
             label="Rice"
             about={riceWords(me()?.stipendOwed ?? 0)}
@@ -258,20 +247,21 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           </Stat>
           <Stat
             label="People and their limit"
-            short="People"
             about={PEOPLE_WORDS}
-            value={`${me()?.population ?? 0} / ${me()?.populationCap ?? 0}`}
-            digits={9}
+            value={
+              <>
+                {me()?.population ?? 0}
+                <span class="cap"> / {me()?.populationCap ?? 0}</span>
+              </>
+            }
+            digits={7}
             warn={full()}
           >
             <Glyph name="people" />
           </Stat>
-        </div>
-
-        {/* A small screen does without the tier, which the build menu's
-            locks tell, and has the policies in Menu's list. */}
-        <Show when={!compactScreen()}>
-          <div class="stats">
+          {/* A small screen does without the tier, which the build menu's
+              locks tell. */}
+          <Show when={!compactScreen()}>
             <Stat
               label="Tier"
               about={TIER_WORDS}
@@ -285,15 +275,13 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             >
               <Glyph name="tier" />
             </Stat>
-            <PolicyButton />
-          </div>
-        </Show>
+          </Show>
+        </div>
         <PolicySheet hooks={props.hooks} />
 
         {/* The room the bar has to spare: the vassals, and at its far end,
             against the controls, the weather, in a place as wide as its
-            longest warning. The policy button grows into this room without
-            moving the weather. */}
+            longest warning. */}
         <div class="topbar-news">
           <Vassals />
           <Weather seconds={typhoonSeconds()} />
@@ -301,13 +289,12 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
       </div>
 
       <div class="controls">
-        <Show when={!compactScreen()}>{windows()}</Show>
         {/* For whoever tunes the game (?admin in the address) or asks for
             it in the settings. Its room is kept from the start: the
             first reading comes a moment into the match. */}
         <Show when={fpsShown()}>
           <Info
-            class="fps faint"
+            class="fps"
             classList={{waiting: !frameReading()}}
             tabindex={-1}
             tip={`Frames drawn a second. Worst frame lately: ${frameReading()?.worstMs ?? 0} ms.`}
@@ -315,19 +302,24 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             <span class="figure">{frameReading()?.fps ?? 0}</span> fps
           </Info>
         </Show>
-        <Show when={!compactScreen()}>{pace()}</Show>
-        {/* A small screen keeps the map clear: what the bar is pressed for
+        {/* Icons alone, in three groups: the paces, the windows, and Menu.
+            A small screen keeps the map clear: what the bar is pressed for
             is behind Menu there. */}
-        <GameMenu hooks={props.hooks}>
-          <Show when={compactScreen()}>
+        <div class="slate">
+          <Show when={!compactScreen()}>
             {pace()}
-            <div class="segmented">
+            <div class="windows" role="group" aria-label="Windows">
               {windows()}
-              <PolicyButton />
             </div>
-            <hr />
           </Show>
-        </GameMenu>
+          <GameMenu hooks={props.hooks}>
+            <Show when={compactScreen()}>
+              {pace()}
+              <div class="segmented">{windows()}</div>
+              <hr />
+            </Show>
+          </GameMenu>
+        </div>
       </div>
     </header>
   );
