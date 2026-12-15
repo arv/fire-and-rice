@@ -65,8 +65,12 @@ const UPLOAD_ANSWERS = new Set([400, 404, 410, 412, 413, 422, 423, 507]);
 const path = (kind: FileKind, id: string): string => `/api/files/${kind}/${id}`;
 
 async function sendDeletes(ask: Ask, kind: FileKind): Promise<void> {
+  // A file still marked here is still being removed (deleteSaveFile): its
+  // delete is not owed until the browser has let it go.
+  const here = new Set(Array.from(entries(kind).values(), e => e.id));
   let busy = false;
   for (const id of owedDeletes(kind)) {
+    if (here.has(id)) continue;
     const res = await ask(path(kind, id), {method: 'DELETE'}, DELETE_ANSWERS);
     // An upload of it still under way: its delete waits for it.
     if (res.status === 423) busy = true;
@@ -311,8 +315,10 @@ async function prune(shelf: Shelf): Promise<void> {
   const here = new Set((await listHere(shelf)).map(f => f.name));
   for (const [name, entry] of entries(shelf.kind)) {
     if (here.has(name)) continue;
-    keep(shelf.kind, name, null);
+    // The listing restarted first: forgotten before that, the file would
+    // not be listed again.
     if (entry.state === 'synced') keepSeq([shelf.kind], 0);
+    keep(shelf.kind, name, null);
   }
 }
 

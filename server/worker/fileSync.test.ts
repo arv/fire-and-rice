@@ -505,6 +505,49 @@ describe('saves between two devices', () => {
     expect(Object.keys(a.files())).toEqual(['s.json']);
     expect(srv.used()).toBeGreaterThan(0);
   });
+
+  it('brings back a lost save where the sync stopped as it began to', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    // Listed past its own upload.
+    await a.syncNow();
+    expect(a.index.lastSeq(['save'])).toBeGreaterThan(0);
+    a.use();
+    await (
+      await navigator.storage.getDirectory()
+    )
+      .getDirectoryHandle('u')
+      .then(u => u.getDirectoryHandle(USER))
+      .then(u => u.getDirectoryHandle('saves'))
+      .then(d => d.removeEntry('s.json'));
+    const set = a.local.setItem.bind(a.local);
+    a.local.setItem = (key, value) => {
+      if (key.includes(':files-seq:')) throw new DOMException('full');
+      set(key, value);
+    };
+    expect(await a.syncNow()).toBe('failed');
+    a.local.setItem = set;
+    expect(await a.syncNow()).toBe('done');
+    expect(Object.keys(a.files())).toEqual(['s.json']);
+  });
+
+  it('sends no delete while the save is still being removed, and none where the browser keeps it', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    await a.save('s', aSave(1));
+    await a.syncNow();
+    a.use();
+    // A sync runs between the two halves of a delete the browser refuses.
+    expect(a.index.fileRemoving('save', 's')).toBe(true);
+    expect(await a.syncNow()).toBe('done');
+    a.use();
+    a.index.fileRemoved('save', 's', false);
+    expect(await a.syncNow()).toBe('done');
+    expect(srv.r2.objects.size).toBe(1);
+    expect(a.entry('s')!.state).toBe('synced');
+  });
 });
 
 describe('the quota', () => {
