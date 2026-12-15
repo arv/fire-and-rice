@@ -10,7 +10,7 @@ less finance app... more like battle realms / northgard / warcraft"
 | Material | Job | Tokens and classes |
 |---|---|---|
 | Black lacquer | Every panel: dark, so it holds over snow, grass and dusk alike | `--lacquer` (a little see-through), `--lacquer-solid` (windows and dialogs, which are read for a while), `--gloss`, `--speck`, `--well` (a hollow cut into it: figures, fields, slots, gauges), `--edge`, `--line` |
-| Gilt | Titles (`--title`), the medals behind the top bar's signs, section heads, the fittings on the frames. Small cards have a gilt hairline only | `--brass`, `--gilt` |
+| Gilt | Titles (`--title`), section heads, the fittings on the frames. Small cards have a gilt hairline only | `--brass`, `--gilt` |
 | Cedar | What is picked up or pressed: buttons, keys | `--board`, `--board-lit` (under the pointer), `--grain`, `--raised` |
 | Washi paper | What is written to the player: tooltips, notices, a mission's orders, a rival's offer. The rule redefines `--ink`, `--faint`, `--warn`, `--good`, `--board` and the rest on paper, so what lies on it is inked. Its edge is torn, not ruled (`--deckle`) | `--paper`, `--fibre`, `--paper-ink`, `--paper-faint`, `--paper-warn`, `--paper-danger`, `--paper-good`, `--paper-line`, `--deckle` |
 
