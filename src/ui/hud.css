@@ -1324,7 +1324,7 @@
  * goes; what an armed order waits for is said over it. */
 .hud .order-dock {
   position: absolute;
-  left: 50%;
+  left: var(--orders-mid);
   bottom: calc(var(--gap) + var(--safe-bottom, 0px));
   z-index: 1;
   translate: -50% 0;
@@ -1354,6 +1354,7 @@
 }
 
 .hud .order-dock .order-slate {
+  max-width: var(--orders-w);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -1362,6 +1363,8 @@
 
 .hud .order-dock .order-group {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 2px;
 
   & + .order-group {
@@ -1446,15 +1449,34 @@
   }
 }
 
+/* The orders' width and middle. At their widest they are 510px; where the
+ * bottom row cannot give them that beside the people selected (272px, at
+ * the right) and 200px for the army at the left, they wrap to fewer keys a
+ * line. Their middle is the screen's, unless the people selected would
+ * then be under them. */
+.hud {
+  --orders-w: min(
+    510px,
+    var(--screen-w) - 272px - 200px - 4 * var(--gap) -
+      var(--bottom-start, 0px) - var(--safe-left, 0px) - var(--safe-right, 0px)
+  );
+  --orders-mid: min(
+    var(--screen-w) / 2,
+    var(--screen-w) - 272px - var(--orders-w) / 2 - 2 * var(--gap) -
+      var(--safe-right, 0px)
+  );
+}
+
 /* What stands on the bottom edge at its left, the army and a finger's
- * rail, and the groups over it, stop short of the orders and the hint over
- * them: they wrap upward instead (the orders' half, at their widest, is
- * 250px). A small screen lifts the orders over the edge instead (below). */
+ * rail, the groups and a building in hand over it, stop short of the
+ * orders and the hint over them: they wrap upward instead. A small screen
+ * sets its orders against the people selected (below). */
 .hud:not([data-compact]):has(> .order-dock)
   .bottom-middle
-  > :is(.edge, .groups) {
+  > :is(.edge, .groups, .placing) {
   max-width: calc(
-    var(--screen-w) / 2 - 250px - 2 * var(--gap) - var(--bottom-start, 0px)
+    var(--orders-mid) - var(--orders-w) / 2 - 2 * var(--gap) -
+      var(--bottom-start, 0px) - var(--safe-left, 0px)
   );
 }
 
@@ -2109,11 +2131,11 @@
   }
 
   /* What stands at the left of the bottom edge, and the groups over it,
-     stop short of the orders (500px at their widest): they wrap upward
+     stop short of the orders (510px at their widest): they wrap upward
      instead. */
-  &:has(> .order-dock) .bottom-middle > :is(.edge, .groups) {
+  &:has(> .order-dock) .bottom-middle > :is(.edge, .groups, .placing) {
     max-width: calc(
-      var(--screen-w) - 232px - 500px - 4 * var(--gap) -
+      var(--screen-w) - 232px - 510px - 4 * var(--gap) -
         var(--bottom-start, 0px) - var(--safe-left, 0px) -
         var(--safe-right, 0px)
     );

@@ -135,7 +135,7 @@ const ABILITIES: readonly {
 
 function AbilityButton(props: {
   ability: (typeof ABILITIES)[number];
-  /** Undefined with none of its kind selected: its place is kept, unseen. */
+  /** Undefined with none of its kind selected: its place is kept, dimmed. */
   row: UnitSummary | undefined;
   orders: NonNullable<HudHooks['orders']>;
 }): JSX.Element {
