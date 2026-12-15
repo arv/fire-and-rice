@@ -470,6 +470,13 @@ export function BuildFan(): JSX.Element {
     cats();
     buildChord();
     finePointer();
+    if (!buildOpen()) {
+      // Shut while a pick still flashes: nothing is picked. And the
+      // categories' buttons go with it, without a word to whichever of
+      // them had the Tab key.
+      picked = null;
+      if (focus !== null && focus >= 0) focus = null;
+    }
     if (!buildOpen() || k !== before) {
       over = pinned = -1;
       if (k >= 0) {

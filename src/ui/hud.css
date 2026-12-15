@@ -1036,6 +1036,9 @@
   box-sizing: border-box;
   width: var(--dock);
   height: var(--dock);
+  /* The whole face is the HUD's: a press on the dark beside the map is not
+     one on the ground behind it. Round, as it is drawn. */
+  pointer-events: auto;
   /* The dark of land not yet seen, which the picture leaves clear
      (UNKNOWN in minimapPaint.ts), and of the face round the map. */
   background: rgb(22 27 38 / 0.6);
