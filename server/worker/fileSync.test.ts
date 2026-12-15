@@ -1,14 +1,19 @@
 /**
- * Saved games synced between devices of one account, end to end: each
+ * Saved games and replays synced between devices of one account, end to
+ * end: each
  * device has its own localStorage, OPFS and modules, and the server is the
  * Worker's own routes (fileRoutes.ts) over SQLite and an in-memory R2.
  */
 import {createHash} from 'node:crypto';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {installOpfs, type OpfsMock} from '../../src/app/opfsMock.ts';
+import {REPLAY_FORMAT, serializeReplay} from '../../src/app/replay.ts';
 import {envelopeSave} from '../../src/app/saveEnvelope.ts';
 import {encodeFile} from '../../src/net/fileCodec.ts';
 import {QUOTA_BYTES, fileKey} from '../../src/protocol/files.ts';
+import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
+import * as K from '../../src/sim/ids/commandKindEnum.ts';
+import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
 import {accountRoute, type AccountEnv} from './accountRoutes.ts';
 import {cleanFiles, TOMBSTONE_MS} from './fileCleanup.ts';
 import {SESSION_COOKIE, createSession} from './session.ts';
@@ -17,6 +22,7 @@ import {TestR2} from './testR2.ts';
 
 const USER = 'a0000000-0000-4000-8000-000000000001';
 const DIR = `u/${USER}/saves`;
+const REPLAYS = `u/${USER}/replays`;
 
 /** localStorage as the browser has it, keys and all. */
 class MemoryStorage {
@@ -99,12 +105,18 @@ type Server = Awaited<ReturnType<typeof server>>;
 type Device = Awaited<ReturnType<typeof device>>;
 
 /** One device signed in as the account: its own storage, files and modules. */
-async function device(srv: Server, guestSaves: Record<string, string> = {}) {
+async function device(
+  srv: Server,
+  guestSaves: Record<string, string> = {},
+  guestReplays: Record<string, string> = {},
+) {
   const local = new MemoryStorage();
   local.setItem('active-account', USER);
   const opfs: OpfsMock = installOpfs();
   for (const [name, text] of Object.entries(guestSaves))
     opfs.put('saves', `${name}.json`, text);
+  for (const [name, text] of Object.entries(guestReplays))
+    opfs.put('replays', `${name}.json`, text);
   const nav = globalThis.navigator;
   const use = (): void => {
     vi.stubGlobal('localStorage', local);
@@ -117,6 +129,7 @@ async function device(srv: Server, guestSaves: Record<string, string> = {}) {
   const mods = {
     sync: await import('../../src/net/sync.ts'),
     saves: await import('../../src/app/saveStore.ts'),
+    replays: await import('../../src/app/replayStore.ts'),
     index: await import('../../src/net/fileIndex.ts'),
     guest: await import('../../src/net/guestData.ts'),
   };
@@ -144,7 +157,66 @@ async function device(srv: Server, guestSaves: Record<string, string> = {}) {
       use();
       return mods.index.entryOf('save', name);
     },
+    async saveReplay(name: string, text: string) {
+      use();
+      return mods.replays.saveReplayFile(name, text);
+    },
+    async removeReplay(name: string) {
+      use();
+      return mods.replays.deleteReplayFile(name);
+    },
+    replayFiles: () => opfs.dump(REPLAYS),
+    replayEntry: (name: string) => {
+      use();
+      return mods.index.entryOf('replay', name);
+    },
+    /** The account's replays this device lists and lacks. */
+    cloud() {
+      use();
+      return mods.replays.cloudReplays();
+    },
+    async fetchReplay(id: string) {
+      use();
+      return mods.replays.fetchReplay(id);
+    },
+    async removeCloud(id: string) {
+      use();
+      return mods.replays.deleteCloudReplay(id);
+    },
   };
+}
+
+/** A replay as a match records one: its version first, then its log. */
+function aReplay(seed: number, version = REPLAY_VERSION): string {
+  return serializeReplay({
+    format: REPLAY_FORMAT,
+    replayVersion: version,
+    config: {
+      seed,
+      players: [{kind: PlayerKind.human}, {kind: PlayerKind.ai}],
+    },
+    commands: Array.from({length: 200}, (_, i) => ({
+      tick: i * 7,
+      commands: [
+        {
+          playerId: i % 2,
+          cmd: {kind: K.stopUnits, unitIds: [(i * seed) % 97, (i * 13) % 89]},
+        },
+      ],
+    })),
+    endTick: 1400 + seed,
+  });
+}
+
+/** The requests for one file's bytes a device has made. */
+function fetchesOf(kind: string): string[] {
+  return vi
+    .mocked(fetch)
+    .mock.calls.map(([url]) => url)
+    .filter(
+      (url): url is string =>
+        typeof url === 'string' && url.startsWith(`/api/files/${kind}/`),
+    );
 }
 
 /** A save as the game writes one: its head, then a world that compresses
@@ -517,7 +589,7 @@ describe('saves between two devices', () => {
     await a.syncNow();
     // Listed past its own upload.
     await a.syncNow();
-    expect(a.index.lastSeq(['save'])).toBeGreaterThan(0);
+    expect(a.index.lastSeq(['save', 'replay'])).toBeGreaterThan(0);
     a.use();
     await (
       await navigator.storage.getDirectory()
@@ -741,7 +813,7 @@ describe('the quota', () => {
     await a.save('s', aSave(1));
     expect(await a.syncNow()).toBe('done');
     expect(a.entry('s')!.state).toBe('new');
-    expect(a.index.roomRefused()).toBe('full');
+    expect(a.index.roomRefused('save')).toBe('full');
     expect(seen).toHaveBeenCalled();
     expect(srv.r2.objects.size).toBe(0);
     // The save button says so too, from then on.
@@ -751,7 +823,7 @@ describe('the quota', () => {
     srv.db.sqlite.prepare('UPDATE users SET used_bytes = 0').run();
     expect(await a.syncNow()).toBe('done');
     expect(a.entry('s')!.state).toBe('synced');
-    expect(a.index.roomRefused()).toBeNull();
+    expect(a.index.roomRefused('save')).toBeNull();
     expect(srv.r2.objects.size).toBe(2);
   });
 
@@ -771,7 +843,7 @@ describe('the quota', () => {
     expect(await a.syncNow()).toBe('done');
     expect(a.entry('a')!.state).toBe('synced');
     expect(a.entry('b')!.state).toBe('new');
-    expect(a.index.roomRefused()).toBe('full');
+    expect(a.index.roomRefused('save')).toBe('full');
   });
 
   it('stops saying the account is full once nothing here waits for room', async () => {
@@ -782,10 +854,10 @@ describe('the quota', () => {
       .run(QUOTA_BYTES - 10);
     await a.save('s', aSave(1));
     expect(await a.syncNow()).toBe('done');
-    expect(a.index.roomRefused()).toBe('full');
+    expect(a.index.roomRefused('save')).toBe('full');
     await a.remove('s');
     expect(await a.syncNow()).toBe('done');
-    expect(a.index.roomRefused()).toBeNull();
+    expect(a.index.roomRefused('save')).toBeNull();
   });
 });
 
@@ -839,7 +911,7 @@ describe('a full listing', () => {
     expect(b.entry('gone')).toEqual({id: oldId, state: 'ask'});
     expect(b.entry('kept')!.state).toBe('synced');
     b.use();
-    expect(b.index.filesToAsk(b.saves.saveShelf)).toEqual(['gone']);
+    expect(b.index.filesToAsk('save')).toEqual(['gone']);
     expect(
       srv.db.sqlite
         .prepare("SELECT COUNT(*) AS n FROM files WHERE state = 'ready'")
@@ -932,7 +1004,7 @@ describe('a guest’s saves at the first sign-in', () => {
     const a = await device(srv, guest);
     a.use();
     const offer = await a.guest.guestDataOffered();
-    expect(offer).toEqual({play: false, saves: true});
+    expect(offer).toEqual({play: false, saves: true, replays: false});
     expect(await a.guest.answerGuestData(true, offer!)).toBe(true);
     expect(await a.guest.guestDataOffered()).toBeNull();
     expect(a.files()).toEqual({
@@ -953,7 +1025,11 @@ describe('a guest’s saves at the first sign-in', () => {
     // The first copy got as far as one save, and its answer was never kept.
     await a.saves.saveGameFile('g', aSave(4));
     expect(
-      await a.guest.answerGuestData(true, {play: false, saves: true}),
+      await a.guest.answerGuestData(true, {
+        play: false,
+        saves: true,
+        replays: false,
+      }),
     ).toBe(true);
     expect(Object.keys(a.files()).sort()).toEqual(['g.json', 'h.json']);
   });
@@ -965,7 +1041,11 @@ describe('a guest’s saves at the first sign-in', () => {
     await a.save('g', mine);
     a.use();
     expect(
-      await a.guest.answerGuestData(true, {play: false, saves: true}),
+      await a.guest.answerGuestData(true, {
+        play: false,
+        saves: true,
+        replays: false,
+      }),
     ).toBe(true);
     expect(a.files()).toEqual({'g.json': mine, 'g (2).json': aSave(4)});
   });
@@ -976,12 +1056,17 @@ describe('a guest’s saves at the first sign-in', () => {
     a.use();
     a.opfs.failWrites('write');
     expect(
-      await a.guest.answerGuestData(true, {play: false, saves: true}),
+      await a.guest.answerGuestData(true, {
+        play: false,
+        saves: true,
+        replays: false,
+      }),
     ).toBe(true);
     a.opfs.failWrites(null);
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,
+      replays: false,
     });
   });
 
@@ -993,12 +1078,17 @@ describe('a guest’s saves at the first sign-in', () => {
       .spyOn(navigator.storage, 'getDirectory')
       .mockRejectedValue(new DOMException('busy', 'InvalidStateError'));
     expect(
-      await a.guest.answerGuestData(true, {play: false, saves: true}),
+      await a.guest.answerGuestData(true, {
+        play: false,
+        saves: true,
+        replays: false,
+      }),
     ).toBe(true);
     busy.mockRestore();
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,
+      replays: false,
     });
   });
 
@@ -1011,7 +1101,7 @@ describe('a guest’s saves at the first sign-in', () => {
     await a.save(long, aSave(5));
     a.use();
     const offer = await a.guest.guestDataOffered();
-    expect(offer).toEqual({play: false, saves: true});
+    expect(offer).toEqual({play: false, saves: true, replays: false});
     expect(await a.guest.answerGuestData(true, offer!)).toBe(true);
     expect(await a.guest.guestDataOffered()).toBeNull();
     // Asked again (a copy cut short elsewhere): not copied twice.
@@ -1030,7 +1120,7 @@ describe('a guest’s saves at the first sign-in', () => {
     const b = await device(srv, {café: aSave(4), g: aSave(5)});
     b.use();
     const offer = await b.guest.guestDataOffered();
-    expect(offer).toEqual({play: false, saves: true});
+    expect(offer).toEqual({play: false, saves: true, replays: false});
     expect(await b.guest.answerGuestData(true, offer!)).toBe(true);
     expect(await b.guest.guestDataOffered()).toBeNull();
     expect(Object.values(b.files())).toEqual([aSave(5)]);
@@ -1046,12 +1136,17 @@ describe('a guest’s saves at the first sign-in', () => {
     expect(await a.guest.guestDataOffered()).toBeNull();
     // Settings and progress asked about meanwhile, and answered.
     expect(
-      await a.guest.answerGuestData(true, {play: true, saves: false}),
+      await a.guest.answerGuestData(true, {
+        play: true,
+        saves: false,
+        replays: false,
+      }),
     ).toBe(true);
     denied.mockRestore();
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,
+      replays: false,
     });
   });
 
@@ -1065,6 +1160,7 @@ describe('a guest’s saves at the first sign-in', () => {
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,
+      replays: false,
     });
   });
 
@@ -1075,6 +1171,7 @@ describe('a guest’s saves at the first sign-in', () => {
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,
+      replays: false,
     });
   });
 
@@ -1083,7 +1180,11 @@ describe('a guest’s saves at the first sign-in', () => {
     const a = await device(srv, {g: aSave(4)});
     a.use();
     expect(
-      await a.guest.answerGuestData(false, {play: false, saves: true}),
+      await a.guest.answerGuestData(false, {
+        play: false,
+        saves: true,
+        replays: false,
+      }),
     ).toBe(true);
     expect(await a.guest.guestDataOffered()).toBeNull();
     expect(a.files()).toEqual({});
@@ -1099,6 +1200,389 @@ describe('a guest’s saves at the first sign-in', () => {
     expect(await a.guest.guestDataOffered()).toEqual({
       play: false,
       saves: true,
+      replays: false,
     });
+  });
+});
+
+describe('replays between two devices', () => {
+  it('uploads a replay with its version, and lists it on the other device without fetching it', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    const text = aReplay(3);
+    expect(await a.saveReplay('2026-12-14 12.00.00', text)).toBe(
+      '2026-12-14 12.00.00',
+    );
+    const {id} = a.replayEntry('2026-12-14 12.00.00')!;
+    expect(await a.syncNow()).toBe('done');
+    expect(a.replayEntry('2026-12-14 12.00.00')).toEqual({id, state: 'synced'});
+    const stored = srv.r2.objects.get(fileKey(USER, 'replay', id))!.bytes;
+    expect(stored.byteLength).toBeLessThan(text.length / 4);
+    expect(srv.used()).toBe(stored.byteLength);
+    expect(srv.db.sqlite.prepare('SELECT kind, meta FROM files').get()).toEqual(
+      {
+        kind: 'replay',
+        meta: JSON.stringify({replayVersion: REPLAY_VERSION}),
+      },
+    );
+
+    expect(await b.syncNow()).toBe('done');
+    expect(fetchesOf('replay')).toEqual([]);
+    expect(b.replayFiles()).toEqual({});
+    expect(b.cloud()).toEqual([
+      {id, name: '2026-12-14 12.00.00', replayVersion: REPLAY_VERSION},
+    ]);
+    // Opened: fetched, kept here, and no longer the account's to fetch.
+    expect(await b.fetchReplay(id)).toEqual({name: '2026-12-14 12.00.00'});
+    expect(b.replayFiles()).toEqual({'2026-12-14 12.00.00.json': text});
+    expect(b.replayEntry('2026-12-14 12.00.00')).toEqual({id, state: 'synced'});
+    expect(b.cloud()).toEqual([]);
+    expect(b.index.cloudIds('replay')).toEqual([]);
+    // Nothing goes back up, and nothing is listed twice.
+    expect(await b.syncNow()).toBe('done');
+    expect(b.cloud()).toEqual([]);
+    expect(
+      srv.db.sqlite.prepare('SELECT COUNT(*) AS n FROM files').get(),
+    ).toEqual({n: 1});
+  });
+
+  it('keeps saves and replays apart, in one listing', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.save('same', aSave(1));
+    await a.saveReplay('same', aReplay(1));
+    await a.syncNow();
+    await b.syncNow();
+    // One listing for both.
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(
+          ([url]) => typeof url === 'string' && url.startsWith('/api/files?'),
+        ),
+    ).toHaveLength(1);
+    expect(b.files()).toEqual({'same.json': aSave(1)});
+    expect(b.cloud().map(r => r.name)).toEqual(['same']);
+  });
+
+  it('fetches under a free name where the device has the name already', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('r', aReplay(1));
+    await b.saveReplay('r', aReplay(2));
+    await a.syncNow();
+    await b.syncNow();
+    const [theirs] = b.cloud();
+    expect(theirs!.name).toBe('r');
+    expect(await b.fetchReplay(theirs!.id)).toEqual({name: 'r (2)'});
+    expect(b.replayFiles()).toEqual({
+      'r.json': aReplay(2),
+      'r (2).json': aReplay(1),
+    });
+  });
+
+  it('deletes a replay everywhere, whether the other device fetched it or not', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    const c = await device(srv);
+    await a.saveReplay('r', aReplay(1));
+    await a.syncNow();
+    await b.syncNow();
+    await c.syncNow();
+    await c.fetchReplay(c.cloud()[0]!.id);
+    await a.removeReplay('r');
+    expect(await a.syncNow()).toBe('done');
+    expect(srv.db.sqlite.prepare('SELECT state FROM files').get()).toEqual({
+      state: 'deleted',
+    });
+    await b.syncNow();
+    await c.syncNow();
+    expect(b.cloud()).toEqual([]);
+    expect(c.replayFiles()).toEqual({});
+  });
+
+  it('deletes a replay only in the account from a device that never fetched it', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('r', aReplay(1));
+    await a.syncNow();
+    await b.syncNow();
+    const {id} = b.cloud()[0]!;
+    await b.removeCloud(id);
+    // Gone from the shelf at once, and not listed back before it is taken.
+    expect(b.cloud()).toEqual([]);
+    expect(await b.syncNow()).toBe('done');
+    expect(b.cloud()).toEqual([]);
+    expect(srv.r2.objects.size).toBe(0);
+    expect(srv.used()).toBe(0);
+    await a.syncNow();
+    expect(a.replayFiles()).toEqual({});
+  });
+
+  it('keeps a replay deleted here out of the shelf while a listing that began before lands', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('r', aReplay(1));
+    await a.syncNow();
+    const {id} = a.replayEntry('r')!;
+    // B noted it once; the note is lost, and B deletes the replay as a
+    // listing that names it is on its way.
+    await b.syncNow();
+    b.use();
+    b.index.setCloudFile('replay', id, null);
+    b.index.setLastSeq(['save', 'replay'], 0);
+    srv.answered = async url => {
+      if (url.startsWith('/api/files?')) {
+        srv.answered = null;
+        await b.removeCloud(id);
+      }
+    };
+    await b.syncNow();
+    expect(b.cloud()).toEqual([]);
+    await b.syncNow();
+    expect(b.cloud()).toEqual([]);
+    expect(srv.r2.objects.size).toBe(0);
+  });
+
+  it('lists a replay once where a listing that names it lands as it is fetched', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('r', aReplay(1));
+    await a.syncNow();
+    await b.syncNow();
+    const {id} = b.cloud()[0]!;
+    // The listing starts over, and the replay is opened while it is on its
+    // way: it lands naming a replay that is here by then.
+    b.use();
+    b.index.setLastSeq(['save', 'replay'], 0);
+    srv.answered = async url => {
+      if (url.startsWith('/api/files?')) {
+        srv.answered = null;
+        expect(await b.fetchReplay(id)).toEqual({name: 'r'});
+      }
+    };
+    await b.syncNow();
+    expect(b.cloud()).toEqual([]);
+    expect(b.replayFiles()).toEqual({'r.json': aReplay(1)});
+    // And the note it left is forgotten.
+    await b.syncNow();
+    b.use();
+    expect(b.index.cloudIds('replay')).toEqual([]);
+  });
+
+  it('keeps a replay deleted here out of the shelf where the delete takes the lock just before the note', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('r', aReplay(1));
+    await a.syncNow();
+    const {id} = a.replayEntry('r')!;
+    b.use();
+    // The listing has named it and the sync has looked for a delete of it:
+    // the player's delete asks for the lock just before the note does.
+    const locks = navigator.locks;
+    const request = locks.request.bind(locks);
+    let asked = false;
+    let deleting: Promise<boolean> | undefined;
+    const spy = vi.spyOn(locks, 'request').mockImplementation(((
+      name: string,
+      run: () => Promise<unknown>,
+    ) => {
+      if (name === `files:u:${USER}:replay` && !asked) {
+        asked = true;
+        deleting = b.index.deleteCloudFile('replay', id);
+      }
+      return request(name, run);
+    }) as never);
+    await b.syncNow();
+    expect(await deleting).toBe(true);
+    expect(b.cloud()).toEqual([]);
+    spy.mockRestore();
+    expect(await b.syncNow()).toBe('done');
+    expect(srv.r2.objects.size).toBe(0);
+  });
+
+  it('answers gone for a replay deleted since it was listed, and forgets it', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('r', aReplay(1));
+    await a.syncNow();
+    await b.syncNow();
+    const {id} = b.cloud()[0]!;
+    await a.removeReplay('r');
+    await a.syncNow();
+    expect(await b.fetchReplay(id)).toEqual({fault: 'gone'});
+    expect(b.cloud()).toEqual([]);
+    expect(b.replayFiles()).toEqual({});
+  });
+
+  it('fails a fetch offline, and keeps the replay listed for the next try', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('r', aReplay(1));
+    await a.syncNow();
+    await b.syncNow();
+    const {id} = b.cloud()[0]!;
+    srv.down = true;
+    expect(await b.fetchReplay(id)).toEqual({fault: 'failed'});
+    expect(b.cloud().map(r => r.id)).toEqual([id]);
+    srv.down = false;
+    expect(await b.fetchReplay(id)).toEqual({name: 'r'});
+  });
+
+  it('never keeps a fetched replay whose bytes are not the ones listed', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('r', aReplay(1));
+    await a.syncNow();
+    await b.syncNow();
+    const {id} = b.cloud()[0]!;
+    const key = fileKey(USER, 'replay', id);
+    const stored = srv.r2.objects.get(key)!;
+    const damaged = stored.bytes.slice();
+    damaged[10] = damaged[10]! ^ 0xff;
+    srv.r2.objects.set(key, {...stored, bytes: damaged});
+    expect(await b.fetchReplay(id)).toEqual({fault: 'failed'});
+    expect(b.replayFiles()).toEqual({});
+    expect(b.cloud().map(r => r.id)).toEqual([id]);
+    srv.r2.objects.set(key, stored);
+    expect(await b.fetchReplay(id)).toEqual({name: 'r'});
+  });
+
+  it('lists a replay from another build with its version, which says it cannot be watched', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('old', aReplay(1, REPLAY_VERSION - 1));
+    await a.syncNow();
+    await b.syncNow();
+    expect(b.cloud()).toEqual([
+      {id: expect.any(String), name: 'old', replayVersion: REPLAY_VERSION - 1},
+    ]);
+  });
+
+  it('notes the account’s replays again where the browser lost a fetched one', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('r', aReplay(1));
+    await a.syncNow();
+    await b.syncNow();
+    const {id} = b.cloud()[0]!;
+    await b.fetchReplay(id);
+    // The file goes, but not through the shelf.
+    await (
+      await navigator.storage.getDirectory()
+    )
+      .getDirectoryHandle('u')
+      .then(u => u.getDirectoryHandle(USER))
+      .then(u => u.getDirectoryHandle('replays'))
+      .then(d => d.removeEntry('r.json'));
+    expect(await b.syncNow()).toBe('done');
+    expect(b.cloud().map(r => r.id)).toEqual([id]);
+  });
+
+  it('forgets a replay the account no longer lists in full, and asks about one fetched here', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const b = await device(srv);
+    await a.saveReplay('noted', aReplay(1));
+    await a.saveReplay('fetched', aReplay(2));
+    await a.syncNow();
+    await b.syncNow();
+    const fetched = b.cloud().find(r => r.name === 'fetched')!;
+    await b.fetchReplay(fetched.id);
+    // A deletes both while B is away; 180 days on, the tombstones are gone.
+    await a.removeReplay('noted');
+    await a.removeReplay('fetched');
+    await a.syncNow();
+    await cleanFiles(
+      {DB: srv.env.DB, FILES: srv.r2.bucket},
+      Date.now() + TOMBSTONE_MS + 60_000,
+    );
+    expect(await b.syncNow()).toBe('done');
+    expect(b.cloud()).toEqual([]);
+    expect(b.replayEntry('fetched')).toEqual({id: fetched.id, state: 'ask'});
+    b.use();
+    expect(b.index.filesToAsk('replay')).toEqual(['fetched']);
+    await b.index.answerAsked(b.replays.replayShelf, 'fetched', false);
+    expect(b.replayFiles()).toEqual({});
+  });
+
+  it('says the account holds as many replays as it can for replays alone', async () => {
+    const srv = await server();
+    const a = await device(srv);
+    const insert = srv.db.sqlite.prepare(
+      `INSERT INTO files (user_id, kind, id, hash, name, size, codec, state, seq, created_at, deleted_at)
+       VALUES (?, 'replay', ?, ?, 'x', 1, 'zstd', 'deleted', 0, 0, 0)`,
+    );
+    for (let i = 0; i < 2000; i++)
+      insert.run(USER, crypto.randomUUID(), 'a'.repeat(64));
+    await a.saveReplay('r', aReplay(1));
+    await a.save('s', aSave(1));
+    expect(await a.syncNow()).toBe('done');
+    a.use();
+    expect(a.index.roomRefused('replay')).toBe('too-many');
+    expect(a.index.roomRefused('save')).toBeNull();
+    expect(a.entry('s')!.state).toBe('synced');
+    expect(a.replayEntry('r')!.state).toBe('new');
+  });
+});
+
+describe('a guest’s replays at the first sign-in', () => {
+  it('kept, are copied into the account and uploaded, apart from saves', async () => {
+    const srv = await server();
+    const replay = aReplay(4);
+    const a = await device(srv, {}, {'2026-01-01 10.00.00': replay});
+    a.use();
+    const offer = await a.guest.guestDataOffered();
+    expect(offer).toEqual({play: false, saves: false, replays: true});
+    expect(await a.guest.answerGuestData(true, offer!)).toBe(true);
+    expect(await a.guest.guestDataOffered()).toBeNull();
+    expect(a.replayFiles()).toEqual({'2026-01-01 10.00.00.json': replay});
+    // The guest's own copy stays.
+    expect(a.opfs.dump('replays')).toEqual({
+      '2026-01-01 10.00.00.json': replay,
+    });
+    expect(await a.syncNow()).toBe('done');
+    expect(a.replayEntry('2026-01-01 10.00.00')!.state).toBe('synced');
+  });
+
+  it('are asked about apart, where the account answered before replays were offered', async () => {
+    const srv = await server();
+    const a = await device(srv, {g: aSave(1)}, {r: aReplay(1)});
+    a.use();
+    a.local.setItem(`u:${USER}:guest-data-answered`, 'kept');
+    a.local.setItem(`u:${USER}:guest-saves-answered`, 'kept');
+    expect(await a.guest.guestDataOffered()).toEqual({
+      play: false,
+      saves: false,
+      replays: true,
+    });
+  });
+
+  it('declined, stay the guest’s', async () => {
+    const srv = await server();
+    const a = await device(srv, {}, {r: aReplay(1)});
+    a.use();
+    expect(
+      await a.guest.answerGuestData(false, {
+        play: false,
+        saves: false,
+        replays: true,
+      }),
+    ).toBe(true);
+    expect(await a.guest.guestDataOffered()).toBeNull();
+    expect(a.replayFiles()).toEqual({});
   });
 });

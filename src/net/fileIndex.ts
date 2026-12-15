@@ -1,8 +1,9 @@
 /**
- * The local half of syncing saved games (docs/login.md, "Syncing"): the
- * account's sync index, beside its files. Each local file of an account
- * has a random id, given when it is written (or, for a file written
- * before, at the next sync) and kept when it is downloaded, and a state:
+ * The local half of syncing saved games and replays (docs/login.md,
+ * "Syncing"): the account's sync index, beside its files. Each local file
+ * of an account has a random id, given when it is written (or, for a file
+ * written before, at the next sync) and kept when it is downloaded, and a
+ * state:
  *
  *   new      not in the account yet: the next sync uploads it
  *   synced   the account has it
@@ -11,12 +12,15 @@
  *   refused  the server will never take it (too large, say)
  *
  * Beside them: the ids the player deleted here that the server has yet to
- * delete, the change number the last listing reached, and whether the
- * quota refused an upload. All in localStorage under the account's prefix,
- * a key each, so that two tabs never write over each other's marks. A
- * guest has none of it: nothing of a guest's is synced.
+ * delete, the change number the last listing reached, whether the quota
+ * refused an upload, and, for a kind fetched only when opened (replays),
+ * the account's files this device does not have yet. All in localStorage
+ * under the account's prefix, a key each, so that two tabs never write
+ * over each other's marks. A guest has none of it: nothing of a guest's
+ * is synced.
  *
- * No network here: the save store marks its writes and deletes through it.
+ * No network here: the file stores mark their writes and deletes through
+ * it (app/accountFiles.ts).
  */
 import {stashGet, stashSet} from '../app/stash';
 import type {FileKind} from '../protocol/files';
@@ -36,6 +40,10 @@ export interface Shelf {
   remove(name: string): Promise<boolean>;
   /** The head a row shows, from the file's first bytes; null for none. */
   meta(head: string): string | null;
+  /** Fetched only when opened: a file the account has and this device
+   * lacks is listed (cloudFiles), not downloaded. Replays are, since every
+   * finished match makes one and few are watched again. */
+  lazy?: boolean;
 }
 
 export type EntryState = 'new' | 'synced' | 'ask' | 'refused';
@@ -47,8 +55,9 @@ export interface Entry {
 
 const ENTRY = 'file:';
 const GONE = 'file-gone:';
+const CLOUD = 'file-cloud:';
 const SEQ = 'files-seq';
-const FULL = 'files-full';
+const FULL = 'files-full:';
 
 /** Run `run` holding the account's lock on its files of `kind` (Web Locks,
  * which every supported browser has). A delete here holds it, and so does
@@ -220,24 +229,103 @@ export function setLastSeq(kinds: readonly FileKind[], seq: number): boolean {
   );
 }
 
-/** Why the server last refused an upload for want of room: 'full' (the
- * quota) or 'too-many' (files), or null where the last upload got in. */
+/** Why the server last refused an upload of `kind` for want of room:
+ * 'full' (the quota) or 'too-many' (files of the kind), or null where the
+ * last upload got in. */
 export type Room = 'full' | 'too-many' | null;
 
-export function roomRefused(): Room {
-  return stashGet('local', accountKey(FULL)) as Room;
+export function roomRefused(kind: FileKind): Room {
+  return stashGet('local', accountKey(`${FULL}${kind}`)) as Room;
 }
 
-export function setRoomRefused(room: Room): void {
-  if (roomRefused() === room) return;
-  stashSet('local', accountKey(FULL), room);
+export function setRoomRefused(kind: FileKind, room: Room): void {
+  if (roomRefused(kind) === room) return;
+  stashSet('local', accountKey(`${FULL}${kind}`), room);
   filesChanged();
 }
 
-/** The files a full listing found missing from the account, which wait on
- * the player: each name, newest first. */
-export function filesToAsk(shelf: Shelf): string[] {
-  return [...entries(shelf.kind)]
+/** A file of the account's that this device does not have, as its
+ * listing named it: enough to show its row and to fetch it. */
+export interface CloudFile {
+  id: string;
+  name: string;
+  hash: string;
+  size: number;
+  codec: string;
+  meta: string | null;
+}
+
+const cloudKey = (kind: FileKind, id: string): string =>
+  accountKey(`${CLOUD}${kind}:${id}`);
+
+export function cloudFile(kind: FileKind, id: string): CloudFile | null {
+  const raw = stashGet('local', cloudKey(kind, id));
+  if (raw === null) return null;
+  try {
+    return {id, ...(JSON.parse(raw) as Omit<CloudFile, 'id'>)};
+  } catch {
+    return null;
+  }
+}
+
+/** Note `file` as the account's and not here, or with null forget it. Run
+ * holding withFiles. Answers whether the note was kept. */
+export function setCloudFile(
+  kind: FileKind,
+  id: string,
+  file: Omit<CloudFile, 'id'> | null,
+): boolean {
+  // Only these fields: a listing's row carries more, which a note needs
+  // not keep.
+  return stashSet(
+    'local',
+    cloudKey(kind, id),
+    file &&
+      JSON.stringify({
+        name: file.name,
+        hash: file.hash,
+        size: file.size,
+        codec: file.codec,
+        meta: file.meta,
+      }),
+  );
+}
+
+/** Every id of `kind` noted as the account's and not here. */
+export function cloudIds(kind: FileKind): string[] {
+  const prefix = cloudKey(kind, '');
+  return keysFrom(prefix).map(key => key.slice(prefix.length));
+}
+
+/** The account's files of `kind` that this device does not have, to show
+ * beside its own: none that is here after all, noted by a listing that
+ * crossed its fetch (the next sync forgets the note). */
+export function cloudFiles(kind: FileKind): CloudFile[] {
+  const here = new Set(Array.from(entries(kind).values(), e => e.id));
+  return cloudIds(kind).flatMap(id => {
+    const file = here.has(id) ? null : cloudFile(kind, id);
+    return file ? [file] : [];
+  });
+}
+
+/** The player deletes a file of the account's that is not here: owed to
+ * the server, which deletes it on every device. Answers whether the
+ * delete was kept. */
+export function deleteCloudFile(kind: FileKind, id: string): Promise<boolean> {
+  return withFiles(kind, async () => {
+    if (!stashSet('local', accountKey(`${GONE}${kind}:${id}`), '1'))
+      return false;
+    setCloudFile(kind, id, null);
+    localChanged();
+    filesChanged();
+    return true;
+  });
+}
+
+/** The files of `kind` a full listing found missing from the account,
+ * which wait on the player: each name, newest first. */
+export function filesToAsk(kind: FileKind): string[] {
+  return [...entries(kind)]
     .filter(([, e]) => e.state === 'ask')
     .map(([name]) => name)
     .sort()

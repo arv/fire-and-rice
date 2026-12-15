@@ -24,11 +24,15 @@ import {
 } from 'solid-js';
 import {render} from 'solid-js/web';
 import {BUILD_LABEL} from '../app/buildInfo';
-import {HEAD_BYTES} from '../app/fileStore';
 import {missionUrl} from '../app/gameConfig';
 import {dropNote, importDropped} from '../app/importDrop';
-import {readReplayVersion} from '../app/replay';
-import {deleteReplayFile, listReplayFiles} from '../app/replayStore';
+import {
+  cloudReplays,
+  deleteCloudReplay,
+  deleteReplayFile,
+  fetchReplay,
+  listReplayFiles,
+} from '../app/replayStore';
 import {backClick, cameFrom, goto, onAddressChange} from '../app/router';
 import {deleteSaveFile, listSaveFiles} from '../app/saveStore';
 import {setUpdateStage} from '../app/serviceWorker';
@@ -79,8 +83,11 @@ interface Row {
   tip: string;
   /** A blob URL for the file, minted with the row for the drag out. */
   url: string;
-  /** The file itself, for export: kept and exportable whatever its state. */
-  file: File;
+  /** The file itself, for export: kept and exportable whatever its state.
+   * None for a file only in the account, which is fetched when opened. */
+  file?: File;
+  /** The account's id of a file only in the account. */
+  cloud?: string;
 }
 
 /** A shelf that cannot be listed is an empty shelf, not a broken menu. */
@@ -92,7 +99,7 @@ function settle(rows: () => Promise<Row[]>): () => Promise<Row[]> {
  * catch its own outbound drag and file a duplicate of it. */
 let dragOut = false;
 
-function exportFile(row: Row): void {
+function exportFile(row: Row & {file: File}): void {
   const url = URL.createObjectURL(row.file);
   const link = document.createElement('a');
   link.href = url;
@@ -125,30 +132,44 @@ async function saveRows(): Promise<Row[]> {
 }
 
 async function replayRows(): Promise<Row[]> {
-  return Promise.all(
-    (await listReplayFiles()).map(async file => {
-      const head = await file.file.slice(0, HEAD_BYTES).text();
-      const label: ShelfLabel = replayLabel(
-        readReplayVersion(head),
-        REPLAY_VERSION,
-      );
-      return {
-        name: file.name,
-        readable: label.readable,
-        tip: label.tip,
-        file: file.file,
-        url: '',
-        note: label.note,
-      };
-    }),
-  );
+  const here = (await listReplayFiles()).map(file => {
+    const label: ShelfLabel = replayLabel(file.replayVersion, REPLAY_VERSION);
+    return {
+      name: file.name,
+      readable: label.readable,
+      tip: label.tip,
+      file: file.file,
+      url: '',
+      note: label.note,
+    };
+  });
+  // The account's that this device lacks: listed with the rest, fetched
+  // once opened.
+  const there = cloudReplays().map(replay => {
+    const label = replayLabel(replay.replayVersion, REPLAY_VERSION);
+    return {
+      name: replay.name,
+      readable: label.readable,
+      tip: label.readable
+        ? 'Fetch it from your account and watch it.'
+        : label.tip.replace(
+            'you can delete it or export it',
+            'you can delete it',
+          ),
+      url: '',
+      note: label.readable ? 'In your account' : label.note,
+      cloud: replay.id,
+    };
+  });
+  // Newest first, as each list is.
+  return [...here, ...there].sort((a, b) => b.name.localeCompare(a.name));
 }
 
 function Shelf(props: {
   title: string;
   rows: Row[] | undefined;
-  open(name: string): void;
-  remove(name: string): void;
+  open(row: Row): void;
+  remove(row: Row): void;
 }): JSX.Element {
   return (
     <Show when={props.rows?.length}>
@@ -157,21 +178,25 @@ function Shelf(props: {
         <ul>
           <For each={props.rows}>
             {row => {
+              const file = row.file;
               // Minted with the row and revoked with it: dragend is too soon
-              // to revoke, a desktop drop may still be reading from it.
-              row.url = URL.createObjectURL(row.file);
-              onCleanup(() => URL.revokeObjectURL(row.url));
+              // to revoke, a desktop drop may still be reading from it. A
+              // row only in the account has no file to drag out yet.
+              if (file) {
+                row.url = URL.createObjectURL(file);
+                onCleanup(() => URL.revokeObjectURL(row.url));
+              }
               return (
                 <li
-                  draggable={true}
+                  draggable={file !== undefined}
                   onDragStart={e => {
-                    dragOut = true;
                     const dt = e.dataTransfer;
-                    if (!dt) return;
+                    if (!dt || !file) return;
+                    dragOut = true;
                     // Two spellings of "this file": the item for a web drop
                     // target, DownloadURL for Chromium's drop onto a desktop.
                     // Both are in hand now — a drag cannot wait on OPFS.
-                    dt.items.add(row.file);
+                    dt.items.add(file);
                     dt.setData(
                       'DownloadURL',
                       `application/json:${row.name}.json:${row.url}`,
@@ -186,15 +211,16 @@ function Shelf(props: {
                     class="open"
                     tip={row.tip}
                     inactive={!row.readable}
-                    onClick={() => props.open(row.name)}
+                    onClick={() => props.open(row)}
                   >
                     <span>{row.name}</span>
                     <small>{row.note}</small>
                   </TipButton>
                   <TipButton
+                    classList={{absent: !file}}
                     aria-label={`Export ${row.name}`}
                     tip="Save a copy of the file to your computer."
-                    onClick={() => exportFile(row)}
+                    onClick={() => file && exportFile({...row, file})}
                   >
                     <Glyph name="export" />
                   </TipButton>
@@ -203,7 +229,7 @@ function Shelf(props: {
                     tip="Delete it for good. You are asked first."
                     onClick={() => {
                       if (confirm(`Delete "${row.name}" for good?`)) {
-                        props.remove(row.name);
+                        props.remove(row);
                       }
                     }}
                   >
@@ -391,20 +417,49 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   const [place, setPlace] = createSignal(placeFromUrl());
   onCleanup(onAddressChange(() => setPlace(placeFromUrl())));
   const [saves, savesActions] = createResource(settle(saveRows));
-  // A sync can bring saves down from the account, or delete one deleted on
-  // another device: the shelf shows what is here now, read once a run of
-  // changes pauses rather than once for each file.
+  const [replays, replaysActions] = createResource(settle(replayRows));
+  // A sync can bring saves down from the account, note a replay there, or
+  // delete one deleted on another device: the shelves show what is here
+  // now, read once a run of changes pauses rather than once for each file.
   let refetchTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(
     onFilesChanged(() => {
       clearTimeout(refetchTimer);
-      refetchTimer = setTimeout(() => void savesActions.refetch(), 150);
+      refetchTimer = setTimeout(() => {
+        void savesActions.refetch();
+        void replaysActions.refetch();
+      }, 150);
     }),
   );
   onCleanup(() => clearTimeout(refetchTimer));
-  const [replays, replaysActions] = createResource(settle(replayRows));
   const open = (url: string): void => goto(url);
   const [note, setNote] = createSignal('');
+  /** A replay only in the account: fetched, then watched. One click at a
+   * time; the note says how it goes. */
+  let fetching = false;
+  const openReplay = async (row: Row): Promise<void> => {
+    if (row.cloud === undefined) {
+      open(`?replay=${encodeURIComponent(row.name)}`);
+      return;
+    }
+    if (fetching) return;
+    fetching = true;
+    setNote(`Fetching ${row.name} from your account…`);
+    const fetched = await fetchReplay(row.cloud).finally(() => {
+      fetching = false;
+    });
+    if ('name' in fetched) {
+      setNote('');
+      open(`?replay=${encodeURIComponent(fetched.name)}`);
+      return;
+    }
+    setNote(
+      fetched.fault === 'gone'
+        ? `${row.name} is no longer in your account.`
+        : `Could not fetch ${row.name}. Try again once you are online.`,
+    );
+    void replaysActions.refetch();
+  };
   const [over, setOver] = createSignal(0);
   const fileDrag = (e: DragEvent): boolean =>
     !dragOut && (e.dataTransfer?.types.includes('Files') ?? false);
@@ -438,9 +493,9 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
     <Shelf
       title="Saved games"
       rows={saves()?.filter(row => row.mission === mission)}
-      open={name => open(`?load=${encodeURIComponent(name)}`)}
-      remove={name =>
-        void deleteSaveFile(name).then(() => savesActions.refetch())
+      open={row => open(`?load=${encodeURIComponent(row.name)}`)}
+      remove={row =>
+        void deleteSaveFile(row.name).then(() => savesActions.refetch())
       }
     />
   );
@@ -544,9 +599,13 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
             <Shelf
               title="Saved replays"
               rows={replays()}
-              open={name => open(`?replay=${encodeURIComponent(name)}`)}
-              remove={name =>
-                void deleteReplayFile(name).then(() => replaysActions.refetch())
+              open={row => void openReplay(row)}
+              remove={row =>
+                void (
+                  row.cloud === undefined
+                    ? deleteReplayFile(row.name)
+                    : deleteCloudReplay(row.cloud)
+                ).then(() => replaysActions.refetch())
               }
             />
           </Match>

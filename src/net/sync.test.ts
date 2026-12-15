@@ -819,9 +819,14 @@ describe('a guest’s data at the first sign-in', () => {
     expect(await p.guest.guestDataOffered()).toEqual({
       play: true,
       saves: false,
+      replays: false,
     });
     expect(
-      await p.guest.answerGuestData(true, {play: true, saves: false}),
+      await p.guest.answerGuestData(true, {
+        play: true,
+        saves: false,
+        replays: false,
+      }),
     ).toBe(true);
     expect(await p.guest.guestDataOffered()).toBeNull();
     expect(p.view.viewSettings()).toMatchObject({look: 'print', showFps: true});
@@ -850,7 +855,11 @@ describe('a guest’s data at the first sign-in', () => {
   it('declined, leaves the guest’s data and the account apart', async () => {
     const {server, p} = await withGuestData();
     expect(
-      await p.guest.answerGuestData(false, {play: true, saves: false}),
+      await p.guest.answerGuestData(false, {
+        play: true,
+        saves: false,
+        replays: false,
+      }),
     ).toBe(true);
     expect(await p.guest.guestDataOffered()).toBeNull();
     await p.sync.syncNow();

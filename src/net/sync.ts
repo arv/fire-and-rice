@@ -1,9 +1,9 @@
 /**
- * Settings, campaign progress and saved games, mirrored to a signed-in
- * player's account (docs/login.md, "Syncing"). The local copy stays the one
- * the game reads and writes; this only carries it to the server and back.
- * Saved games, which are files, are copied by fileSync.ts as the last part
- * of each sync.
+ * Settings, campaign progress, saved games and replays, mirrored to a
+ * signed-in player's account (docs/login.md, "Syncing"). The local copy
+ * stays the one the game reads and writes; this only carries it to the
+ * server and back. Saved games and replays, which are files, are copied by
+ * fileSync.ts as the last part of each sync.
  *
  * Each sync pushes first, then pulls. It sends every setting changed here
  * and every mission won here that the server has yet to take (syncStore.ts
@@ -20,6 +20,7 @@
  * reloads as the guest once that loses nothing (startSync). A guest never
  * syncs.
  */
+import {replayShelf} from '../app/replayStore';
 import {saveShelf} from '../app/saveStore';
 import {
   ACCOUNT_HEADER,
@@ -29,7 +30,8 @@ import {
 } from '../protocol/sync';
 import {mergeMissions} from '../ui/campaign';
 import {activeAccount, activeAccountId} from './activeAccount';
-import {syncFiles} from './fileSync';
+import type {Shelf} from './fileIndex';
+import {fetchCloudFile, syncFiles, type Fetched} from './fileSync';
 import {
   dirtySettings,
   missionTaken,
@@ -116,7 +118,20 @@ async function syncAs(account: string): Promise<void> {
   mergeMissions(campaign.missions.map(m => m.mission));
   await syncFiles(
     (url, init, accept) => ask(account, url, init, accept),
-    saveShelf,
+    [saveShelf, replayShelf],
+  );
+}
+
+/** Bring the account's file `id` of `shelf`, which a sync noted and this
+ * device lacks, here to open it (fileSync.ts). A guest's page, or one
+ * that stopped syncing, has none to fetch. */
+export function fetchFromAccount(shelf: Shelf, id: string): Promise<Fetched> {
+  const account = activeAccountId();
+  if (stopped || account === null) return Promise.resolve({fault: 'failed'});
+  return fetchCloudFile(
+    (url, init, accept) => ask(account, url, init, accept),
+    shelf,
+    id,
   );
 }
 

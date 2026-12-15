@@ -1,8 +1,8 @@
 # Login and cloud saves — design
 
-Status: agreed design. Steps 1–3 of the build order are built: sign-in,
-settings and campaign sync, and saved games with R2 and the quota. Replays
-and passkeys are not.
+Status: agreed design. Steps 1–4 of the build order are built: sign-in,
+settings and campaign sync, saved games with R2 and the quota, and
+replays. Passkeys are not.
 
 ## Decisions so far
 
@@ -263,8 +263,7 @@ it while signed in.
 origin, not to a player, so they are split by owner. Signed out, the game
 uses the guest store, exactly today's keys and directories. Signed in, it
 uses the account's: OPFS under `/u/<userId>/saves` and `/u/<userId>/replays`,
-and localStorage keys prefixed `u:<userId>:`. (Built so far for saves only:
-replays stay in the shared `/replays` until step 4 syncs them.) Signing out switches back to
+and localStorage keys prefixed `u:<userId>:`. Signing out switches back to
 the guest store and leaves the account's local copy in place for the next
 sign-in, so nothing of one account is ever shown to, or uploaded into,
 another. (A shared computer can remove it with "Sign out and forget this
@@ -333,8 +332,8 @@ an account's seat).
   account's prefix, one `file:<kind>:<name>` key per file holding its id
   and whether the server has it; a file that has no entry (written before
   sync existed, or copied in from the guest store) gets its id at the next
-  sync. Each sync lists `GET /api/files` (both kinds,
-  live files and tombstones), paged by change number: `?since=<seq>`
+  sync. Each sync lists `GET /api/files` once for both kinds (live files
+  and tombstones), paged by change number: `?since=<seq>`
   answers the rows with a larger `seq`, at most 500, in `seq` order, and the
   device stores the last `seq` it saw. Every change to a `files` row
   (insert, state change, tombstone) takes the next number in the same D1
@@ -353,6 +352,24 @@ an account's seat).
   Then it first deletes locally every file whose id is
   tombstoned, then copies whatever one side has and the other lacks,
   matching by id.
+  - **Replays are fetched when opened.** Every decided match files a
+    replay unasked, and few are watched again, so a device does not
+    download the account's replays as it does saves. The listing notes
+    each replay the device lacks in the account's local sync index (a
+    `file-cloud:replay:<id>` key with its name, hash, size, codec and
+    `meta`), and the replay list shows it beside the device's own, from
+    its `meta` (`{"replayVersion": n}`, so a replay from another build is
+    marked as one). Opening it downloads it as a sync would (checked
+    against the listed hash, under a free name), keeps it, and then plays
+    it; offline, the row stays for another try, and a replay deleted
+    meanwhile (404) leaves the list. A tombstone, or a full listing that
+    no longer has it, removes the note. Deleting a replay that is only in
+    the account is owed to the server like any delete, and reaches every
+    device. Noting a replay and deleting one take the same lock, so a
+    listing already on its way never notes back a replay just deleted.
+    One fetched while a listing that names it lands may be noted again;
+    the list never shows a note whose id is here, and the next sync
+    forgets it.
   - **Download:** `GET /api/files/:kind/:id` streams the bytes. It looks
     only under the signed-in user's own rows and R2 prefix, and answers 404
     for another account's id, a tombstone or a file still uploading. The
@@ -385,7 +402,10 @@ an account's seat).
   account's. Saved games are answered apart from progress and settings
   (`guest-saves-answered` beside `guest-data-answered`), so an account that
   answered before saves synced is asked once more, about its saves only.
-  A guest save whose name and free variants the account already uses is
+  Replays joined at step 4 the same way (`guest-replays-answered`): replays
+  kept in the shared `/replays` by a build before step 4, while signed in,
+  are guest data now, and are offered once like any other.
+  A guest save or replay whose name and free variants the account already uses is
   copied under a name of its own, as a download is; a guest file under a
   name no build writes can never be read, so it is neither offered nor
   waited on. A save that fails to copy for a moment keeps the question open.
@@ -419,7 +439,8 @@ bytes, so R2 never holds an object D1 does not know about:
    answers "deleted". If no row was written for lack of room, the upload is
    refused (507) and the game says so: the save still happens on the
    device, and the account menu says the account is full until a delete
-   makes room. The answers are 201 stored, 200 already have it, 412
+   makes room. Room is kept apart per kind on the device (`files-full:<kind>`):
+   too many replays never tells the player their saves will not fit. The answers are 201 stored, 200 already have it, 412
    conflict, 423 busy, 410 deleted, 507 full or too many files, and 422
    when the bytes did not match.
 2. **Stream** into R2 at the row's key. Exactly the declared number of
@@ -489,6 +510,30 @@ because a save's bulk is its own map, not shared text.
 
 The anonymous replay upload stays as it is: it is a training set, not the
 player's shelf. A signed-in player's replays also go to their account.
+
+**Replays need no limit of their own** (measured for step 4). A replay is
+the match's command log, and from a save, the save's world too, so it
+compresses as well as a save does and is never much larger than one.
+Measured on AI matches on hard, every seat a computer, recorded as the sim
+worker records a match, on a 112 map, with zstd 9 (a person's orders are
+logged the same way, but how many a person gives was not measured):
+
+| Replay | JSON | zstd 9 |
+| --- | --- | --- |
+| 2 seats, decided at 30 min | 57,164 | 4,578 |
+| 4 seats, 10 min | 26,801 | 2,566 |
+| 4 seats, 45 min | 225,419 | 16,718 |
+| 4 seats, 75 min | 341,362 | 25,152 |
+| 2 seats, from a save at 45 min, to 75 | 869,348 | 25,876 |
+| 4 seats, from a save at 45 min, to 75 | 1,280,202 | 64,452 |
+
+So the 2,000 replay rows an account may hold come to about 50 MB of
+replays from the start of a match, and 130 MB if every one began from a
+late save: replays cannot crowd the saves out of the 500 MB, and no share
+of the quota is set aside for them. What can run out first is the row
+limit: rows count tombstones for 180 days, and a player who finishes 15
+matches a day reaches 2,000 replays in about four months; past it, new
+replays stay on the device and the account menu says so.
 
 ## Multiplayer
 
@@ -603,7 +648,7 @@ Signing out on a device leaves that account's local copy in place (see "Each acc
    screen. Names on lobby seats come with it.
 2. **Settings and campaign progress** sync.
 3. **Saved games** sync, with R2 and the quota.
-4. **Replays** sync.
+4. **Replays** sync, fetched when opened.
 5. **Passkeys:** "Add a passkey" in settings, then passkey sign-in.
 
 Each step ships on its own and leaves signed-out play untouched.
