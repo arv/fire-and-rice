@@ -34,6 +34,7 @@ import {
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import {Crest, seatCss} from './Crest';
+import {ReplayNotice, SharingLine} from './ReplayNotice.tsx';
 import {Stack} from './Stack';
 import {Info, TipButton} from './Tooltip';
 import {viewSettings} from './viewSettings.ts';
@@ -395,7 +396,11 @@ export function Lobby(props: {
             {room => <Room hooks={room()} onLeave={props.onLeave} />}
           </Show>
         </Show>
+        {/* An invitation's link opens here, past the start page, so the
+            line on what a finished match is sent to is said here too. */}
+        <SharingLine />
       </div>
+      <ReplayNotice />
     </main>
   );
 }

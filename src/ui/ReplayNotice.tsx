@@ -3,8 +3,9 @@
  * public shelf on the server (app/replayUpload.ts, server/worker/
  * replayShelf.ts), where it is kept and may be used to train the computer
  * players. A player is owed that in writing somewhere they will see it
- * before it happens, so the start menu says it in one line and opens this
- * for the rest, and the settings offer the same switch beside it.
+ * before it happens, so the start page and the lobby say it in one line
+ * (SharingLine) and open this for the rest, and the settings offer the same
+ * switch beside it.
  *
  * The wording is the old field guide's License page (2775657e) where it
  * still holds, and corrected where the facts moved: the shelf lives in
@@ -24,6 +25,7 @@
 import {type JSX} from 'solid-js';
 import {Glyph} from './icons.tsx';
 import {changeViewSettings, viewSettings} from './viewSettings.ts';
+import './settingsDialog.css';
 
 export const REPLAY_NOTICE = 'replay-notice';
 
@@ -41,6 +43,30 @@ export function ShareReplaysToggle(props: {describedBy?: string}): JSX.Element {
       />
       Share finished matches
     </label>
+  );
+}
+
+/**
+ * The notice in one line, and the way to the rest of it: said on the start
+ * page under the ways in, and in the lobby, which an invitation's link opens
+ * without the start page ever showing. Either way it is read before the
+ * first match it speaks of is chosen. The screen that shows it renders the
+ * notice too.
+ */
+export function SharingLine(): JSX.Element {
+  return (
+    <p class="sharing">
+      {viewSettings().shareReplays
+        ? 'Finished matches are sent to a public replay shelf and may be used to train the computer players.'
+        : 'Replay sharing is off: this browser sends no finished matches.'}{' '}
+      <button
+        type="button"
+        attr:commandfor={REPLAY_NOTICE}
+        attr:command="show-modal"
+      >
+        Replay sharing
+      </button>
+    </p>
   );
 }
 

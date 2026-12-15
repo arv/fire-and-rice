@@ -170,8 +170,9 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
   match quit after half a minute (`worthUploading`), goes to the public
   shelf (`app/replayUpload.ts`, `server/worker/replayShelf.ts`: R2 under
   `shelf/`, 500 replays or 256 MB, readable by anyone at `/all-replays`).
-  The start page says so in one line under the ways in, and opens the
-  replay notice (`ui/ReplayNotice.tsx`, also reached from the settings):
+  The start page says so in one line under the ways in, as does the lobby
+  (an invitation's link opens it past the start page), and the line opens
+  the replay notice (`ui/ReplayNotice.tsx`, also reached from the settings):
   what a replay holds, the location the server adds, who can read it, that
   pruning is not deletion, and that it may be used as training data. The
   setting `shareReplays` (`ui/viewSettings.ts`, on by default) is read by
