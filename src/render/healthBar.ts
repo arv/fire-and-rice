@@ -21,6 +21,8 @@ export function healthBand(left: number): HealthBand {
   return left > 0.5 ? 'plenty' : left > 0.25 ? 'half' : 'little';
 }
 
+/** Copied as --health-* in ui/hud.css, for the selection's boxes: change
+ * both together. */
 export const HEALTH_COLOURS: Record<HealthBand, THREE.Color> = {
   plenty: new THREE.Color(0x7fc34a),
   half: new THREE.Color(0xe8b13a),

@@ -330,5 +330,7 @@ and "The orders" sections of `hud.css`; Erik, 2026-12-15, from the slate mock-up
 - The army's keys on the bottom edge are one slate with a hairline between
   keys. The groups are small slates, and the group selected is vermilion.
   A finger's rail is a slate of 44px squares. Where the orders are up, the
-  army stops short of them and wraps upward instead.
+  army and the groups stop short of them and wrap upward instead. On a small
+  screen the orders stand on the same row, against the people selected at
+  the right rather than in the middle, so that they clear the army.
 - The build fan is unchanged: the mock-up's "← Build" key was not built.

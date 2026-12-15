@@ -1197,11 +1197,12 @@
 
 /* ——— The people selected ———
  * A slate at the foot of the side column (Hud.tsx, UnitPanel), kind by
- * kind: its name and how many in the serif, then a box for each, vermilion
- * to its health over the dark, its rank in pale pips. */
+ * kind: its name and how many in the serif, then a box for each, filled to
+ * its health over the dark in the map's bars' colours, its rank in pale
+ * pips. */
 .hud .side .unit-panel {
-  /* Health by the map's bars' bands and colours (render/healthBar.ts):
-     plenty green, half amber, little red. */
+  /* Health by the map's bars' bands (healthBand) and colours: a copy of
+     HEALTH_COLOURS in render/healthBar.ts, to be changed with it. */
   --health-plenty: #7fc34a;
   --health-half: #e8b13a;
   --health-little: #d9432f;
@@ -1446,9 +1447,12 @@
 }
 
 /* What stands on the bottom edge at its left, the army and a finger's
- * rail, stops short of the orders: it wraps upward instead (the orders'
- * half, at their widest, is 250px). */
-.hud:has(> .order-dock) .bottom-middle .edge {
+ * rail, and the groups over it, stop short of the orders and the hint over
+ * them: they wrap upward instead (the orders' half, at their widest, is
+ * 250px). A small screen lifts the orders over the edge instead (below). */
+.hud:not([data-compact]):has(> .order-dock)
+  .bottom-middle
+  > :is(.edge, .groups) {
   max-width: calc(
     var(--screen-w) / 2 - 250px - 2 * var(--gap) - var(--bottom-start, 0px)
   );
@@ -2086,10 +2090,31 @@
     width: 232px;
   }
 
-  /* The orders wrap to a second line rather than leave the screen. */
+  /* The orders stand on the bottom row, beside the people selected at
+     the right, so that they clear the army and the rail at the left. Where
+     even that is too narrow, they wrap to a second line rather than leave
+     the screen. */
+  .order-dock {
+    left: auto;
+    right: calc(2 * var(--gap) + 232px + var(--safe-right, 0px));
+    translate: none;
+    align-items: flex-end;
+  }
+
   .order-slate {
     max-width: calc(
-      var(--screen-w) - 2 * var(--gap) - var(--safe-left, 0px) -
+      var(--screen-w) - 232px - 3 * var(--gap) - var(--safe-left, 0px) -
+        var(--safe-right, 0px)
+    );
+  }
+
+  /* What stands at the left of the bottom edge, and the groups over it,
+     stop short of the orders (500px at their widest): they wrap upward
+     instead. */
+  &:has(> .order-dock) .bottom-middle > :is(.edge, .groups) {
+    max-width: calc(
+      var(--screen-w) - 232px - 500px - 4 * var(--gap) -
+        var(--bottom-start, 0px) - var(--safe-left, 0px) -
         var(--safe-right, 0px)
     );
   }

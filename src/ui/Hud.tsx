@@ -382,7 +382,7 @@ function Orders(props: {orders: NonNullable<HudHooks['orders']>}): JSX.Element {
           </p>
         )}
       </Show>
-      <div class="order-slate" role="toolbar" aria-label="Orders">
+      <div class="order-slate" role="group" aria-label="Orders">
         <div class="order-group">
           <For each={ARMED.filter(order => !order.soldiers || soldiers())}>
             {order => (
