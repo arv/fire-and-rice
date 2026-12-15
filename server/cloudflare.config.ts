@@ -59,9 +59,10 @@ export default defineConfig({
       }),
       // Saved games (and, at step 4, replays) of signed-in players, at
       // u/<userId>/<kind>/<fileId> (worker/fileRoutes.ts). Made by hand
-      // once: `cf r2 bucket create fire-and-rice-files`. Bound by its name,
-      // which is an R2 bucket's only id and which Cloudflare reports back;
-      // no jurisdiction, as the bucket has none.
+      // once: `cf r2 buckets create --name fire-and-rice-files` (see
+      // README.md). Bound by its name, which is an R2 bucket's only id and
+      // which Cloudflare reports back; no jurisdiction, as the bucket has
+      // none.
       FILES: bindings.r2({name: 'fire-and-rice-files'}),
       // PUT /api/files/:kind/:id, per account: tiny files cannot fill D1.
       UPLOAD_LIMIT: bindings.rateLimit({
