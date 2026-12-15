@@ -123,6 +123,13 @@ export function standIn(recipe: UnitRecipe): THREE.Group {
         new THREE.Vector3(...min),
         new THREE.Vector3(...max),
       );
+      // Drawn out as the piece is (tools/art/lib/unit.ts).
+      if (item.drawn) {
+        const {below, times} = item.drawn;
+        for (const end of [box.min, box.max]) {
+          if (end.y < below) end.y = below + (end.y - below) * times;
+        }
+      }
       const size = box.getSize(new THREE.Vector3());
       const middle = box.getCenter(new THREE.Vector3());
       holder.add(
