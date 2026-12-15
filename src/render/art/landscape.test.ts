@@ -23,8 +23,9 @@ import {SEEN} from '../jetty.ts';
 import {butterflyAnchors, wander} from './butterflies.ts';
 import {Chunked, CHUNK} from './chunked.ts';
 import {
-  BLOOM_COLOURS,
+  BLOOM_KINDS,
   bloomsAt,
+  KIKYO,
   isOpen,
   nodesAt,
   saplingStage,
@@ -463,9 +464,10 @@ describe('the painted flowers', () => {
       for (const b of blooms) {
         expect(Math.floor(b.x)).toBe(x);
         expect(Math.floor(b.z)).toBe(y);
-        expect(Number.isInteger(b.colour)).toBe(true);
-        expect(b.colour).toBeGreaterThanOrEqual(0);
-        expect(b.colour).toBeLessThan(BLOOM_COLOURS);
+        expect(Number.isInteger(b.kind)).toBe(true);
+        expect(b.kind).toBeGreaterThanOrEqual(0);
+        expect(b.kind).toBeLessThan(BLOOM_KINDS);
+        expect(b.spring).toBe(b.kind !== KIKYO);
       }
     }
     expect(seen).toBeGreaterThan(50);

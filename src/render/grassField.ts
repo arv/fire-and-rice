@@ -20,7 +20,7 @@ import {hash2} from '../shared/math.ts';
 import {forEachKeptTile} from '../sim/footprint.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {Chunked} from './art/chunked.ts';
-import {bloomsAt, isOpen} from './art/landscapePlan.ts';
+import {bloomsAt, isOpen, KIKYO, NANOHANA, RENGE} from './art/landscapePlan.ts';
 import {SNOW_ALBEDO, SNOW_UNIFORM, snowTint} from './art/seasonShader.ts';
 import {fogged, type Fog} from './fog.ts';
 import {fordWater, heightAt} from './heights.ts';
@@ -33,14 +33,14 @@ import {SNOW_BANKS, wearTexture} from './wearNoise.ts';
 import {swaying} from './wind.ts';
 
 const CLUMP = 'clump';
-/** The painted flowers: those of the warm half of the year, and spring's. */
-const BLOOM = 'bloom';
-const SPRING_BLOOM = 'springBloom';
-/** The flowers' colours, in the order landscapePlan.ts counts them: a
- * cream white, a soft yellow and a lilac. */
-const BLOOM_TINTS = [0xf4efe0, 0xeccb52, 0x8c7fd8].map(
-  hex => new THREE.Color(hex),
-);
+/** The painted flowers, in the order landscapePlan.ts counts them: what a
+ * tuft's petals are coloured, and how big it stands, smallest and largest,
+ * in tiles. Nanohana stands tall over the grass and renge low in it. */
+const BLOOMS = [
+  {key: 'nanohana', petal: 0xf8e642, size: [0.5, 0.76]},
+  {key: 'renge', petal: 0xea86cc, size: [0.36, 0.48]},
+  {key: 'kikyo', petal: 0x7068e0, size: [0.42, 0.58]},
+].map(b => ({...b, petal: new THREE.Color(b.petal)}));
 /** The flowers' stems and leaves, a little darker than the grass. */
 const STEM = new THREE.Color(0x4c6a2c);
 const MAX_PER_TILE = 24;
@@ -95,7 +95,7 @@ export class GrassField {
   #shades: THREE.Texture;
   #bladeMaterial: THREE.Material;
   #blooms: {
-    sprite: THREE.Texture;
+    sprites: THREE.Texture[];
     geometry: THREE.BufferGeometry;
     materials: THREE.Material[];
   };
@@ -114,13 +114,21 @@ export class GrassField {
     bloom: {year: THREE.IUniform<number>; spring: THREE.IUniform<number>},
   ) {
     this.#map = map;
-    const flowers = flowerSprite();
+    const sprites = BLOOMS.map((_, kind) => flowerSprite(kind));
     this.#blooms = {
-      sprite: flowers,
+      sprites,
       geometry: tuftQuads(0.6, 0.6),
-      materials: [bloom.year, bloom.spring].map((open, n) =>
+      materials: sprites.map((sprite, kind) =>
         fogged(
-          swaying(bloomMaterial(flowers, open, season, n), BLOOM_SWAY),
+          swaying(
+            bloomMaterial(
+              sprite,
+              kind === KIKYO ? bloom.year : bloom.spring,
+              season,
+              kind,
+            ),
+            BLOOM_SWAY,
+          ),
           fog,
         ),
       ),
@@ -252,8 +260,8 @@ vLying = 0.0;
             tinted: true,
           },
         ],
-        ...[BLOOM, SPRING_BLOOM].map(
-          (key, n) =>
+        ...BLOOMS.map(
+          ({key}, n) =>
             [
               key,
               {
@@ -316,7 +324,7 @@ vLying = 0.0;
     this.#bladeMaterial.dispose();
     this.#geometry.dispose();
     this.#blooms.geometry.dispose();
-    this.#blooms.sprite.dispose();
+    for (const sprite of this.#blooms.sprites) sprite.dispose();
     for (const material of this.#blooms.materials) material.dispose();
     this.#sprite.dispose();
     this.#material.dispose();
@@ -402,7 +410,9 @@ vLying = 0.0;
       // Flowers standing in it, their heads just over the grass.
       for (const b of bloomsAt(map, i, this.#kept)) {
         if (this.#onPath(b.x, b.z) || soilShare(map, b.x, b.z) > 0.35) continue;
-        const size = 0.3 + b.size * 0.34;
+        const bloom = BLOOMS[b.kind]!;
+        const size =
+          bloom.size[0]! + b.size * (bloom.size[1]! - bloom.size[0]!);
         at.set(b.x, heightAt(map, b.x, b.z) - 0.01, b.z);
         turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, b.turn * Math.PI);
         matrix.compose(
@@ -410,8 +420,8 @@ vLying = 0.0;
           turn,
           scale.set((b.turn * 16) % 1 < 0.5 ? size : -size, size, size),
         );
-        tint.copy(BLOOM_TINTS[b.colour]!).multiplyScalar(0.85 + b.size * 0.3);
-        this.#chunked.add(chunk, b.spring ? SPRING_BLOOM : BLOOM, matrix, tint);
+        tint.copy(bloom.petal).multiplyScalar(0.85 + b.turn * 0.3);
+        this.#chunked.add(chunk, bloom.key, matrix, tint);
       }
     }
     this.#chunked.close(chunk);
@@ -634,50 +644,120 @@ function bloomMaterial(
 }
 
 /**
- * A tuft of flowers, painted in two inks for bloomMaterial: green stems and
- * leaves, and grey petals round a darker eye, each head a little different.
+ * A tuft of one kind of flower, painted in two inks for bloomMaterial: green
+ * stems and leaves, and grey petals, darker where they are in shade.
  */
-function flowerSprite(): THREE.Texture {
+function flowerSprite(kind: number): THREE.Texture {
   const art = new Painting(256);
-  const next = random(0x51f3);
+  const next = random(0x51f3 + kind * 977);
   const stem = (v: number): RGB => [0, v, 0];
   const grey = (v: number): RGB => [v, v, v];
-  const count = 7;
-  for (let i = 0; i < count; i++) {
-    // The back of the tuft first.
-    const spread =
-      ((i * 5) % count) / (count - 1) - 0.5 + (next() - 0.5) * 0.12;
-    const x = 128 + spread * 60;
-    const hx = Math.max(26, Math.min(230, 128 + spread * 190));
-    const hy = 120 + next() * 105 - Math.abs(spread) * 40;
-    art.blade(x, 2, hx, hy, 5, 3, stem(0.3), stem(0.46), 1, -spread * 26);
-    // A leaf or two low on the stem.
-    for (let l = 0; l < 2; l++) {
-      const t = 0.18 + next() * 0.3;
+  /** A stem from the root to a head, with leaves on its way up. */
+  const stalk = (
+    spread: number,
+    reach: number,
+    hy: number,
+    leaves: number,
+    leaf: number,
+  ): [number, number] => {
+    const x = 128 + spread * 56;
+    const hx = Math.max(24, Math.min(232, 128 + spread * reach));
+    art.blade(x, 2, hx, hy, 5, 3, stem(0.3), stem(0.46), 1, -spread * 24);
+    for (let l = 0; l < leaves; l++) {
+      const t = 0.12 + (l / leaves) * 0.55 + next() * 0.08;
       art.leaf(
         x + (hx - x) * t,
         2 + (hy - 2) * t,
-        30 + next() * 14,
-        9,
-        Math.PI / 2 + (l === 0 ? -1 : 1) * (0.5 + next() * 0.5),
-        stem(0.4),
+        leaf * (0.8 + next() * 0.4),
+        leaf * 0.28,
+        Math.PI / 2 + (l % 2 === 0 ? -1 : 1) * (0.55 + next() * 0.5),
+        stem(0.42),
         stem(0.3),
       );
     }
-    // The head: five petals round an eye.
-    const radius = 15 + next() * 6;
-    const round = next() * Math.PI;
-    for (let k = 0; k < 5; k++) {
-      const a = round + (k / 5) * Math.PI * 2;
-      art.disc(
-        hx + Math.cos(a) * radius * 0.62,
-        hy + Math.sin(a) * radius * 0.62,
-        radius * 0.56,
-        radius * 0.56,
-        grey(0.8 + next() * 0.2),
+    return [hx, hy];
+  };
+  /** Petals round a middle: `points` of them, each `long` and `wide`. */
+  const flower = (
+    x: number,
+    y: number,
+    points: number,
+    long: number,
+    wide: number,
+    shade: number,
+  ): void => {
+    const round = next() * Math.PI * 2;
+    for (let k = 0; k < points; k++) {
+      const a = round + (k / points) * Math.PI * 2;
+      art.leaf(
+        x + Math.cos(a) * long * 0.5,
+        y + Math.sin(a) * long * 0.5,
+        long,
+        wide,
+        a,
+        grey(shade),
+        grey(shade * 0.86),
       );
     }
-    art.disc(hx, hy, radius * 0.3, radius * 0.3, grey(0.5));
+  };
+  const order = (i: number, count: number): number =>
+    ((i * 5) % count) / (count - 1) - 0.5 + (next() - 0.5) * 0.1;
+  if (kind === NANOHANA) {
+    // Rapeseed: tall stems, each topped with a loose spike of small
+    // four-petalled flowers, the buds at its tip still shut.
+    const count = 5;
+    for (let i = 0; i < count; i++) {
+      const spread = order(i, count);
+      const [hx, hy] = stalk(spread, 150, 150 + next() * 50, 3, 44);
+      const lean = spread * 0.5;
+      for (let f = 0; f < 11; f++) {
+        const up = f / 10;
+        const out = (1 - up) * 17 * (f % 2 === 0 ? -1 : 1) * (0.5 + next());
+        flower(
+          hx + out + lean * up * 40,
+          hy - 6 + up * 46,
+          4,
+          11 - up * 5,
+          6.5 - up * 2.5,
+          0.72 + next() * 0.28,
+        );
+      }
+    }
+  } else if (kind === RENGE) {
+    // Milk vetch: short stems over small paired leaflets, each with a round
+    // head of upright petals like a little crown.
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const spread = order(i, count);
+      const [hx, hy] = stalk(spread, 185, 150 + next() * 70, 5, 20);
+      const petals = 9;
+      for (let k = 0; k < petals; k++) {
+        const a = Math.PI * (0.08 + (k / (petals - 1)) * 0.84);
+        art.leaf(
+          hx + Math.cos(a) * 14,
+          hy + Math.sin(a) * 14,
+          28,
+          11,
+          a,
+          grey(0.7 + next() * 0.3),
+          grey(0.62),
+        );
+      }
+    }
+  } else {
+    // Bellflower: slender stems, each with one or two five-pointed stars,
+    // and a round bud waiting below.
+    const count = 5;
+    for (let i = 0; i < count; i++) {
+      const spread = order(i, count);
+      const [hx, hy] = stalk(spread, 180, 130 + next() * 85, 4, 36);
+      flower(hx, hy, 5, 30, 17, 0.78 + next() * 0.22);
+      art.disc(hx, hy, 4, 4, grey(0.5));
+      if (next() < 0.6) {
+        const side = spread < 0 ? 1 : -1;
+        art.disc(hx + side * 20, hy - 30, 8, 10, grey(0.6));
+      }
+    }
   }
   return art.texture({cutout: 0.5});
 }

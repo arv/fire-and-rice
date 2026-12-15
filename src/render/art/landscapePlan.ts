@@ -593,16 +593,20 @@ function scrub(x: number, y: number): Placed[] {
 
 /** Flowers come in drifts, here and there on the flat. */
 const FLOWER_DRIFT = 0.68;
-/** How many colours the meadow's flowers come in (grassField.ts paints
- * them). */
-export const BLOOM_COLOURS = 3;
+/** The meadow's flowers (grassField.ts paints them): spring's nanohana, the
+ * tall yellow rapeseed, and renge, the low pink milk vetch; and kikyo, the
+ * violet bellflower of the warm half of the year. */
+export const NANOHANA = 0;
+export const RENGE = 1;
+export const KIKYO = 2;
+export const BLOOM_KINDS = 3;
 
 /** A tuft of painted flowers standing in the grass. */
 export interface Bloom {
   x: number;
   z: number;
-  /** Which colour, 0..BLOOM_COLOURS-1. */
-  colour: number;
+  /** Which flower: NANOHANA, RENGE or KIKYO. */
+  kind: number;
   /** One of spring's own, open only then (seasonLook.ts, `springBloom`);
    * the others are open through the warm half of the year. */
   spring: boolean;
@@ -615,7 +619,7 @@ export interface Bloom {
 /**
  * The flowers on a tile of open meadow: a few that stand through the warm
  * half of the year, in their drifts, and spring's own in more drifts, one
- * colour to a drift with a few of another, so that the meadow is bright for
+ * kind to a drift with a few of the other, so that the meadow is bright for
  * the match's opening. None beside water or where nothing may lie.
  */
 export function bloomsAt(
@@ -632,22 +636,22 @@ export function bloomsAt(
   // Where the tile's flowers gather: they stand bunched, not spread over it.
   const cx = x + 0.25 + roll(x, y, 90) * 0.5;
   const cz = y + 0.25 + roll(x, y, 91) * 0.5;
-  const add = (n: number, colour: number, spring: boolean): void => {
+  const add = (n: number, kind: number): void => {
     // No further than the tile's own edge: the next tile was not asked.
     const far = roll(x, y, 100 + n * 4) ** 2 * 0.25;
     const round = roll(x, y, 101 + n * 4) * Math.PI * 2;
     out.push({
       x: cx + Math.cos(round) * far,
       z: cz + Math.sin(round) * far,
-      colour: Math.min(BLOOM_COLOURS - 1, Math.floor(colour * BLOOM_COLOURS)),
-      spring,
+      kind,
+      spring: kind !== KIKYO,
       // Most are small, a few large.
       size: roll(x, y, 102 + n * 4) ** 2,
       turn: roll(x, y, 103 + n * 4),
     });
   };
   if (patchNoise(x, y, 6, 64) > FLOWER_DRIFT && roll(x, y, 65) < 0.25) {
-    add(8, patchNoise(x, y, 11, 66), false);
+    add(8, KIKYO);
   }
   // Uneven on purpose: thick in the heart of a drift, broken up by a finer
   // grain, a stray here and there outside it, and long stretches of none.
@@ -656,10 +660,10 @@ export function bloomsAt(
   const grain = patchNoise(x, y, 2.2, 79);
   const chance = 0.012 + heart * heart * (grain > 0.42 ? 0.75 : 0.08);
   if (roll(x, y, 75) < chance) {
-    const colour = patchNoise(x, y, 9, 76);
+    const drifts = patchNoise(x, y, 9, 76) < 0.5 ? NANOHANA : RENGE;
     const count = 1 + Math.floor(roll(x, y, 77) * (1 + heart * 4));
     for (let n = 0; n < count; n++) {
-      add(n, roll(x, y, 78 + n) < 0.15 ? roll(x, y, 84 + n) : colour, true);
+      add(n, roll(x, y, 78 + n) < 0.12 ? NANOHANA + RENGE - drifts : drifts);
     }
   }
   return out;
