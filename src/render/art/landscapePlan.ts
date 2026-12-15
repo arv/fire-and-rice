@@ -490,6 +490,9 @@ function pickFrom(mix: Mix, r: number): string {
   return mix[mix.length - 1]![0];
 }
 
+/** The grass clumps, drawn low: knee high to the people, not waist high. */
+const GRASS: ReadonlySet<string> = new Set(['tuft', 'tuftSmall', 'tussock']);
+
 interface Growth {
   /** The chance a tile has any, in the barest and the lushest places. */
   chance: readonly [number, number];
@@ -568,7 +571,7 @@ const SCRUB_IN_MEADOW = 0.08;
 function shrubKind(x: number, y: number, n: number): Kind {
   const patch = patchNoise(x, y, 7, 206);
   const r = roll(x, y, 207 + n);
-  if (patch > 0.62 && r < 0.7) return Kind.cherry;
+  if (patch > 0.62 && r < 0.35) return Kind.cherry;
   if (patch < 0.28 && r < 0.6) return Kind.maple;
   return Kind.other;
 }
@@ -612,7 +615,6 @@ export function scatterAt(
  * bright for the match's opening (seasonLook.ts, `springBloom`). */
 const SPRING_FLOWERS = [
   'flowersWhite',
-  'flowersPink',
   'flowersYellow',
   'flowersOrange',
   'flowersPurple',
@@ -630,10 +632,10 @@ function springFlowersAt(
   const y = (idx / map.size) | 0;
   if (besideWater(map, x, y)) return [];
   const drift = patchNoise(x, y, 6, 74);
-  if (drift < 0.4 || roll(x, y, 75) > 0.16 + (drift - 0.4) * 0.8) return [];
+  if (drift < 0.4 || roll(x, y, 75) > 0.08 + (drift - 0.4) * 0.4) return [];
   // One colour to a drift, with a few of another.
   const colour = patchNoise(x, y, 5, 76);
-  const count = 1 + Math.floor(roll(x, y, 77) * 3);
+  const count = 1 + Math.floor(roll(x, y, 77) * 2);
   return Array.from({length: count}, (_, n) => {
     const r = roll(x, y, 78 + n);
     return {
@@ -641,7 +643,7 @@ function springFlowersAt(
       x: x + 0.12 + roll(x, y, 82 + n) * 0.76,
       z: y + 0.12 + roll(x, y, 83 + n) * 0.76,
       turn: roll(x, y, 84 + n) * Math.PI * 2,
-      scale: 1.7 + roll(x, y, 85 + n) * 1.1,
+      scale: 1.1 + roll(x, y, 85 + n) * 0.6,
       season: {kind: SPRING_FLOWER, turn: roll(x, y, 86 + n), shade: 0.5},
     };
   });
@@ -689,7 +691,7 @@ function scatterBase(
   if (
     terrain === Terrain.flat &&
     patchNoise(x, y, 6, 64) > FLOWER_DRIFT &&
-    roll(x, y, 65) < 0.3
+    roll(x, y, 65) < 0.2
   ) {
     return [
       {
@@ -726,7 +728,9 @@ function scatterBase(
             ...at(n, key, 0.3, 0.55),
             season: seedOf(Kind.fern, x, y, 6 + n),
           }
-        : at(n, key, 0.75, 1.25),
+        : GRASS.has(key)
+          ? at(n, key, 0.45, 0.8)
+          : at(n, key, 0.75, 1.25),
     );
   }
   return out;
