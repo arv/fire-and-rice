@@ -50,11 +50,13 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     // The tip of the blade.
     head: [0, -0.33, 0],
   },
-  // The right hand near the butt, the left a pace up the shaft.
+  // The right hand near the butt, the left a pace up the shaft: 0.55 m and
+  // 1.09 m from the butt of the ashigaru's spear, whose drawn-out shaft ends
+  // 2.083 m under its pivot (tools/art/designs/units/ashigaru.ts).
   SM_Wep_Spear_02: {
     toHead: [0, 1, 0],
     edge: [0, 0, 1],
-    holds: {r: [0, -0.65, 0], l: [0, -0.31, 0]},
+    holds: {r: [0, -1.533, 0], l: [0, -0.989, 0]},
   },
   // The right hand at the lock, the left under the fore-end. Its "edge" is
   // its top, where the barrel lies.

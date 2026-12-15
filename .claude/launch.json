@@ -78,6 +78,12 @@
         "dev"
       ],
       "autoPort": true
+    },
+    {
+      "name": "serf-art",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["exec", "vite", "--config", "tools/art/vite.config.ts"],
+      "autoPort": true
     }
   ]
 }

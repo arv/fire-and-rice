@@ -62,6 +62,10 @@ export interface Item {
    * its own wide head, drawn in to the one a villager has (lib/head.ts). */
   squeeze?: number;
   surface?: Surface;
+  /** Draws out what of the piece lies below a height, in the piece's own
+   * metres, this many times as far from that height: a longer shaft under a
+   * head that stays the size it was, where `scale` would grow both. */
+  drawn?: {below: number; times: number};
   /** Cuts off the piece's loose parts that nowhere reach above this height,
    * in the piece's own metres (lib/trim.ts). */
   above?: number;

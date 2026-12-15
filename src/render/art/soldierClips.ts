@@ -160,7 +160,7 @@ export function beat(rig: Rig, t: number, {tool}: Mover): void {
  * foot and the spear stays where it is. */
 export function spearIdle(rig: Rig, t: number, {tool}: Mover): void {
   const over = Math.sin(t * TAU);
-  const held = tool && heldAt(tool, [0, -0.37, 0]);
+  const held = tool && heldAt(tool, [0, -1.085, 0]);
   const planted = held && placementNow(rig, held);
   stance(rig, {
     hips: [0.035 * over, -0.045 - 0.008 * Math.abs(over), -0.01],

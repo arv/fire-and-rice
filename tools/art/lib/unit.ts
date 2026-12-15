@@ -362,6 +362,24 @@ function turnWrists(body: THREE.Object3D, recipe: UnitRecipe): void {
   }
 }
 
+/** A copy of the geometry with all that is below a height `times` as far
+ * under it: the library's own geometry is everyone's. */
+function drawnOut(
+  geometry: THREE.BufferGeometry,
+  below: number,
+  times: number,
+): THREE.BufferGeometry {
+  const drawn = geometry.clone();
+  const position = drawn.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    if (y < below) position.setY(i, below + (y - below) * times);
+  }
+  drawn.computeBoundingBox();
+  drawn.computeBoundingSphere();
+  return drawn;
+}
+
 /** Places a thing, and returns what hands it to its bone. */
 async function place(
   library: ArtLibrary,
@@ -393,6 +411,14 @@ async function place(
       if (child instanceof THREE.Mesh) {
         // A copy: the library's own geometry is everyone's.
         child.geometry = partsWithin(child.geometry, item);
+      }
+    });
+  }
+  if (item.drawn) {
+    const {below, times} = item.drawn;
+    object.traverse(child => {
+      if (child instanceof THREE.Mesh) {
+        child.geometry = drawnOut(child.geometry, below, times);
       }
     });
   }
