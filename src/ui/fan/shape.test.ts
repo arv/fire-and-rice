@@ -165,6 +165,25 @@ describe('what takes the pointer from the map', () => {
   });
 });
 
+describe('a head out', () => {
+  it('takes the pointer only from where it answers', () => {
+    const blades = bladeSlots(2, 45);
+    const h = head(blades[0]!, 300, 120, {w: 1600, h: 1000});
+    const l: Layout = {
+      open: true,
+      cats: [true, true, true, true, true],
+      blades,
+      locked: [false, false],
+      lit: {index: 0, head: h},
+    };
+    const piece = reach(l).split('M').at(-1)!;
+    // A band from the tips out, not a slice from the hub.
+    expect(piece.startsWith('0 0')).toBe(false);
+    expect(piece).toContain(`A${LOCKED_TIP} `);
+    expect(piece).toContain(`A${h.end} `);
+  });
+});
+
 describe('the motion', () => {
   it('arrives, and in the time it says', () => {
     let v = 0;

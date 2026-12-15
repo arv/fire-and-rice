@@ -301,7 +301,15 @@ export function reach(l: Layout): string {
   l.blades.forEach((s, i) => {
     d += slice(l.locked[i] ? LOCKED_TIP + 6 : NECK, s.a0, s.a1);
   });
-  if (l.lit) d += slice(l.lit.head.end, l.lit.head.a0, l.lit.head.a1);
+  // The head from where `hit` answers for it, not from the hub: beside its
+  // blade the ground under it is the map's.
+  if (l.lit) {
+    const {end, a0, a1} = l.lit.head;
+    const r0 = LOCKED_TIP;
+    d +=
+      `M${at(r0, a0)}L${at(end, a0)}A${end} ${end} 0 0 1 ${at(end, a1)}` +
+      `L${at(r0, a1)}A${r0} ${r0} 0 0 0 ${at(r0, a0)}Z`;
+  }
   return d;
 }
 
