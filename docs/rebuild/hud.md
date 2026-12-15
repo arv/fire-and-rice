@@ -226,8 +226,10 @@ The build menu is a fan in the screen's lower left corner (`src/ui/BuildFan.tsx`
   buildings, each a blade with its name; pressed again it folds them away.
   The menu opens with the buildings folded.
 - The blade under the pointer turns vermilion and, once the pointer rests,
-  grows a head past its tip: the name, the chord's keys, what the building
-  does, who works there, its price, ground and size, and why it is locked.
+  grows a head past its tip: the name, the chord's keys, a line or two on
+  what the building does (Erik, 2026-12-15: "Shorten descriptions"; the
+  figures are in the docs pages and in what a screen reader is told), who
+  works there, its price, ground and size, and why it is locked.
   Seal, open category, blade and head are one solid piece, joined by a thin
   thread. There is no tooltip.
 - Nothing moves under the pointer. A lit blade's edges move out a few pixels,

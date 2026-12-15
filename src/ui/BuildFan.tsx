@@ -77,10 +77,10 @@ import {
 } from './store';
 import {
   buildingTip,
-  buildingWords,
+  buildingBrief,
   chordWords,
-  postWords,
   tabTip,
+  workerWords,
 } from './tooltipText';
 
 const TAB_ICONS: Readonly<Record<BuildMenuTab, readonly string[]>> = {
@@ -133,7 +133,7 @@ export function BuildFan(): JSX.Element {
         chord: buildShortcut(def.id).join(' '),
         lock: buildingLock(def, seat),
         cost: goodEntries(def.cost).map(([g, n]) => [goodPaths(g), n]),
-        words: [buildingWords(def.id), postWords(def)],
+        words: [buildingBrief(def.id), workerWords(def)],
         site: `${siteWords(def)} · ${footprintWords(def)}`,
       })),
     }));

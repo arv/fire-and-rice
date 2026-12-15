@@ -7,6 +7,7 @@ import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import * as Policy from '../sim/ids/policyIdEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
 import {
+  buildingBrief,
   buildingTip,
   chordWords,
   DEMOLISH_WORDS,
@@ -27,6 +28,15 @@ describe('tooltip words', () => {
     }
     for (const id of UPGRADE_IDS) expect(upgradeWords(id)).toBeTruthy();
     for (const id of UNIT_TYPE_IDS) expect(unitWords(id)).toBeTruthy();
+  });
+
+  it('have a brief line for every building, short enough for the fan', () => {
+    for (const def of BUILDING_DEFS) {
+      const brief = buildingBrief(def.id);
+      expect(brief, def.key).toBeTruthy();
+      // Two lines of the head's shortest measure.
+      expect(brief.length, def.key).toBeLessThanOrEqual(64);
+    }
   });
 
   it('say on a build card what it does, what it costs and why not', () => {
