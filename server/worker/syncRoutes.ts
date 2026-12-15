@@ -37,21 +37,31 @@ const MISSION_PATH = /^\/api\/campaign\/([^/]+)$/;
 
 /** An answer, never cached, with the session cookie again where using the
  * session renewed it. No body is 204. */
-function reply(
+export function reply(
   request: Request,
   session: Session | null,
   status: number,
   body?: unknown,
 ): Response {
+  const headers = replyHeaders(request, session);
+  return body === undefined
+    ? new Response(null, {status, headers})
+    : Response.json(body, {status, headers});
+}
+
+/** What every answer to a signed-in request carries: no caching, and the
+ * session's cookie again where this request renewed it. */
+export function replyHeaders(
+  request: Request,
+  session: Session | null,
+): Headers {
   const headers = new Headers({'cache-control': 'no-store'});
   if (session?.renewed)
     headers.append(
       'set-cookie',
       sessionCookie(readCookie(request, SESSION_COOKIE)!),
     );
-  return body === undefined
-    ? new Response(null, {status, headers})
-    : Response.json(body, {status, headers});
+  return headers;
 }
 
 /** A path segment as written, or null where it does not decode. */
@@ -98,6 +108,27 @@ async function cappedText(
   );
 }
 
+/** Who asks, for a route that syncs an account's data: the session, and
+ * how to answer under it; or the refusal, where there is no session (401)
+ * or the request came from another account's store (409). Who asks comes
+ * first: to them, nothing is said about what was asked for. */
+export async function syncAccount(
+  request: Request,
+  db: D1Database,
+  now: number,
+): Promise<
+  | {session: Session; json: (status: number, body?: unknown) => Response}
+  | Response
+> {
+  const session = await readSession(db, request, now);
+  if (!session) return reply(request, null, 401, {error: 'not signed in'});
+  const json = (status: number, body?: unknown): Response =>
+    reply(request, session, status, body);
+  if (request.headers.get(ACCOUNT_HEADER) !== session.userId)
+    return json(409, {error: 'not the signed-in account'});
+  return {session, json};
+}
+
 /** One of the sync routes, or null when the path is not one. */
 export async function syncRoute(
   request: Request,
@@ -116,12 +147,9 @@ export async function syncRoute(
     return null;
   // Who asks comes first: without a session, or from another account's
   // store, nothing is said about what was asked for.
-  const session = await readSession(db, request, now);
-  if (!session) return reply(request, null, 401, {error: 'not signed in'});
-  const json = (status: number, body?: unknown): Response =>
-    reply(request, session, status, body);
-  if (request.headers.get(ACCOUNT_HEADER) !== session.userId)
-    return json(409, {error: 'not the signed-in account'});
+  const asker = await syncAccount(request, db, now);
+  if (asker instanceof Response) return asker;
+  const {session, json} = asker;
   // Then what is asked for: a key or a mission off the lists is no route.
   const name = segment((setting ?? mission)?.[1] ?? '');
   if (setting && !(name !== null && isSettingKey(name)))

@@ -4,7 +4,7 @@
  * accounts in D1 (see worker/index.ts). The game is built to ../dist
  * (wrangler.config.ts); cf still bundles the Worker with Wrangler.
  */
-import {bindings, defineConfig, exports} from 'cf/config';
+import {bindings, defineConfig, exports, triggers} from 'cf/config';
 // The accounts database: its id is read here and by migrate.mjs.
 import database from './database.json' with {type: 'json'};
 // Imported, not named by path, so that `exports` and `env` are typed from it.
@@ -57,7 +57,21 @@ export default defineConfig({
         namespace: '1001',
         simple: {limit: 20, period: 10},
       }),
+      // Saved games (and, at step 4, replays) of signed-in players, at
+      // u/<userId>/<kind>/<fileId> (worker/fileRoutes.ts). Made by hand
+      // once: `cf r2 buckets create --name fire-and-rice-files` (see
+      // README.md). Bound by its name, which is an R2 bucket's only id and
+      // which Cloudflare reports back; no jurisdiction, as the bucket has
+      // none.
+      FILES: bindings.r2({name: 'fire-and-rice-files'}),
+      // PUT /api/files/:kind/:id, per account: tiny files cannot fill D1.
+      UPLOAD_LIMIT: bindings.rateLimit({
+        namespace: '1002',
+        simple: {limit: 30, period: 60},
+      }),
     },
+    // The cleanup pass of the file routes (worker/fileCleanup.ts), hourly.
+    triggers: [triggers.scheduled({schedule: '17 * * * *'})],
     // Reached through `exports` from cloudflare:workers, not env bindings.
     exports: {
       LobbyObject: exports.durableObject({storage: 'sqlite'}),

@@ -37,9 +37,13 @@ class Statement {
     return this.runNow();
   }
 
-  runNow(): {meta: {changes: number}} {
-    const {changes} = this.#db.prepare(this.#sql).run(...this.#args);
-    return {meta: {changes: Number(changes)}};
+  /** As D1 runs it in a batch: a query answers its rows. */
+  runNow(): {results: unknown[]; meta: {changes: number}} {
+    const statement = this.#db.prepare(this.#sql);
+    if (/^\s*SELECT\b/i.test(this.#sql))
+      return {results: statement.all(...this.#args), meta: {changes: 0}};
+    const {changes} = statement.run(...this.#args);
+    return {results: [], meta: {changes: Number(changes)}};
   }
 }
 
@@ -58,7 +62,9 @@ export class TestD1 {
   }
 
   /** All or nothing, as D1's batch is. */
-  async batch(statements: Statement[]): Promise<{meta: {changes: number}}[]> {
+  async batch(
+    statements: Statement[],
+  ): Promise<{results: unknown[]; meta: {changes: number}}[]> {
     this.sqlite.exec('BEGIN');
     try {
       const results = statements.map(s => s.runNow());

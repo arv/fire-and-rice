@@ -65,6 +65,12 @@ export function accountKey(key: string): string {
   return activeId === null ? key : `u:${activeId}:${key}`;
 }
 
+/** Where this page keeps the OPFS directory `dir`: a signed-in account's
+ * under u/<id>/, a guest's at the root, as before accounts. */
+export function accountDir(dir: string): readonly string[] {
+  return activeId === null ? [dir] : ['u', activeId, dir];
+}
+
 let confirmed: Promise<Me | null> | undefined;
 
 /**
