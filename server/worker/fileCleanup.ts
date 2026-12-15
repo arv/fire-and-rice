@@ -11,8 +11,9 @@
  * - a row left `deleting` has its delete tried again;
  * - a tombstone 180 days old goes, and `purged_seq` rises past it;
  * - each run takes one sixteenth of the accounts, by the first digit of
- *   their id: every object under their prefix with no row is deleted, and
- *   `used_bytes` is counted again from the rows.
+ *   their id: every object under their prefix with no row is deleted, the
+ *   sweep going on where the slice's last run stopped, and `used_bytes` is
+ *   counted again from the rows.
  *
  * Every step is safe to run again after any failure: each acts only on
  * what it finds left, and one that fails leaves the rest to run.
@@ -129,17 +130,25 @@ export async function cleanFiles(env: CleanupEnv, now: number): Promise<void> {
 /** Delete every object under the accounts of `slice` that no row records
  * and that was written a day or more ago (ORPHAN_MS). A row is written
  * before its object and removed only after it, so an object with no row is
- * one nobody will ever ask for. */
+ * one nobody will ever ask for. A run reads at most PAGES pages, from
+ * where the last run of the slice stopped (file_sweeps), so a slice of any
+ * size is swept to its end over the runs that follow, and then again. */
 async function sweep(
   env: CleanupEnv,
   slice: string,
   now: number,
 ): Promise<void> {
-  let cursor: string | undefined;
+  const db = env.DB;
+  let after = (
+    await db
+      .prepare('SELECT after FROM file_sweeps WHERE slice = ?')
+      .bind(slice)
+      .first<{after: string}>()
+  )?.after;
   for (let page = 0; page < PAGES; page++) {
     const listing = await env.FILES.list({
       prefix: `u/${slice}`,
-      ...(cursor ? {cursor} : {}),
+      ...(after === undefined ? {} : {startAfter: after}),
     });
     const byUser = new Map<string, string[]>();
     for (const {key, uploaded} of listing.objects) {
@@ -148,16 +157,29 @@ async function sweep(
       byUser.set(user, [...(byUser.get(user) ?? []), key]);
     }
     for (const [user, keys] of byUser) {
-      const {results} = await env.DB.prepare(
-        'SELECT kind, id FROM files WHERE user_id = ?',
-      )
+      const {results} = await db
+        .prepare('SELECT kind, id FROM files WHERE user_id = ?')
         .bind(user)
         .all<{kind: 'save'; id: string}>();
       const known = new Set(results.map(r => fileKey(user, r.kind, r.id)));
       const orphans = keys.filter(key => !known.has(key));
       if (orphans.length) await env.FILES.delete(orphans);
     }
-    if (!listing.truncated) return;
-    cursor = listing.cursor;
+    const lastKey = listing.objects.at(-1)?.key;
+    if (!listing.truncated || lastKey === undefined) {
+      // At the end: the next run of the slice starts from its beginning.
+      await db
+        .prepare('DELETE FROM file_sweeps WHERE slice = ?')
+        .bind(slice)
+        .run();
+      return;
+    }
+    after = lastKey;
   }
+  await db
+    .prepare(
+      'INSERT INTO file_sweeps (slice, after) VALUES (?1, ?2) ON CONFLICT (slice) DO UPDATE SET after = ?2',
+    )
+    .bind(slice, after)
+    .run();
 }

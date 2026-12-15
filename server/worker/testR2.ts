@@ -60,11 +60,13 @@ export class TestR2 {
     for (const key of [keys].flat()) this.objects.delete(key);
   }
 
-  async list({prefix = '', cursor}: {prefix?: string; cursor?: string} = {}) {
-    // Two keys a page, so that tests page; the cursor is the last key
-    // given, so deleting what a page gave skips nothing, as with R2.
+  async list({
+    prefix = '',
+    startAfter,
+  }: {prefix?: string; startAfter?: string} = {}) {
+    // Two keys a page, so that tests page.
     const keys = [...this.objects.keys()]
-      .filter(k => k.startsWith(prefix) && (!cursor || k > cursor))
+      .filter(k => k.startsWith(prefix) && (!startAfter || k > startAfter))
       .sort();
     const page = keys.slice(0, 2);
     const more = keys.length > 2;

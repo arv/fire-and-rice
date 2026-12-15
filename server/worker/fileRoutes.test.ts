@@ -493,8 +493,12 @@ describe('a delete', () => {
     );
     // Again: nothing more to do.
     expect(
-      (await ask(env, `/api/files/save/${ID1}`, {method: 'DELETE', as: kenji}))
-        .status,
+      (
+        await ask(env, `/api/files/save/${ID1}`, {
+          method: 'DELETE',
+          as: kenji,
+        })
+      ).status,
     ).toBe(204);
     expect(user(db, KENJI)).toMatchObject({used: 0, seq: 4});
   });
@@ -531,8 +535,12 @@ describe('a delete', () => {
     r2.failDeletes = false;
     // A second delete finishes it.
     expect(
-      (await ask(env, `/api/files/save/${ID1}`, {method: 'DELETE', as: kenji}))
-        .status,
+      (
+        await ask(env, `/api/files/save/${ID1}`, {
+          method: 'DELETE',
+          as: kenji,
+        })
+      ).status,
     ).toBe(204);
     expect(fileRows(db)).toMatchObject([{state: 'deleted'}]);
     expect(user(db, KENJI).used).toBe(0);
@@ -564,8 +572,12 @@ describe('a delete', () => {
   it('answers 404 for a file there never was', async () => {
     const {env, kenji} = await setUp();
     expect(
-      (await ask(env, `/api/files/save/${ID1}`, {method: 'DELETE', as: kenji}))
-        .status,
+      (
+        await ask(env, `/api/files/save/${ID1}`, {
+          method: 'DELETE',
+          as: kenji,
+        })
+      ).status,
     ).toBe(404);
   });
 });
@@ -776,6 +788,32 @@ describe('the cleanup pass', () => {
     );
     expect(user(db, KENJI).used).toBe(100);
     expect(user(db, AIKO).used).toBe(12345);
+  });
+
+  it('sweeps a slice too large for one run over the runs that follow, then from its start again', async () => {
+    const {r2, env} = await setUp();
+    const cleanup = {DB: env.DB, FILES: r2.bucket};
+    // Slice a, Kenji's, comes round at 10:00 each day.
+    const day = (n: number): number => Date.UTC(2026, 11, 14 + n, 10);
+    // More objects than one run reads, none of them old enough to go.
+    const young = {uploaded: new Date(Date.UTC(2100, 0, 1))};
+    for (let i = 0; i < 50; i++)
+      r2.objects.set(`u/${KENJI}/save/k${String(i).padStart(2, '0')}`, {
+        bytes: bytes(1),
+        sha256: sha256(bytes(1)),
+        ...young,
+      });
+    const last = `u/${KENJI}/save/z`;
+    r2.objects.set(last, {bytes: bytes(1), sha256: sha256(bytes(1))});
+    await cleanFiles(cleanup, day(0));
+    expect(r2.objects.has(last)).toBe(true);
+    await cleanFiles(cleanup, day(1));
+    expect(r2.objects.has(last)).toBe(false);
+    // Swept to the end, it starts over.
+    const first = `u/${KENJI}/save/a`;
+    r2.objects.set(first, {bytes: bytes(1), sha256: sha256(bytes(1))});
+    await cleanFiles(cleanup, day(2));
+    expect(r2.objects.has(first)).toBe(false);
   });
 
   it('leaves an object with no row that was written within the day', async () => {

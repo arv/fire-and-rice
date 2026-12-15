@@ -436,7 +436,9 @@ steps: an `uploading` row older than an hour is finished if its R2 object is
 complete and dropped (with its refund) if not; a `deleting` row has its
 delete retried. Each run also takes one sixteenth of the accounts, those
 whose id starts with the hex digit of the hour mod 16, lists their R2
-prefixes (up to 20 pages a run) against the rows and deletes any object with
+prefixes (up to 20 pages a run, going on after the last key the slice's
+previous run read, kept in `file_sweeps`, and from the start again once a
+sweep reaches the end) against the rows and deletes any object with
 no row that was written a day or more before (a newer one may be a retry of
 a failed upload whose row the sweep has not seen), then recomputes their
 `used_bytes`. It recomputes
