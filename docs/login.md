@@ -583,12 +583,15 @@ region code, city), as Railway read it from Cloudflare's headers. Railway's
 fallback, a bundled GeoIP database, is not ported: on the Worker every
 request has Cloudflare's reading.
 
-**Reading can be shut.** With the Worker secret `REPLAY_KEY` set, both
-`GET`s want `?key=` to match and answer 404 otherwise; the page at
-`/all-replays?key=…` passes it on. Uploading cannot be shut, since every
-copy of the game would have to carry the key. Unlike Railway's
-`SERF_REPLAY_KEY`, it cannot be left unset: `cf` refuses to deploy a Worker
-whose declared secret is missing.
+**Reading is open for now**, as Railway's was without `SERF_REPLAY_KEY`:
+anyone who knows the path can list the shelf, locations included. It can be
+shut: declare `REPLAY_KEY: bindings.secret()` in
+`server/cloudflare.config.ts` and set it (`cf workers secrets update
+REPLAY_KEY --worker fire-and-rice`); both `GET`s then want `?key=` to match
+and answer 404 otherwise, and the page at `/all-replays?key=…` passes it
+on. Set it before the deploy that declares it: `cf` refuses to deploy a
+Worker whose declared secret is missing. Uploading cannot be shut, since
+every copy of the game would have to carry the key.
 
 The shelf on Railway is not moved: its recordings stay on Railway's
 volume, and the Node server keeps its own shelf for the game it serves.

@@ -145,9 +145,10 @@ the per-address budget are in D1 (`migrations/0006_replay_shelf.sql`); the
 hourly cron trigger cleans up after it. `../docs/login.md`, "The anonymous
 replay shelf", is the design, with each limit as it was and as it is.
 
-Reading the shelf wants `?key=` to match the Worker secret `REPLAY_KEY`.
-`cf` will not deploy the Worker until it is set, once, from the repository
-root (it asks for the value):
+Reading the shelf is open for now, as it was on Railway without
+`SERF_REPLAY_KEY`. To shut it, declare `REPLAY_KEY: bindings.secret()` in
+`cloudflare.config.ts` and set it before that deploy (`cf` will not deploy
+while a declared secret is missing), from the repository root:
 
 ```sh
 pnpm --dir server exec cf workers secrets update REPLAY_KEY --worker fire-and-rice

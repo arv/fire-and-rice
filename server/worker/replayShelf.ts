@@ -27,10 +27,10 @@
  *
  * Limits (shelf.ts): 8 MB a body, 20 uploads an hour from an address (an
  * IPv6 one counted by its /64), and a shelf of 500 recordings or 256 MB of
- * stored bytes, the oldest going first. Reading is shut by the Worker
- * secret REPLAY_KEY: both GETs want `?key=` to match it (left unset, as
- * under cf dev without one, the shelf is open). Uploading cannot be shut,
- * since every copy of the game would have to carry the secret.
+ * stored bytes, the oldest going first. Reading is open unless the Worker
+ * has a REPLAY_KEY (not declared yet; see ../README.md): both GETs then
+ * want `?key=` to match it. Uploading cannot be shut, since every copy of
+ * the game would have to carry the secret.
  */
 import {constants, zstdCompressSync, zstdDecompressSync} from 'node:zlib';
 import {parseReplay, serializeReplay} from '../../src/app/replay.ts';
