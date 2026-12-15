@@ -286,6 +286,14 @@ function solid(parts: readonly string[], fill: string, line: string): string {
 const faded = (opacity: number, inside: string): string =>
   `<g opacity="${clamp(opacity, 0, 1).toFixed(3)}">${inside}</g>`;
 
+/** A gold line round what the Tab key is on, where no pointer shows it. */
+function focusRing(sc: Scene): string {
+  if (sc.focus === null || (sc.focus >= 0 && sc.open < 1)) return '';
+  const s = catSlot(Math.max(sc.focus, 0), sc.cats.length);
+  const d = sc.focus < 0 ? SEAL_PATH : segment(CAT_IN, CAT_OUT, s.a0, s.a1);
+  return `<path d="${outline([d]).edge}" fill="none" stroke="${GOLD}" stroke-width="2.5"/>`;
+}
+
 /** One frame. Every number that moves is as BuildFan.tsx has it now. */
 export interface Scene {
   cats: readonly Cat[];
@@ -314,6 +322,8 @@ export interface Scene {
   thread: readonly [number, number];
   /** A building has just been picked. */
   flash: boolean;
+  /** What the Tab key is on: the seal (-1), a category, or nothing. */
+  focus: number | null;
   /** The chord waits for a building's letter. */
   caps: boolean;
   /** Whether the keys are shown: not where there is no keyboard. */
@@ -518,6 +528,7 @@ export function draw(sc: Scene): string {
     top +
     chosenIcon +
     // The ink's middle is the middle of what shows of the seal.
-    `<g transform="translate(18,-19.5)">${icon(sc.sealIcon, '#fbecd4', 1.25)}</g>`
+    `<g transform="translate(18,-19.5)">${icon(sc.sealIcon, '#fbecd4', 1.25)}</g>` +
+    focusRing(sc)
   );
 }

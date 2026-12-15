@@ -32,7 +32,7 @@ wears them, so they take no room and move nothing. Two things follow:
 
 | Token | Worn by | What it is |
 |---|---|---|
-| `--frame` | The panels over the map (building panel, minimap; the top bar, which lies against the top of the screen from side to side, wears the lower bar alone), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
+| `--frame` | The panels over the map (building panel; the top bar, which lies against the top of the screen from side to side, wears the lower bar alone), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
 | `--mount` | What lies over everything: windows, dialogs, the policy sheet | The same, with a band of indigo brocade in shippo (the seven treasures) between gilt lines. All 14px hang outside, so nothing inside can cover it |
 | `--deckle` | Paper | The torn edge of a handmade sheet. `deckle.svg` was drawn by a throwaway script, not by hand: every side is the same ragged line, turned, starting and ending at one depth so that the sides tile. The rim is one flat colour and the sheet is not, so the rim stops at the sheet's box and thins to nothing over the 2px inside it: no line where they meet. The paper's `background-origin` is `border-box` for the same reason |
 | `--brush` | A building's name (under it), a section's head (beside it) | A rule drawn with a brush: pressed down at the left, lifted as it goes |
@@ -250,3 +250,19 @@ The build menu is a fan in the screen's lower left corner (`src/ui/BuildFan.tsx`
   worked out with clipper-lib (`fan/outline.ts`) and kept while it rests.
 - A screen reader and the Tab key have the same menu as buttons that are not
   drawn.
+
+## The minimap
+
+The minimap's face is round, in every look (Erik, 2026-12-15: "Now do the
+minimap from this", of a mock-up with a round one). The map is still a square
+that turns with the camera. A square that turns sweeps the circle through its
+corners, so the map is drawn with its diagonal as the face's diameter
+(`Minimap.tsx` shrinks it by 1/√2): the corners touch the rim at every
+heading and none is hidden. What that costs is size, not corners: the map is
+0.71 of the face's width, and the four segments between the map and the rim
+show the dark of ground not yet seen. An earlier note here said a round one
+would hide the corners; that is so only where the circle is drawn inside the
+square.
+
+The overlay buttons and the compass stand in a slate column at its left, and
+the chosen overlay is vermilion. The colours are the build fan's.

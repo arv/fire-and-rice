@@ -30,7 +30,7 @@ import type {BuildingDef} from '../sim/defs/buildings';
 import {goodEntries} from '../sim/defs/goods';
 import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import * as G from '../sim/ids/goodIdEnum.ts';
-import type {BuildMenuTab} from '../sim/ids/types';
+import type {BuildMenuTab, BuildingTypeId} from '../sim/ids/types';
 import {
   buildingLock,
   footprintWords,
@@ -151,7 +151,9 @@ export function BuildFan(): JSX.Element {
   let pinned = -1;
   let touch = coarsePointer();
   let pressed: {hit: Hit | null; pinned: number} | null = null;
-  let picked: {index: number; until: number} | null = null;
+  let picked: {id: BuildingTypeId; until: number} | null = null;
+  /** What the Tab key is on, of the seal (-1) and the categories. */
+  let focus: number | null = null;
   let overSince = 0;
   let warmUntil = 0;
 
@@ -228,6 +230,7 @@ export function BuildFan(): JSX.Element {
       glide: [glide[0] * glideLeft, glide[1] * glideLeft, glide[2] * glideLeft],
       thread,
       flash: picked !== null,
+      focus,
       caps: (buildChord()?.tab ?? null) === BUILD_TABS[shown]!.tab,
       keys: finePointer(),
       headOf,
@@ -326,9 +329,9 @@ export function BuildFan(): JSX.Element {
     if (picked) {
       moving = true;
       if (now > picked.until) {
-        const def = defs()[shown]?.[picked.index];
+        const {id} = picked;
         picked = null;
-        if (def) setPlacing(def.id);
+        setPlacing(id);
       }
     }
 
@@ -383,16 +386,25 @@ export function BuildFan(): JSX.Element {
     );
   }
 
+  // Whatever is pressed, by a pointer or as a button, ends a half-typed
+  // chord.
+  function toggle(): void {
+    setBuildChord(null);
+    setBuildOpen(!buildOpen());
+  }
   /** Choosing the open category again folds its buildings away. */
   function pickCat(k: number): void {
+    setBuildChord(null);
     if (cats()[k]!.blades.length === 0) return;
     const {tab} = BUILD_TABS[k]!;
     setMenuTab(menuTab() === tab ? null : tab);
   }
-  function pick(index: number): void {
-    const b = cats()[shown]?.blades[index];
-    if (!b || b.lock !== null || picked) return;
-    picked = {index, until: performance.now() + FLASH_MS};
+  /** The building itself, not its place: the category on screen may be on
+   * its way out for another. */
+  function pick(def: BuildingDef | undefined): void {
+    setBuildChord(null);
+    if (!def || picked || buildingLock(def, standing()) !== null) return;
+    picked = {id: def.id, until: performance.now() + FLASH_MS};
     kick();
   }
 
@@ -408,6 +420,8 @@ export function BuildFan(): JSX.Element {
     kick();
   };
   const onDown = (e: PointerEvent): void => {
+    // As a button: the first mouse button alone presses.
+    if (e.button !== 0) return;
     touch = e.pointerType === 'touch';
     const h = at(e);
     pressed = {hit: h, pinned};
@@ -415,19 +429,21 @@ export function BuildFan(): JSX.Element {
     kick();
   };
   const onUp = (e: PointerEvent): void => {
+    if (e.button !== 0) return;
     const was = pressed;
     pressed = null;
     // A press that began on the map is not the fan's.
     if (!was) return;
     const h = at(e);
-    // A click ends a half-typed chord.
-    setBuildChord(null);
-    if (h?.kind === 'seal') setBuildOpen(!buildOpen());
+    if (h?.kind === 'seal') toggle();
     else if (h?.kind === 'cat') pickCat(h.index);
     else if (h?.kind === 'blade') {
-      if (!touch || was.pinned === h.index) pick(h.index);
+      if (!touch || was.pinned === h.index) pick(defs()[shown]?.[h.index]);
       else pinned = over = h.index;
-    } else if (touch) pinned = over = -1;
+    } else {
+      setBuildChord(null);
+      if (touch) pinned = over = -1;
+    }
     kick();
   };
   const onLeave = (): void => {
@@ -478,6 +494,11 @@ export function BuildFan(): JSX.Element {
     over = index;
     kick();
   };
+  /** The seal and the categories get a gold line round them. */
+  const focusOn = (what: number | null): void => {
+    focus = what;
+    kick();
+  };
   const describe = (def: BuildingDef): string => {
     const lock = buildingLock(def, standing());
     return [buildingTip(def, lock).text, lock].filter(Boolean).join('\n');
@@ -492,7 +513,9 @@ export function BuildFan(): JSX.Element {
       <div class="sr-only">
         <button
           aria-expanded={buildOpen()}
-          onClick={() => setBuildOpen(!buildOpen())}
+          onFocus={() => focusOn(-1)}
+          onBlur={() => focusOn(null)}
+          onClick={toggle}
         >
           Build
         </button>
@@ -508,6 +531,8 @@ export function BuildFan(): JSX.Element {
                   aria-description={[tip().text, tip().note]
                     .filter(Boolean)
                     .join('\n')}
+                  onFocus={() => focusOn(k())}
+                  onBlur={() => focusOn(null)}
                   onClick={() => pickCat(k())}
                 >
                   {name}
@@ -522,7 +547,7 @@ export function BuildFan(): JSX.Element {
                 aria-description={describe(def)}
                 onFocus={() => focusBlade(i())}
                 onBlur={() => focusBlade(-1)}
-                onClick={() => pick(i())}
+                onClick={() => pick(def)}
               >
                 {def.name}
               </button>

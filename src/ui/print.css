@@ -27,11 +27,10 @@
 @import './print-bottom.css';
 @import './print-sheets.css';
 
-/* Where the indigo block shows (the minimap, a block that is chosen), the
-   inks are the paper's. */
+/* Where the indigo block shows (a block that is chosen), the inks are the
+   paper's. */
 .hud[data-look='print']
   :is(
-    .minimap-dock,
     .building-panel > h2,
     .policy-sheet > header,
     .window > header,
@@ -116,8 +115,8 @@
 
   /* ——— The plate ———
    * Every panel, and the things that are plates without being one: the two
-   * ends of the top bar and the minimap's mount. */
-  :is(.panel, .figures, .controls, .minimap-dock):not(.topbar, .minimap) {
+   * ends of the top bar. The minimap is its own (hud.css). */
+  :is(.panel, .figures, .controls):not(.topbar, .minimap) {
     color: var(--ink);
     /* A plate that wears something more says so in --plate-body. */
     background: var(--plate-body, var(--plate));
@@ -126,11 +125,6 @@
     border-radius: 5px;
     box-shadow: var(--plate-edge);
     pointer-events: auto;
-  }
-
-  /* The minimap lies on the indigo block. */
-  .minimap-dock {
-    --plate-body: var(--plate-indigo);
   }
 
   /* A paper tooltip is a card: a sheet with the block's line and the
@@ -147,7 +141,7 @@
 
   /* One accent on a panel, and only one: a corner of ochre waves that fade
      away from the edge. It lies under the words. */
-  :is(.topbar .figures, .building-panel, .minimap-dock) {
+  :is(.topbar .figures, .building-panel) {
     isolation: isolate;
   }
 
@@ -182,35 +176,9 @@
     margin: 4px;
   }
 
-  /* The minimap's two upper corners. */
-  .minimap-dock::after {
-    content: '';
-    position: absolute;
-    inset: 4px 4px auto;
-    height: 24px;
-    z-index: -1;
-    pointer-events: none;
-    background: var(--waves) 0 0 / 36px 18px;
-    mask-image: linear-gradient(
-      90deg,
-      #000,
-      transparent 26%,
-      transparent 74%,
-      #000
-    );
-  }
-
   /* Written on a plate, not floating: no dark edge under a letter or an
      icon. */
-  :is(
-    .topbar,
-    .building-panel,
-    .army,
-    .rail,
-    .groups,
-    .placing,
-    .minimap-tools
-  ) {
+  :is(.topbar, .building-panel, .army, .rail, .groups, .placing) {
     color: var(--ink);
     paint-order: normal;
     -webkit-text-stroke: 0 transparent;
@@ -351,16 +319,6 @@
 
   button:where(:not(.info, .locked, [aria-disabled='true'])):active {
     box-shadow: var(--key-down);
-  }
-
-  /* On the minimap's indigo the keys are still paper. */
-  .minimap-dock button:where(:not(.info, [aria-pressed='true'])) {
-    --ink: #1b2650;
-    --soft: #2c3862;
-    --faint: #4f587a;
-    --gold: #1b2650;
-    --warn: #a3281a;
-    color: var(--ink);
   }
 
   /* <Info> only tells: no key. A class of its own still dresses it. */

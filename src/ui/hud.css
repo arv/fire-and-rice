@@ -1021,35 +1021,79 @@
 }
 
 /* ——— The minimap ——— */
-/* The map, turned with the camera (Minimap.tsx), and its buttons in a row
-   centred under it (Erik, 2026-12-07), in the square the minimap always
-   took: the turned map, shrunk so that any turn fits, gives up the row's
-   height, so nothing beside it moves. */
+/* A round face, and in it the map, turned with the camera (Minimap.tsx). A
+   square that turns sweeps the circle through its corners, so the map is
+   drawn as large as that circle allows (the shrink in Minimap.tsx): its
+   corners touch the rim however it is turned, and none is ever hidden. Its
+   buttons stand in a column at its left. Slate, an ink edge and a pale line
+   inside it, as the build fan is drawn (fan/draw.ts), in every look. */
 .hud .minimap-dock {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
+  --ring: 7px;
+  position: relative;
   flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
   width: var(--dock);
   height: var(--dock);
+  /* The dark of land not yet seen, which the picture leaves clear
+     (UNKNOWN in minimapPaint.ts), and of the face round the map. */
+  background: rgb(22 27 38 / 0.6);
+  border: 3px solid #161b26;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 4px #2b3547,
+    inset 0 0 0 5.5px rgb(239 227 203 / 0.85),
+    0 4px 14px rgb(0 0 0 / 0.45);
 }
 
-.hud .minimap-tools,
-.hud .minimap-tools .overlays {
+.hud .minimap-dock .minimap-tools,
+.hud .minimap-dock .minimap-tools .overlays {
   display: flex;
-  gap: 3px;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.hud .minimap-tools {
-  order: 1;
+.hud .minimap-dock .minimap-tools {
+  position: absolute;
+  right: calc(100% + 6px);
+  bottom: 0;
+  padding: 3px;
   pointer-events: auto;
+  background: #2b3547;
+  border: 3px solid #161b26;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1.5px rgb(239 227 203 / 0.85);
 
-  button {
-    justify-content: center;
-    width: calc(1.25em + 8px);
+  /* Named this closely so that no look's own buttons dress them. */
+  .overlays button,
+  button.compass {
+    display: grid;
+    place-items: center;
+    width: calc(1.25em + 12px);
     aspect-ratio: 1;
     padding: 0;
+    color: #f3e8c8;
+    background: none;
+    border: 0;
+    border-radius: 5px;
+    box-shadow: none;
+
+    &:hover {
+      background: #3a4760;
+    }
+
+    /* Vermilion for what is chosen. */
+    &[aria-pressed='true'] {
+      color: #fff6e4;
+      background: #b4472a;
+      border: 0;
+      box-shadow: none;
+    }
+
+    .icon {
+      color: inherit;
+    }
   }
 
   /* The needle turns about its middle, the button stays still. */
@@ -1059,15 +1103,18 @@
   }
 }
 
-.hud .minimap {
-  /* A square that the map fills, turned with the camera. */
+.hud .minimap-dock .minimap {
+  /* A square that the map fills, as wide as the face inside its rim; the
+     shrink brings its corners to the rim. */
   box-sizing: border-box;
-  /* What the row under it leaves. */
-  flex: 1 1 0;
-  min-height: 0;
+  width: calc(100% - 2 * var(--ring));
   aspect-ratio: 1;
   display: grid;
-  /* The dark of land not yet seen (UNKNOWN in minimapPaint.ts). */
+  background: none;
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  box-shadow: none;
 
   > :is(canvas, svg) {
     grid-area: 1 / 1;

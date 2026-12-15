@@ -1,5 +1,5 @@
 /* The HUD floats over the map: no bars and no sheets. The top row, the
- * army's, the groups' and the minimap's buttons, and what is selected lie
+ * army's and the groups' buttons, and what is selected lie
  * on the map, as cream words and icons with a dark edge painted under
  * them, over a shade at the top and the foot of the screen. One face
  * throughout, Fira Sans Condensed.
@@ -62,16 +62,7 @@
  * from a wider copy of its own lines drawn under them (icons.tsx). What
  * opens from here on paper or lacquer (a tooltip, the Menu's list, the
  * policy sheet) is written as it always was. */
-.hud
-  :is(
-    .topbar,
-    .building-panel,
-    .army,
-    .rail,
-    .groups,
-    .placing,
-    .minimap-tools
-  ) {
+.hud :is(.topbar, .building-panel, .army, .rail, .groups, .placing) {
   color: var(--float-ink);
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--float-edge);
@@ -109,7 +100,7 @@
  * list, the policy sheet): the rules from here on keep out of those, and
  * leave them as hud.css has them. */
 .hud
-  :is(.topbar, .building-panel, .army, .rail, .groups, .placing, .minimap-tools)
+  :is(.topbar, .building-panel, .army, .rail, .groups, .placing)
   button:where(:not(.info, :is(.tip, .game-menu, .policy-sheet) *)) {
   color: inherit;
   background: none;
@@ -224,31 +215,6 @@
   .icon {
     width: 26px;
     height: 26px;
-  }
-}
-
-/* The minimap, unframed: on the same soft dark ground as the selected
- * building, turned with the camera (Minimap.tsx). Ground never seen is left
- * clear, so that the shaded map shows through it; what was seen has the
- * dark edge the words and icons have. A round one would hide the map's
- * corners. */
-.hud .minimap {
-  background: var(--float-shade-colour);
-  border: 0;
-  border-radius: 12px;
-  box-shadow: var(--float-shade);
-
-  /* One shadow, dark and close, for the edge and the lift at once: the
-     canvas is drawn again every frame, and each filter chained on it is
-     worked out again with it. */
-  canvas {
-    filter: drop-shadow(0 1px 2px var(--float-edge));
-  }
-
-  /* A filter lifts the picture into a layer of its own: the camera's
-     outline is lifted too, so that it stays on top. */
-  svg {
-    position: relative;
   }
 }
 
@@ -388,17 +354,6 @@
 
   .problem {
     color: var(--float-warn);
-  }
-}
-
-/* ——— Beside the minimap ———
- * An overlay and the compass are their icons. */
-.hud .minimap-tools {
-  gap: 6px;
-
-  .icon {
-    width: 22px;
-    height: 22px;
   }
 }
 

@@ -12,6 +12,7 @@ import {
   head,
   hit,
   near,
+  reach,
   swapCurve,
   type Layout,
 } from './shape';
@@ -137,6 +138,31 @@ describe('what the pointer is on', () => {
   });
 });
 
+describe('what takes the pointer from the map', () => {
+  const few: Layout = {
+    open: true,
+    cats: [true, true, true, true, true],
+    blades: bladeSlots(2, 45),
+    locked: [false, true],
+  };
+  const pieces = (l: Layout): string[] => reach(l).split('M').slice(1);
+
+  it('is the seal alone while the fan is shut', () => {
+    expect(pieces({...few, open: false, blades: [], locked: []})).toHaveLength(
+      1,
+    );
+  });
+
+  it('is the ring and each blade, not the whole corner', () => {
+    const [ring, free, locked] = pieces(few);
+    // No piece but a blade's own reaches the tips.
+    expect(ring).not.toContain(`A${NECK} `);
+    expect(free).toContain(`A${NECK} `);
+    expect(locked).toContain(`A${LOCKED_TIP + 6} `);
+    expect(pieces(few)).toHaveLength(3);
+  });
+});
+
 describe('the motion', () => {
   it('arrives, and in the time it says', () => {
     let v = 0;
@@ -194,6 +220,7 @@ describe('the drawing', () => {
     glide: [0, 0, 0],
     thread: [0, 22.5],
     flash: false,
+    focus: null,
     caps: false,
     keys,
     headOf: () => headLayout(blade, bladeSlots(4, 27)[0]!, null, keys, view),

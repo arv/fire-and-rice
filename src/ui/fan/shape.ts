@@ -287,14 +287,20 @@ export function hit(x: number, y: number, l: Layout): Hit | null {
   return null;
 }
 
-/** Everything `hit` answers to, as one path for the pointer to find. */
+/** A slice from the hub out to `r`. */
+const slice = (r: number, a0: number, a1: number): string =>
+  `M0 0L${at(r, a0)}A${r} ${r} 0 0 1 ${at(r, a1)}Z`;
+
+/** Everything `hit` answers to, and no more, as one path for the pointer to
+ * find: the map behind the rest of the corner is still the map's. The
+ * corner's margin is the seal's. */
 export function reach(l: Layout): string {
-  const r = !l.open ? SEAL_REACH : l.blades.length > 0 ? NECK : CAT_REACH;
+  const r = l.open ? CAT_REACH : SEAL_REACH;
   let d = `M${-HUB} ${HUB}V${-r}H0A${r} ${r} 0 0 1 ${r} 0V${HUB}Z`;
-  if (l.lit) {
-    const {end, a0, a1} = l.lit.head;
-    d += `M0 0L${at(end, a0)}A${end} ${end} 0 0 1 ${at(end, a1)}Z`;
-  }
+  l.blades.forEach((s, i) => {
+    d += slice(l.locked[i] ? LOCKED_TIP + 6 : NECK, s.a0, s.a1);
+  });
+  if (l.lit) d += slice(l.lit.head.end, l.lit.head.a0, l.lit.head.a1);
   return d;
 }
 
