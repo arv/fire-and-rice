@@ -297,6 +297,7 @@ const slice = (r: number, a0: number, a1: number): string =>
 export function reach(l: Layout): string {
   const r = l.open ? CAT_REACH : SEAL_REACH;
   let d = `M${-HUB} ${HUB}V${-r}H0A${r} ${r} 0 0 1 ${r} 0V${HUB}Z`;
+  if (!l.open) return d;
   l.blades.forEach((s, i) => {
     d += slice(l.locked[i] ? LOCKED_TIP + 6 : NECK, s.a0, s.a1);
   });

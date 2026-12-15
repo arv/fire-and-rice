@@ -147,10 +147,12 @@ describe('what takes the pointer from the map', () => {
   };
   const pieces = (l: Layout): string[] => reach(l).split('M').slice(1);
 
-  it('is the seal alone while the fan is shut', () => {
-    expect(pieces({...few, open: false, blades: [], locked: []})).toHaveLength(
-      1,
-    );
+  it('is the seal alone while the fan is shut, whatever was left open', () => {
+    expect(pieces({...few, open: false})).toHaveLength(1);
+    const h = head(few.blades[0]!, 260, 160, {w: 1400, h: 900});
+    expect(
+      pieces({...few, open: false, lit: {index: 0, head: h}}),
+    ).toHaveLength(1);
   });
 
   it('is the ring and each blade, not the whole corner', () => {
