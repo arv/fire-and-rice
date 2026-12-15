@@ -163,7 +163,7 @@
 
 /* A name or a title: the display face, gilt on lacquer and ink on paper.
  * Lilita One has one weight. */
-:is(.hud, .menu, .editor) :is(h1, h2, .season-name, .place) {
+:is(.hud, .menu, .editor) :is(h1, h2, .place) {
   font-family: var(--display);
   font-weight: 400;
   letter-spacing: 0.02em;

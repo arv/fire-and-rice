@@ -1,7 +1,8 @@
 /* The woodblock print: the match's second look (viewSettings.ts, `look`),
  * after an Edo print in Hiroshige's manner. Everything here is under
  * `.hud[data-look='print']`, so the floating look reads none of it
- * (print-top.css, -side, -bottom and -sheets lay out its plates).
+ * (print-side.css, -bottom and -sheets lay out its plates). The top bar,
+ * the build fan and the minimap are the same in every look (hud.css).
  *
  * - The key block is indigo. A plate is a flat block of it, shaded as a
  *   printer shades it (bokashi: darker at its head, fading lighter down),
@@ -22,7 +23,6 @@
  * materials are print-tokens.css, which mount.tsx loads before it and the
  * menu, the editor and the replay shelf share. Other sheets (policies.css, alerts.css, windows.css and the rest) come after
  * these, so a rule here wins by naming more, never by coming later. */
-@import './print-top.css';
 @import './print-side.css';
 @import './print-bottom.css';
 @import './print-sheets.css';
@@ -87,8 +87,9 @@
      that a plate 8px from the glass shows at the edge of the screen. */
   --between: 12px;
   --sheets: 8px;
-  /* How tall the top bar stands: its medallion (print-top.css). */
-  --bar: 62px;
+  /* How far below the HUD's edge the top bar reaches: its seal, 10px from
+     the top and 46px across (hud.css), less the 8px of that edge. */
+  --bar: 48px;
 
   font-size: 15px;
   font-weight: 500;
@@ -114,9 +115,8 @@
   }
 
   /* ——— The plate ———
-   * Every panel, and the things that are plates without being one: the two
-   * ends of the top bar. The minimap is its own (hud.css). */
-  :is(.panel, .figures, .controls):not(.topbar, .minimap) {
+   * Every panel. The minimap is its own (hud.css). */
+  .panel:not(.minimap) {
     color: var(--ink);
     /* A plate that wears something more says so in --plate-body. */
     background: var(--plate-body, var(--plate));
@@ -141,23 +141,9 @@
 
   /* One accent on a panel, and only one: a corner of ochre waves that fade
      away from the edge. It lies under the words. */
-  :is(.topbar .figures, .building-panel) {
-    isolation: isolate;
-  }
-
   .building-panel {
     position: relative;
-  }
-
-  .topbar .figures::after {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    pointer-events: none;
-    background: var(--waves) 0 0 / 36px 18px;
-    inset: 3px 3px 3px auto;
-    width: 96px;
-    mask-image: linear-gradient(90deg, transparent, #000 35%);
+    isolation: isolate;
   }
 
   .building-panel::after {
@@ -178,7 +164,7 @@
 
   /* Written on a plate, not floating: no dark edge under a letter or an
      icon. */
-  :is(.topbar, .building-panel, .army, .rail, .groups, .placing) {
+  :is(.building-panel, .army, .rail, .groups, .placing) {
     color: var(--ink);
     paint-order: normal;
     -webkit-text-stroke: 0 transparent;
@@ -231,7 +217,7 @@
   /* ——— Type ———
    * A title in the serif, gold, pressed a little into the lacquer; a label
    * in small capitals; the rest at the HUD's own size. */
-  :is(h1, h2, .season-name, .place) {
+  :is(h1, h2, .place) {
     font-family: var(--display);
     font-weight: 800;
     letter-spacing: 0.01em;
@@ -427,7 +413,7 @@
   }
 
   /* A key's name: a small label sunk into the block. */
-  :is(.panel, .groups, .tip, .placing.panel, .topbar) kbd {
+  :is(.panel, .groups, .tip, .placing.panel) kbd {
     padding: 0 5px;
     font-family: var(--text);
     font-size: 11.5px;

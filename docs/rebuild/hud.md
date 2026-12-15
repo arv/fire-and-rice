@@ -10,7 +10,7 @@ less finance app... more like battle realms / northgard / warcraft"
 | Material | Job | Tokens and classes |
 |---|---|---|
 | Black lacquer | Every panel: dark, so it holds over snow, grass and dusk alike | `--lacquer` (a little see-through), `--lacquer-solid` (windows and dialogs, which are read for a while), `--gloss`, `--speck`, `--well` (a hollow cut into it: figures, fields, slots, gauges), `--edge`, `--line` |
-| Gilt | Titles (`--title`), the medals behind the top bar's signs, section heads, the fittings on the frames. Small cards have a gilt hairline only | `--brass`, `--gilt` |
+| Gilt | Titles (`--title`), section heads, the fittings on the frames. Small cards have a gilt hairline only | `--brass`, `--gilt` |
 | Cedar | What is picked up or pressed: buttons, keys | `--board`, `--board-lit` (under the pointer), `--grain`, `--raised` |
 | Washi paper | What is written to the player: tooltips, notices, a mission's orders, a rival's offer. The rule redefines `--ink`, `--faint`, `--warn`, `--good`, `--board` and the rest on paper, so what lies on it is inked. Its edge is torn, not ruled (`--deckle`) | `--paper`, `--fibre`, `--paper-ink`, `--paper-faint`, `--paper-warn`, `--paper-danger`, `--paper-good`, `--paper-line`, `--deckle` |
 
@@ -32,7 +32,7 @@ wears them, so they take no room and move nothing. Two things follow:
 
 | Token | Worn by | What it is |
 |---|---|---|
-| `--frame` | The panels over the map (building panel; the top bar, which lies against the top of the screen from side to side, wears the lower bar alone), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
+| `--frame` | The panels over the map (building panel), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
 | `--mount` | What lies over everything: windows, dialogs, the policy sheet | The same, with a band of indigo brocade in shippo (the seven treasures) between gilt lines. All 14px hang outside, so nothing inside can cover it |
 | `--deckle` | Paper | The torn edge of a handmade sheet. `deckle.svg` was drawn by a throwaway script, not by hand: every side is the same ragged line, turned, starting and ending at one depth so that the sides tile. The rim is one flat colour and the sheet is not, so the rim stops at the sheet's box and thins to nothing over the 2px inside it: no line where they meet. The paper's `background-origin` is `border-box` for the same reason |
 | `--brush` | A building's name (under it), a section's head (beside it) | A rule drawn with a brush: pressed down at the left, lifted as it goes |
@@ -267,3 +267,37 @@ square.
 
 The overlay buttons and the compass stand in a slate column at its left, and
 the chosen overlay is vermilion. The colours are the build fan's.
+
+## The top bar
+
+The top bar is the same in every look, after the build fan and the minimap
+(`src/ui/TopBar.tsx`, the "Top bar" section of `hud.css`; Erik, 2026-12-15,
+from the slate mock-up). Its sizes are the HUD's own pixels, before
+`--scale`.
+
+- At the left, 14px in and 10px down, the season's seal: 46px, vermilion,
+  a pale line inside its rim, its sign in pale. The rim is dark red and
+  fills with gold as the season passes; the tooltip says how far.
+- Beside it, on the map with no panel behind, the season's name in Shippori
+  Mincho B1 and the year in small capitals, with a dark shadow under them so
+  that they read on any ground.
+- Then one slate of figures: rice, coin, prestige, people over their limit
+  (the limit smaller and dimmer), and the tier by name. A hairline stands
+  between neighbours. Each figure keeps room for more digits, so that
+  nothing after it moves.
+- The vassals and the weather (rain, or the typhoon's warning) follow on
+  the map, the weather at the far end of the room the bar has to spare. On
+  a narrow window that room is what gives way.
+- At the right, 14px in, one slate of keys, icons alone: the paces, then
+  the windows (Goods, Statistics) and the policies, then Menu, a hairline
+  between the groups. The pace that is on, an open window or sheet, and
+  Menu with its list open are a vermilion square; the pointer lights a key.
+  Every key keeps its name for a screen reader and its tooltip. The policies'
+  key shows a gold dot while a choice waits, and its tooltip names the
+  chosen policies. With `?admin` the frame rate stands before this slate.
+- A slate is the minimap's tool column: slate, an ink edge, a pale line just
+  inside it, a small shadow. Vermilion is the one accent.
+- On a small screen the season's words and the tier go, the figures are
+  pushed along with a finger where they do not fit, and the keys' slate holds
+  Menu alone; the paces, the windows and the policies are in its list, with
+  their words. A finger's keys keep the full tap size.
