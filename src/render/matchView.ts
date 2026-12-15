@@ -874,7 +874,7 @@ export function createMatchView(
       heaps.frame(goods);
       marks.waiting(buildings.waiting);
       landscape.frame(gameMs, frustum, camera.target.x, camera.target.z);
-      grass?.frame(frustum);
+      grass?.frame(frustum, camera.three);
       rain.frame(gameMs, dt);
       // Dark under a typhoon as much as it covers the view (as last drawn).
       weather.setStormInView(rain.stormInView);

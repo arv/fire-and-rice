@@ -49,9 +49,28 @@ const GRASS_SWAY = {bend: 0.7, top: 0.5, key: 'grass'};
 const LIFT = 3.3;
 /** The carpet thins with the distance from the camera, in tiles: whole to
  * THIN_FROM (past the usual view), and FAR_SHARE of it left from THIN_TO. */
-const THIN_FROM = 17;
-const THIN_TO = 30;
+const THIN_FROM = 26;
+const THIN_TO = 40;
 const FAR_SHARE = 0.2;
+/** Single blades stand in for the cards near the camera: all blades to
+ * BLADES_FROM tiles from it, all cards from BLADES_TO. */
+const BLADES_FROM = 15;
+const BLADES_TO = 24;
+/** The blades' chunks are small, so that few stand past their reach. */
+const BLADE_CHUNK = 4;
+
+/** What the camera sees of the blades: no further than they reach. */
+class Near extends THREE.Frustum {
+  readonly eye = new THREE.Vector3();
+
+  override intersectsSphere(sphere: THREE.Sphere): boolean {
+    return (
+      sphere.center.distanceTo(this.eye) < BLADES_TO + sphere.radius &&
+      super.intersectsSphere(sphere)
+    );
+  }
+}
+const near = new Near();
 
 const tint = new THREE.Color();
 const olive = new THREE.Color(grassOlive);
@@ -69,6 +88,10 @@ export class GrassField {
   #material: THREE.Material;
   #sprite: THREE.Texture;
   #geometry: THREE.BufferGeometry;
+  #blades: Chunked;
+  #patch: THREE.BufferGeometry;
+  #shades: THREE.Texture;
+  #bladeMaterial: THREE.Material;
   #blooms: {
     sprite: THREE.Texture;
     geometry: THREE.BufferGeometry;
@@ -102,32 +125,39 @@ export class GrassField {
     };
     this.#sprite = grassSprite();
     this.#geometry = tuftQuads(0.6, 0.42);
-    const material = new THREE.MeshLambertMaterial({
-      map: this.#sprite,
-      alphaTest: 0.5,
-    });
-    // Where snow lies, nearly all clumps are buried out of sight, and a few
-    // poke through it, short, dry and brown with a little frost on them.
-    // Where it has gone they are the season's own green, so each asks the
-    // ground's own snow where it stands.
-    material.onBeforeCompile = shader => {
-      shader.uniforms['uSnow'] = snow;
-      shader.uniforms['uSnowTint'] = snowTint;
-      shader.uniforms['uWear'] = {value: wearTexture()};
-      shader.uniforms['uGrassSeason'] = season;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          `#include <common>
+    this.#shades = bladeShades();
+    this.#patch = bladePatch();
+    // Near the camera a clump is a patch of single blades; far from it,
+    // where a blade is less than a pixel, the painted card. One gives way to
+    // the other clump by clump.
+    const make = (blades: boolean): THREE.Material => {
+      const material = new THREE.MeshLambertMaterial(
+        blades
+          ? {map: this.#shades, side: THREE.DoubleSide}
+          : {map: this.#sprite, alphaTest: 0.5},
+      );
+      // Where snow lies, nearly all clumps are buried out of sight, and a few
+      // poke through it, short, dry and brown with a little frost on them.
+      // Where it has gone they are the season's own green, so each asks the
+      // ground's own snow where it stands.
+      material.onBeforeCompile = shader => {
+        shader.uniforms['uSnow'] = snow;
+        shader.uniforms['uSnowTint'] = snowTint;
+        shader.uniforms['uWear'] = {value: wearTexture()};
+        shader.uniforms['uGrassSeason'] = season;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
 uniform float uSnow;
 uniform sampler2D uWear;
 varying float vPokes;
 varying float vLying;
 ${SNOW_BANKS}`,
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
 #ifdef USE_INSTANCING
 vPokes = step( fract( sin( dot( instanceMatrix[3].xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ), 0.1 );
 vLying = smoothstep( -0.05, 0.5, snowCover( uSnow ) - snowBanks( uWear, instanceMatrix[3].xz ) );
@@ -140,20 +170,32 @@ transformed *= 1.0 - vLying * mix( 1.0, 0.45, vPokes );
   float keep = 1.0 - ${(1 - FAR_SHARE).toFixed(2)} * smoothstep( ${THIN_FROM.toFixed(1)}, ${THIN_TO.toFixed(1)}, away );
   float pick = fract( sin( dot( instanceMatrix[3].xz, vec2( 39.346, 11.135 ) ) ) * 24634.6345 );
   transformed *= 1.0 - smoothstep( keep - 0.06, keep, pick );
+  float far = smoothstep( ${BLADES_FROM.toFixed(1)}, ${BLADES_TO.toFixed(1)}, away );
+  float turn = fract( pick * 7.31 ) * 0.7;
+  float card = smoothstep( turn, turn + 0.3, far );
+  transformed *= ${blades ? '1.0 - card' : 'card'};
 }
 #else
 vPokes = 1.0;
 vLying = 0.0;
 #endif`,
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <common>',
-          `#include <common>\nuniform vec4 uGrassSeason;\nvarying float vPokes;\nvarying float vLying;\n${SNOW_UNIFORM}`,
-        )
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
+          );
+        shader.fragmentShader = shader.fragmentShader
+          // Both faces of a blade are lit as its top: the normal is not
+          // turned for the back.
+          .replace(
+            '#include <normal_fragment_begin>',
+            blades
+              ? 'float faceDirection = 1.0;\nvec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;'
+              : '#include <normal_fragment_begin>',
+          )
+          .replace(
+            '#include <common>',
+            `#include <common>\nuniform vec4 uGrassSeason;\nvarying float vPokes;\nvarying float vLying;\n${SNOW_UNIFORM}`,
+          )
+          .replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
 {
   // The year turns the clumps as it does the turf they stand in
   // (groundTexture.ts).
@@ -168,10 +210,32 @@ vLying = 0.0;
   diffuseColor.rgb = mix(diffuseColor.rgb, straw, vLying * 0.9);
   diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, vLying * 0.18);
 }`,
-        );
+          );
+      };
+      material.customProgramCacheKey = () =>
+        `meadow-clumps-season:${blades ? 'blades' : 'cards'}`;
+      return fogged(swaying(material, GRASS_SWAY), fog);
     };
-    material.customProgramCacheKey = () => 'meadow-clumps-season';
-    this.#material = fogged(swaying(material, GRASS_SWAY), fog);
+    this.#material = make(false);
+    this.#bladeMaterial = make(true);
+    this.#blades = new Chunked(
+      map.size,
+      new Map([
+        [
+          CLUMP,
+          {
+            geometry: this.#patch,
+            material: this.#bladeMaterial,
+            depth: undefined,
+            shadow: false,
+            receives: true,
+            tinted: true,
+          },
+        ],
+      ]),
+      BLADE_CHUNK,
+    );
+    this.group.add(this.#blades.group);
     this.#chunked = new Chunked(
       map.size,
       new Map([
@@ -227,10 +291,14 @@ vLying = 0.0;
     for (const i of tiles) this.#touch(i);
   }
 
-  frame(frustum: THREE.Frustum): void {
+  frame(frustum: THREE.Frustum, camera: THREE.Camera): void {
     for (const chunk of this.#stale) this.#fill(chunk);
     this.#stale.clear();
     this.#chunked.show(frustum);
+    // The blades reach only so far: their chunks past that are not drawn.
+    near.copy(frustum);
+    near.eye.copy(camera.position);
+    this.#blades.show(near);
   }
 
   /** How many clumps are drawn now. */
@@ -240,6 +308,10 @@ vLying = 0.0;
 
   dispose(): void {
     this.#chunked.dispose();
+    this.#blades.dispose();
+    this.#patch.dispose();
+    this.#shades.dispose();
+    this.#bladeMaterial.dispose();
     this.#geometry.dispose();
     this.#blooms.geometry.dispose();
     this.#blooms.sprite.dispose();
@@ -265,6 +337,12 @@ vLying = 0.0;
   #fill(chunk: number): void {
     const map = this.#map;
     this.#chunked.clear(chunk);
+    // The blades' chunks are smaller: those this one covers.
+    const within = new Set<number>();
+    for (const i of this.#chunked.tiles(chunk)) {
+      within.add(this.#blades.chunkOf(i));
+    }
+    for (const b of within) this.#blades.clear(b);
     for (const i of this.#chunked.tiles(chunk)) {
       if (!this.#grows(i)) continue;
       const x = i % map.size;
@@ -306,6 +384,7 @@ vLying = 0.0;
         tint.multiplyScalar(LIFT * (0.82 + hash2(i * 32 + k, 406) * 0.4));
         if (worn) tint.multiply(DRY);
         this.#chunked.add(chunk, CLUMP, matrix, tint);
+        this.#blades.add(this.#blades.chunkOf(i), CLUMP, matrix, tint);
       }
       // Flowers standing in it, their heads just over the grass.
       for (const b of bloomsAt(map, i, this.#kept)) {
@@ -323,6 +402,7 @@ vLying = 0.0;
       }
     }
     this.#chunked.close(chunk);
+    for (const b of within) this.#blades.close(b);
   }
 
   /** Whether clumps may stand on a tile at all. */
@@ -396,6 +476,91 @@ function tuftQuads(width: number, height: number): THREE.BufferGeometry {
   const normals = merged.attributes['normal']!;
   for (let i = 0; i < normals.count; i++) normals.setXYZ(i, 0, 1, 0);
   return merged;
+}
+
+/**
+ * A patch of single blades of grass: each a narrow curved strip
+ * that tapers to a point, standing where it likes in the patch and leaning
+ * its own way. Normals point up, as the cards' do.
+ */
+function bladePatch(): THREE.BufferGeometry {
+  const next = random(0x91a7);
+  const LEVELS = 2;
+  const position: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  for (let b = 0; b < 110; b++) {
+    const far = Math.sqrt(next()) * 0.6;
+    const round = next() * Math.PI * 2;
+    const ox = Math.cos(round) * far;
+    const oz = Math.sin(round) * far;
+    const face = next() * Math.PI * 2;
+    // Across the blade, and the way it leans.
+    const ax = Math.cos(face);
+    const az = Math.sin(face);
+    const lx = -az;
+    const lz = ax;
+    const tall = 0.16 + next() * 0.2;
+    const lean = 0.03 + next() * 0.12;
+    const wide = 0.011 + next() * 0.007;
+    const shade = (Math.floor(next() * 4) + 0.5) / 4;
+    const first = position.length / 3;
+    for (let l = 0; l <= LEVELS; l++) {
+      const t = l / LEVELS;
+      const half = l === LEVELS ? 0 : wide * (1 - t * 0.75);
+      const y = tall * (t - 0.18 * t * t);
+      const out = lean * t * t;
+      for (const side of l === LEVELS ? [0] : [-1, 1]) {
+        position.push(
+          ox + ax * half * side + lx * out,
+          y,
+          oz + az * half * side + lz * out,
+        );
+        uv.push(shade, t);
+      }
+    }
+    for (let l = 0; l < LEVELS - 1; l++) {
+      const i = first + l * 2;
+      index.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+    }
+    const top = first + (LEVELS - 1) * 2;
+    index.push(top, top + 1, top + 2);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(position, 3),
+  );
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setAttribute(
+    'normal',
+    new THREE.Float32BufferAttribute(
+      Array.from({length: position.length}, (_, i) => (i % 3 === 1 ? 1 : 0)),
+      3,
+    ),
+  );
+  geometry.setIndex(index);
+  return geometry;
+}
+
+/** The blades' colours: across, four tips; up, root to tip. */
+function bladeShades(): THREE.Texture {
+  const root = rgb(0x46543a);
+  const tips = [0xf4f6bc, 0xdde8a4, 0xc4d890, 0xfaf0b0].map(rgb);
+  const ROWS = 8;
+  const data = new Uint8Array(4 * ROWS * 4);
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < 4; col++) {
+      const c = blend(root, tips[col]!, (row / (ROWS - 1)) ** 0.8);
+      data.set([c[0] * 255, c[1] * 255, c[2] * 255, 255], (row * 4 + col) * 4);
+    }
+  }
+  const texture = new THREE.DataTexture(data, 4, ROWS);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** How a tuft of flowers nods in the wind (wind.ts). */
