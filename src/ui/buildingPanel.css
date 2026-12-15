@@ -1,0 +1,432 @@
+/* What is selected, a building or people (BuildingPanel.tsx, and the unit
+ * panel in Hud.tsx, which shares its class): one slate, the same in every
+ * look, as the top bar's slates and the build fan are (hud.css). Slate, an
+ * ink edge and a pale line inside it; its name in Shippori Mincho B1, its
+ * sections under small capitals, its keys a lighter slate, and vermilion,
+ * the one accent, for what is on.
+ *
+ * Loaded after the looks' sheets (float.css, print.css) and named as
+ * closely as their own rules for every button, plate, title and bar, so
+ * that it wins over them by coming later. Its inks are the theme's tokens
+ * (theme.css), set again here, so that what it holds (PeoplePanel.tsx,
+ * MarketPanel.tsx and the rest) takes them without a rule of its own. */
+.hud .side .building-panel.panel {
+  --ink: var(--slate-pale);
+  --soft: #ddd3bd;
+  --faint: #a9b2c5;
+  --title: var(--on-map);
+  --gold: var(--slate-gold);
+  --gold-lit: #ffe3a6;
+  --warn: var(--slate-warn);
+  --good: #a8d27a;
+  --edge: var(--slate-ink);
+  --line: var(--slate-hair);
+  --well: #252d3c;
+  --raised: var(--slate-lit);
+  --accent: var(--slate-on);
+  --on-accent: #fbecd4;
+  --sealed: var(--slate-on);
+
+  gap: 10px;
+  padding: 10px 10px 12px;
+  color: var(--ink);
+  font-family: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+  paint-order: normal;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  background: var(--slate);
+  border: 3px solid var(--slate-ink);
+  border-image: none;
+  border-radius: 9px;
+  box-shadow:
+    inset 0 0 0 1.5px var(--slate-line),
+    0 6px 14px rgb(0 0 0 / 0.45);
+
+  .icon {
+    width: 16px;
+    height: 16px;
+    color: inherit;
+    filter: none;
+
+    .icon-edge {
+      display: none;
+    }
+  }
+
+  .faint {
+    color: var(--faint);
+  }
+
+  strong,
+  b {
+    font-weight: 700;
+  }
+
+  /* Its name, and a hairline under it. */
+  > h2 {
+    margin: 0 2px;
+    padding: 2px 0 7px;
+    font-family: 'Shippori Mincho B1', serif;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 0;
+    text-align: left;
+    color: var(--title);
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
+  }
+
+  /* A section's head: small capitals, faint. */
+  h3,
+  .bar-row > :first-child:not(.bar) {
+    margin: 0 0 5px;
+    padding: 0;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 14px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
+    background: none;
+    text-shadow: none;
+    white-space: nowrap;
+  }
+
+  .bar-row > :first-child:not(.bar) {
+    margin: 0;
+  }
+
+  .note {
+    font-size: 13px;
+    line-height: 17px;
+    color: var(--faint);
+
+    &.warn {
+      font-weight: 600;
+      color: var(--warn);
+    }
+  }
+
+  /* What it is doing: a line, coloured by how it goes. */
+  .status {
+    gap: 6px;
+    padding: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--soft);
+    background: none;
+    border: 0;
+    box-shadow: none;
+
+    &.good .icon {
+      color: var(--good);
+    }
+
+    &.idle {
+      color: var(--faint);
+    }
+
+    &.warn {
+      color: var(--warn);
+    }
+  }
+
+  /* A word about a worker or a good: a small pill sunk into the slate. */
+  .tag {
+    padding: 0 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 18px;
+    color: var(--ink);
+    white-space: nowrap;
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    box-shadow: none;
+
+    &.warn {
+      color: var(--warn);
+      border-color: rgb(255 154 106 / 0.55);
+    }
+  }
+
+  .slots {
+    gap: 5px 14px;
+  }
+
+  /* A good it needs: its sign and what it has of it. */
+  .slot {
+    gap: 6px;
+    padding: 0;
+    font-weight: 600;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    box-shadow: none;
+
+    > .icon {
+      width: 17px;
+      height: 17px;
+    }
+
+    .faint {
+      font-weight: 500;
+    }
+
+    &.missing,
+    &.missing .faint {
+      color: var(--warn);
+    }
+
+    .badge {
+      color: var(--warn);
+      background: none;
+    }
+  }
+
+  .goods .good {
+    font-weight: 600;
+  }
+
+  /* A bar is a dark groove with a pale fill. */
+  .bar {
+    box-sizing: border-box;
+    height: 8px;
+    padding: 0;
+    background: var(--well);
+    border: 1px solid var(--slate-ink);
+    border-radius: 4px;
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+    overflow: hidden;
+
+    > :is(div, span) {
+      height: 100%;
+      background: var(--ink);
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+
+  /* The good the smith has in hand, or next. */
+  .targets li.now .item {
+    color: var(--ink);
+    box-shadow: -3px 0 var(--slate-on);
+  }
+
+  /* A cut rule over its foot. */
+  .panel-foot::before {
+    content: '';
+    display: block;
+    height: 1px;
+    margin: 0 0 8px;
+    background: var(--line);
+  }
+
+  /* ——— Keys ———
+   * A lighter slate with an ink edge; under the pointer lighter still.
+   * Vermilion, with a pale line inside it, is on. */
+  button:where(:not(.info)) {
+    gap: 7px;
+    min-height: 30px;
+    padding: 0 12px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--slate-lit);
+    border: 1px solid var(--slate-ink);
+    border-image: none;
+    border-radius: 5px;
+    box-shadow: inset 0 1px 0 rgb(239 227 203 / 0.14);
+    text-shadow: none;
+
+    .icon {
+      width: 15px;
+      height: 15px;
+    }
+  }
+
+  button:where(:not(.info, .locked, [aria-disabled='true'])):hover {
+    color: var(--ink);
+    background: #46546f;
+    border-color: var(--slate-ink);
+  }
+
+  button:where(:not(.info, .locked, [aria-disabled='true'])):active {
+    translate: 0 1px;
+    box-shadow: none;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  button[aria-pressed='true'],
+  button[aria-pressed='true']:hover {
+    color: var(--on-accent);
+    font-weight: 600;
+    background: var(--slate-on);
+    border-color: #74270f;
+    box-shadow: inset 0 0 0 1px #f7dcc0;
+
+    :is(.faint, kbd) {
+      color: inherit;
+    }
+  }
+
+  button.locked {
+    color: var(--faint);
+    border-color: var(--slate-ink);
+  }
+
+  /* What destroys: its words in the warning's colour. */
+  .actions button.danger,
+  .actions button.danger:hover {
+    color: var(--warn);
+  }
+
+  .actions {
+    gap: 8px;
+  }
+
+  .actions .refund {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--faint);
+    opacity: 1;
+
+    .icon {
+      color: var(--faint);
+    }
+  }
+
+  .keep {
+    justify-content: center;
+  }
+
+  /* A row in a list (a soldier's order, a smith's good, a market's good,
+     one of the selected people): words, not a key. Under the pointer it
+     is washed with the lit slate. */
+  :where(.orders, .targets, .sales, .buys, .faces) button:where(:not(.info)),
+  .sale {
+    min-height: 0;
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+
+    &:where(:not(.locked, [aria-disabled='true'])):hover {
+      background: var(--slate-lit);
+      border-color: transparent;
+    }
+  }
+
+  .orders .order {
+    padding: 1px 4px;
+  }
+
+  .sale[aria-pressed='true'],
+  .sale[aria-pressed='true']:hover {
+    color: var(--ink);
+    background: var(--slate-lit);
+    border-color: var(--slate-ink);
+    box-shadow: none;
+
+    .faint {
+      color: var(--faint);
+    }
+  }
+
+  .sale.bought {
+    border: 1px dashed var(--faint);
+  }
+
+  /* A stepper is its sign alone. */
+  .step {
+    justify-content: center;
+    width: 24px;
+    min-width: 24px;
+    height: 22px;
+    min-height: 0;
+    padding: 0;
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+
+    &[aria-disabled='true'] {
+      color: var(--faint);
+    }
+  }
+
+  /* A market's two sides: the open one is vermilion. */
+  .trade-tabs label {
+    color: var(--ink);
+    background: var(--slate-lit);
+    border: 1px solid var(--slate-ink);
+    border-radius: 5px;
+    box-shadow: inset 0 1px 0 rgb(239 227 203 / 0.14);
+
+    &:has(:checked) {
+      color: var(--on-accent);
+      background: var(--slate-on);
+      border-color: #74270f;
+      box-shadow: inset 0 0 0 1px #f7dcc0;
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+  }
+
+  /* A key's name: a small cap sunk into the slate. */
+  kbd {
+    padding: 0 5px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 15px;
+    color: var(--ink);
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    box-shadow: none;
+  }
+}
+
+/* The selected people: each one picked is a name over its rank and
+ * health. */
+.hud .side .unit-panel.panel {
+  kbd {
+    margin-left: 4px;
+  }
+
+  .faces button {
+    padding: 3px 2px;
+  }
+
+  .face-name {
+    font-size: 13px;
+  }
+
+  .face-rank {
+    color: var(--gold);
+  }
+
+  .faces .bar {
+    height: 5px;
+    margin-inline: 6px;
+  }
+}

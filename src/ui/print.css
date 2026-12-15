@@ -31,12 +31,10 @@
    paper's. */
 .hud[data-look='print']
   :is(
-    .building-panel > h2,
     .policy-sheet > header,
     .window > header,
     dialog.panel:not(.report) > h1,
     dialog.report header,
-    .building-panel h3,
     button:is([aria-pressed='true'], .primary, .yes, .accept, .waiting)
   ) {
   --ink: #f3e8c8;
@@ -75,8 +73,6 @@
   --float-ink: var(--ink);
   --float-gold: var(--gold);
   --float-edge: transparent;
-  --float-shade-colour: transparent;
-  --float-shade: none;
   --float-warn: var(--warn);
 
   --display: var(--serif);
@@ -115,8 +111,9 @@
   }
 
   /* ——— The plate ———
-   * Every panel. The minimap is its own (hud.css). */
-  .panel:not(.minimap) {
+   * Every panel. The minimap and what is selected are their own (hud.css,
+   * buildingPanel.css). */
+  .panel:not(.minimap, .building-panel) {
     color: var(--ink);
     /* A plate that wears something more says so in --plate-body. */
     background: var(--plate-body, var(--plate));
@@ -139,32 +136,9 @@
       0 8px 18px rgb(0 0 0 / 0.4);
   }
 
-  /* One accent on a panel, and only one: a corner of ochre waves that fade
-     away from the edge. It lies under the words. */
-  .building-panel {
-    position: relative;
-    isolation: isolate;
-  }
-
-  .building-panel::after {
-    content: '';
-    position: absolute;
-    pointer-events: none;
-    background: var(--waves) 0 0 / 36px 18px;
-    mask-image:
-      linear-gradient(90deg, transparent, #000 60%),
-      linear-gradient(#000 55%, transparent);
-    mask-composite: intersect;
-    z-index: 0;
-    inset: 0 0 auto auto;
-    width: 108px;
-    height: 24px;
-    margin: 4px;
-  }
-
   /* Written on a plate, not floating: no dark edge under a letter or an
      icon. */
-  :is(.building-panel, .army, .rail, .groups, .placing) {
+  :is(.army, .rail, .groups, .placing) {
     color: var(--ink);
     paint-order: normal;
     -webkit-text-stroke: 0 transparent;
@@ -227,7 +201,7 @@
 
   /* A plate's title stands on a band at its head, inside the frame, a
      vermilion seal before it and a vermilion rule under it. */
-  :is(.building-panel > h2, .policy-sheet > header, .window > header),
+  :is(.policy-sheet > header, .window > header),
   dialog.panel:not(.report) > h1 {
     margin: -7px -9px 4px;
     padding: 9px 12px 8px 42px;
@@ -240,13 +214,6 @@
     border-bottom: 1.5px solid var(--vermilion);
     border-radius: 0;
     box-shadow: none;
-  }
-
-  /* A section's head: a bar of indigo, its words in paper capitals. The
-     bar takes no height the words did not. */
-  .building-panel h3 {
-    padding-inline: 6px;
-    background: linear-gradient(#142245, #1d3262);
   }
 
   :is(.window, .policy-sheet) > header button {
@@ -263,7 +230,7 @@
     line-height: 26px;
   }
 
-  :is(.building-panel, .policy-sheet, .window, dialog) h3,
+  :is(.policy-sheet, .window, dialog) h3,
   legend,
   .good-head,
   thead th,
@@ -328,20 +295,7 @@
 
   /* A row in a list, a notice, a card, a way back: words, not a key. Under
      the pointer it is washed with paper. */
-  :where(
-      .alert,
-      .game-menu,
-      .faces,
-      .sales,
-      .buys,
-      .orders,
-      .targets,
-      .contest ol,
-      .good-list,
-      .army,
-      .rail
-    )
-    button,
+  :where(.alert, .game-menu, .contest ol, .good-list, .army, .rail) button,
   :where(.window, .policy-sheet) > header button,
   button.step {
     background: none;
@@ -349,18 +303,7 @@
     box-shadow: none;
   }
 
-  :where(
-      .game-menu,
-      .faces,
-      .sales,
-      .buys,
-      .orders,
-      .targets,
-      .contest ol,
-      .good-list,
-      .army,
-      .rail
-    )
+  :where(.game-menu, .contest ol, .good-list, .army, .rail)
     button:where(:not(.info, .locked, [aria-disabled='true'])):hover,
   :where(.window, .policy-sheet) > header button:hover,
   button.step:where(:not([aria-disabled='true'])):hover {
@@ -438,7 +381,6 @@
     white-space: nowrap;
   }
 
-  .building-panel .bar,
   .bar {
     height: 10px;
     box-sizing: border-box;
