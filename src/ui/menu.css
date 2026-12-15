@@ -630,6 +630,43 @@
     }
   }
 
+  /* What happens to a finished match, said once under the ways in, and the
+     way to the rest of it (ReplayNotice.tsx): a line of text, not a key,
+     over the village as the build line is. */
+  .sharing {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--faint);
+    text-wrap: pretty;
+    text-shadow:
+      0 0 3px #000,
+      0 1px 2px #000;
+
+    button {
+      display: inline;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      font: inherit;
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-shadow: inherit;
+      background: none;
+      border: 0;
+      box-shadow: none;
+      filter: none;
+      transform: none;
+      translate: none;
+
+      &:hover {
+        color: var(--gilt);
+        background: none;
+      }
+    }
+  }
+
   /* The account (Account.tsx): its button in the corner, the little menu
      it opens, and the form that asks for a name. The player's picture lies
      over the glyph, which shows where it does not load. */
@@ -948,6 +985,7 @@
         grid-template:
           'name ways' auto
           'name tools' auto
+          'name sharing' auto
           'build note' 1fr / auto minmax(0, 420px);
         justify-content: start;
         column-gap: 40px;
@@ -965,6 +1003,10 @@
 
         .tools {
           grid-area: tools;
+        }
+
+        .sharing {
+          grid-area: sharing;
         }
 
         .drop-note {

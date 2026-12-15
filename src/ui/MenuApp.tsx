@@ -59,6 +59,7 @@ import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
 import {Lobby} from './Lobby';
 import {OpenGames} from './OpenGames';
+import {REPLAY_NOTICE} from './ReplayNotice.tsx';
 import {SETTINGS_DIALOG, SettingsDialog} from './SettingsDialog.tsx';
 import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import './theme.css';
@@ -561,6 +562,21 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
                   Guide
                 </TipButton>
               </div>
+              {/* Said before the first match, on the page every match is
+                  chosen from: finished matches leave this machine. The
+                  rest, and the switch, are in the notice (ReplayNotice.tsx). */}
+              <p class="sharing">
+                {viewSettings().shareReplays
+                  ? 'Finished matches are sent to a public replay shelf and may be used to train the computer players.'
+                  : 'Replay sharing is off: this browser sends no finished matches.'}{' '}
+                <button
+                  type="button"
+                  attr:commandfor={REPLAY_NOTICE}
+                  attr:command="show-modal"
+                >
+                  Replay sharing
+                </button>
+              </p>
             </>
           }
         >

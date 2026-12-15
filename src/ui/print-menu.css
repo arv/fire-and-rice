@@ -592,6 +592,27 @@
       border-color: var(--line);
     }
 
+    /* The line on what a finished match is sent to: the paper's ink, no
+       shadow, and its way to the notice a link rather than a card. */
+    > .page .sharing {
+      color: var(--soft);
+      text-shadow: none;
+
+      button {
+        height: auto;
+        color: var(--ink);
+        background: none;
+        border: 0;
+        border-image: none;
+        box-shadow: none;
+
+        &:hover {
+          color: var(--vermilion);
+          background: none;
+        }
+      }
+    }
+
     > .page .build {
       color: var(--soft);
       text-shadow: none;
