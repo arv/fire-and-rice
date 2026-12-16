@@ -2319,8 +2319,10 @@
       display: flex;
       padding: 4px 6px;
 
+      /* Shared out from what each one says, so that the room the others
+         do not need is the policies' before their words give way. */
       button {
-        flex: 1;
+        flex: 1 1 auto;
         justify-content: center;
       }
     }
