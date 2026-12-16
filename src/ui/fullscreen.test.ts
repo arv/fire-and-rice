@@ -19,7 +19,9 @@ function fakeDocument(enabled = true) {
   const lock = vi.fn(async (_orientation: string) => {});
   /** What the window is shown as: an installed app's is 'fullscreen'. */
   const shown = {as: 'browser'};
-  const doc = {
+  /** What waits for the next animation frame. */
+  let frames: (() => void)[] = [];
+  const doc = Object.assign(new EventTarget(), {
     fullscreenEnabled: enabled,
     fullscreenElement: null as object | null,
     documentElement: {requestFullscreen: request},
@@ -29,9 +31,35 @@ function fakeDocument(enabled = true) {
       matchMedia: (query: string) => ({
         matches: query === `(display-mode: ${shown.as})`,
       }),
+      requestAnimationFrame: (run: () => void) => frames.push(run),
     },
+  });
+  /** The browser draws a frame. */
+  const frame = (): void => {
+    const due = frames;
+    frames = [];
+    for (const run of due) run();
   };
-  return {doc, request, exit, lock, shown};
+  return {doc, request, exit, lock, shown, frame};
+}
+
+/** A popover on the page, open. Its toggles are heard on the document, as a
+ * real one's are through the tree. */
+function popover(doc: EventTarget, kind: 'auto' | 'hint' = 'auto') {
+  let open = true;
+  const toggle = (newState: 'open' | 'closed'): void => {
+    const event = Object.assign(new Event('beforetoggle'), {newState});
+    Object.defineProperty(event, 'target', {value: element});
+    doc.dispatchEvent(event);
+    open = newState === 'open';
+  };
+  const element = {
+    popover: kind,
+    isConnected: true,
+    matches: (selector: string) => selector === ':popover-open' && open,
+    showPopover: vi.fn(() => toggle('open')),
+  };
+  return {element, isOpen: () => open, close: () => toggle('closed')};
 }
 
 /** The shortcut and Esc bound to a page. With a tag name, the keys come from
@@ -183,6 +211,99 @@ describe('the shortcut', () => {
     page.unbind();
     expect(page.chord()).toBe(false);
     expect(page.request).not.toHaveBeenCalled();
+  });
+});
+
+describe('filling the screen', () => {
+  /** A page whose browser, once asked, answers when told to, and closes
+   * every popover as it does (the Fullscreen standard's "hide all popovers
+   * until"). */
+  function asked() {
+    const page = fakeDocument();
+    const add = vi.spyOn(page.doc, 'addEventListener');
+    const shown: ReturnType<typeof popover>[] = [];
+    let answer = (): void => {};
+    let refuse = (): void => {};
+    page.request.mockImplementation(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          answer = () => {
+            for (const p of shown.toReversed()) if (p.isOpen()) p.close();
+            page.doc.fullscreenElement = page.doc.documentElement;
+            resolve();
+          };
+          refuse = () => reject(new Error('no'));
+        }),
+    );
+    const open = (kind?: 'auto' | 'hint') => {
+      const p = popover(page.doc, kind);
+      shown.push(p);
+      return p;
+    };
+    fillScreen(page.doc as unknown as Document);
+    /** What hears the popovers' toggles. */
+    const heard = () =>
+      add.mock.calls.find(([type]) => type === 'beforetoggle')?.[1];
+    return {
+      ...page,
+      open,
+      heard,
+      answer: () => answer(),
+      refuse: () => refuse(),
+    };
+  }
+
+  it('opens again what the same touch opened, which filling it closed', async () => {
+    const page = asked();
+    // The touch that asked lands on Menu.
+    const menu = page.open();
+    page.answer();
+    await vi.waitFor(() => expect(page.lock).toHaveBeenCalledOnce());
+    expect(menu.element.showPopover).toHaveBeenCalledOnce();
+    expect(menu.isOpen()).toBe(true);
+  });
+
+  it('opens them again in the order they were opened', async () => {
+    const page = asked();
+    const menu = page.open();
+    const inner = page.open();
+    const order: string[] = [];
+    menu.element.showPopover.mockImplementation(() => order.push('menu'));
+    inner.element.showPopover.mockImplementation(() => order.push('inner'));
+    page.answer();
+    await vi.waitFor(() => expect(order).toEqual(['menu', 'inner']));
+  });
+
+  it('leaves shut what the player shut before it filled', async () => {
+    const page = asked();
+    const menu = page.open();
+    menu.close();
+    page.frame();
+    page.answer();
+    await vi.waitFor(() => expect(page.lock).toHaveBeenCalledOnce());
+    expect(menu.element.showPopover).not.toHaveBeenCalled();
+  });
+
+  it('leaves a tooltip to its button', async () => {
+    const page = asked();
+    const tip = page.open('hint');
+    page.answer();
+    await vi.waitFor(() => expect(page.lock).toHaveBeenCalledOnce());
+    expect(tip.element.showPopover).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['granted', (page: ReturnType<typeof asked>) => page.answer()],
+    ['refused', (page: ReturnType<typeof asked>) => page.refuse()],
+  ])('stops listening once the browser has %s', async (_, settle) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const page = asked();
+    const remove = vi.spyOn(page.doc, 'removeEventListener');
+    settle(page);
+    await vi.waitFor(() =>
+      expect(remove).toHaveBeenCalledWith('beforetoggle', page.heard(), true),
+    );
+    warn.mockRestore();
   });
 });
 
