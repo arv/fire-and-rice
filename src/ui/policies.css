@@ -9,6 +9,11 @@
 .hud button.policy {
   min-width: 0;
 
+  /* Only the top bar shows its name (hud.css). */
+  .name {
+    display: none;
+  }
+
   .words {
     min-width: 0;
     overflow: hidden;

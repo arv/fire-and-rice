@@ -1,9 +1,9 @@
 /**
  * The top bar (hand-off section 13, docs/rebuild/hud.md): the season's seal,
  * whose rim fills as the season passes, its name and the year; rice, coin,
- * prestige, people and their limit, and the tier on one slate; the vassals
- * and the weather; and at the far end, the paces, the windows, the policies
- * and Menu as icons on another.
+ * prestige, people and their limit, the tier and the policies' key on one
+ * slate; the vassals and the weather; and at the far end, the windows on a
+ * slate of their own, then the paces and Menu as icons on another.
  */
 import {For, Show, createMemo, createUniqueId, type JSX} from 'solid-js';
 import {
@@ -182,7 +182,6 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
     <>
       <DistributionButton />
       <StatisticsButton />
-      <PolicyButton />
     </>
   );
   const pace = (): JSX.Element => (
@@ -260,7 +259,8 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             <Glyph name="people" />
           </Stat>
           {/* A small screen does without the tier, which the build menu's
-              locks tell. */}
+              locks tell, and keeps the policies' key in Menu's list. The
+              policies open with the tiers, so their key is beside it. */}
           <Show when={!compactScreen()}>
             <Stat
               label="Tier"
@@ -275,6 +275,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             >
               <Glyph name="tier" />
             </Stat>
+            <PolicyButton />
           </Show>
         </div>
         <PolicySheet hooks={props.hooks} />
@@ -302,20 +303,23 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             <span class="figure">{frameReading()?.fps ?? 0}</span> fps
           </Info>
         </Show>
-        {/* Icons alone, in three groups: the paces, the windows, and Menu.
-            A small screen keeps the map clear: what the bar is pressed for
-            is behind Menu there. */}
+        {/* Icons alone: the windows on a slate of their own, then the
+            paces and Menu. A small screen keeps the map clear: what the bar
+            is pressed for is behind Menu there, with the policies. */}
+        <Show when={!compactScreen()}>
+          <div class="slate windows" role="group" aria-label="Windows">
+            {windows()}
+          </div>
+        </Show>
         <div class="slate">
-          <Show when={!compactScreen()}>
-            {pace()}
-            <div class="windows" role="group" aria-label="Windows">
-              {windows()}
-            </div>
-          </Show>
+          <Show when={!compactScreen()}>{pace()}</Show>
           <GameMenu hooks={props.hooks}>
             <Show when={compactScreen()}>
               {pace()}
-              <div class="segmented">{windows()}</div>
+              <div class="segmented">
+                {windows()}
+                <PolicyButton />
+              </div>
               <hr />
             </Show>
           </GameMenu>
