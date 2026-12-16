@@ -713,10 +713,13 @@
     }
 
     /* Where the sheet is the whole page, the glyphs are on the paper, in
-       its lower right corner inside the frame. */
+       its lower right corner inside the frame, and what scrolls fades out
+       above them (menu.css). */
     @media (width < 820px), (height <= 540px) {
+      --corner: calc(var(--rim) + var(--frame) - 4px);
+      --fade-edge-bottom: calc(max(var(--corner), var(--safe-bottom)) + 44px);
+
       .corner {
-        --corner: calc(var(--rim) + var(--frame) - 4px);
         top: auto;
         bottom: max(var(--corner), var(--safe-bottom));
 
