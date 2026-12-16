@@ -188,8 +188,9 @@ export interface KeptMatch {
  * "Watch replay" before leaving. Where OPFS is missing or full the match
  * is still watched once, through the scratch slot.
  *
- * It goes up to the server's shelf too (app/replayUpload.ts), silently and
- * without being waited on: a player with no network keeps the same replay.
+ * It goes up to the server's shelf too (app/replayUpload.ts), unless the
+ * player turned sharing off, quietly and without being waited on: a player
+ * with no network keeps the same replay.
  * `origin` is the relay the match was played against, taken while the
  * match's own URL was current.
  */

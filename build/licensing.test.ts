@@ -8,9 +8,9 @@ import {describe, expect, it} from 'vitest';
  * of the browser tree.
  *
  * The old game's License page also told players that matches are uploaded
- * and what may be done with them. It left with the field guide, and the
- * client does not upload while there is no such page; see
- * docs/rebuild/contracts.md before wiring uploadReplay back in.
+ * and what may be done with them. That notice is now the start menu's
+ * replay notice (src/ui/ReplayNotice.tsx), checked below; see
+ * docs/rebuild/contracts.md, "Replay uploads are on, and disclosed".
  */
 
 const root = join(import.meta.dirname, '..');
@@ -45,5 +45,52 @@ describe('the work that is not ours to license', () => {
       expect(() => read(path)).not.toThrow();
       expect(notice).toContain(path);
     }
+  });
+});
+
+describe('what the replay notice tells players', () => {
+  const NOTICE = 'src/ui/ReplayNotice.tsx';
+  /** The notice with its comments taken out, which is roughly its copy. */
+  const copy = (): string =>
+    read(NOTICE)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .replace(/\s+/g, ' ');
+  /** A limit the shelf's rules export, read off the source as written. */
+  const shelfLimit = (name: string): string =>
+    new RegExp(`export const ${name} = ([^;]+);`).exec(
+      read('server/src/shelf.ts'),
+    )?.[1] ?? '';
+
+  it('says matches may be kept and used as training data', () => {
+    // Checked as a claim, not as a turn of phrase: the words may be
+    // rewritten, the disclosure may not quietly go missing.
+    expect(copy()).toContain('training data');
+    expect(copy()).toContain('computer players');
+  });
+
+  it('keeps the shelf’s pruning from reading as a promise of deletion', () => {
+    expect(copy()).toContain('not a promise of deletion');
+    expect(copy()).toContain('cannot be untaught');
+  });
+
+  it('says the shelf is public, where, and what the server adds', () => {
+    expect(copy()).toContain('href="/all-replays"');
+    expect(copy()).toContain('public');
+    expect(copy()).toContain('city');
+    expect(copy()).toContain('R2');
+  });
+
+  it('states the shelf’s limits as the server sets them', () => {
+    // A change to either limit is a change to the notice's words.
+    expect(shelfLimit('MAX_STORED_REPLAYS')).toBe('500');
+    expect(copy()).toContain('newest 500 replays');
+    expect(shelfLimit('MAX_STORED_BYTES')).toBe('256 * 1024 * 1024');
+    expect(copy()).toContain('256 MB');
+  });
+
+  it('keeps em dashes out of its copy, as the guide did', () => {
+    expect(copy()).not.toContain('—');
   });
 });

@@ -1,4 +1,5 @@
-/* The settings (SettingsDialog.tsx), in the match and on the start menu: a
+/* The settings (SettingsDialog.tsx), and the replay notice they open
+ * (ReplayNotice.tsx) on the same paper, in the match and on the start menu: a
  * sheet of washi in an ink frame, a painting at its head, its groups boxed
  * under tabs of slate, one vermilion for what is chosen. The frame, the
  * tabs and Done share a cartouche whose corners are scooped (art/settings).
@@ -6,7 +7,7 @@
  * Every rule hangs from the dialog's id: the screens around it style
  * buttons, inputs and titles in general (theme.css, float.css,
  * menu-slate.css), and none of that is meant to reach in. */
-#settings-dialog {
+:is(#settings-dialog, #replay-notice) {
   --ink: #1d1f2b;
   --soft: #4a3f35;
   --faint: #66533f;
@@ -245,6 +246,31 @@
     color: var(--faint);
   }
 
+  /* Whether finished matches are shared: the whole width, under the rest. */
+  .replays {
+    grid-column: 1 / -1;
+  }
+
+  /* "What is sent": a link in the hint's own ink, not a cartouche. */
+  .more {
+    display: inline;
+    min-width: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--vermilion-deep);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+
+    &:hover {
+      color: var(--vermilion);
+      background: none;
+      filter: none;
+    }
+  }
+
   /* Sound (audio/SoundOptions.tsx). */
   .sound-volume {
     gap: 14px;
@@ -358,5 +384,46 @@
       opacity: 0.35;
       max-width: calc(100% - 40px);
     }
+  }
+}
+
+/* The replay notice (ReplayNotice.tsx): the settings' paper and frame, its
+ * words set as the old guide's pages were, and the switch beside Done. */
+#replay-notice {
+  /* Its title is longer than "Settings", and the painting would sit on it. */
+  > header::before {
+    display: none;
+  }
+
+  .prose {
+    max-width: 62ch;
+    padding: 0 4px;
+
+    p {
+      margin: 0 0 10px;
+      text-wrap: pretty;
+    }
+
+    .lede {
+      font-size: 17px;
+    }
+
+    h2 {
+      margin: 18px 0 6px;
+      font: 700 20px/1.25 var(--serif);
+      color: var(--ink);
+    }
+
+    a {
+      color: var(--vermilion-deep);
+      text-underline-offset: 2px;
+      white-space: nowrap;
+    }
+  }
+
+  .done label {
+    margin: 0 0 0 4px;
+    padding: 18px 0 4px;
+    border-top: 1px solid var(--line);
   }
 }

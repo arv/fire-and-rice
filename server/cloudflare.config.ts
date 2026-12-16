@@ -57,8 +57,9 @@ export default defineConfig({
         namespace: '1001',
         simple: {limit: 20, period: 10},
       }),
-      // Saved games (and, at step 4, replays) of signed-in players, at
-      // u/<userId>/<kind>/<fileId> (worker/fileRoutes.ts). Made by hand
+      // Saved games and replays of signed-in players, at
+      // u/<userId>/<kind>/<fileId> (worker/fileRoutes.ts), and the anonymous
+      // replay shelf, at shelf/<id> (worker/replayShelf.ts). Made by hand
       // once: `cf r2 buckets create --name fire-and-rice-files` (see
       // README.md). Bound by its name, which is an R2 bucket's only id and
       // which Cloudflare reports back; no jurisdiction, as the bucket has

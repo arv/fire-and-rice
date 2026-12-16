@@ -34,6 +34,11 @@ export function isFileCodec(codec: string): codec is FileCodec {
   return (FILE_CODECS as readonly string[]).includes(codec);
 }
 
+/** The zstd level files are written with (docs/login.md, "Compression"):
+ * by the client's wasm codec (src/net/fileCodec.ts), and by the Worker's
+ * native one for the anonymous replay shelf. */
+export const ZSTD_LEVEL = 9;
+
 const MB = 1024 * 1024;
 
 /** The R2 bytes one account may hold, saves and replays together. */

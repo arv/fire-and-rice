@@ -166,10 +166,19 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
   weather are public and are read there.
 - **No chat during a match.** The server relays and records it, and the
   lobby has it; the HUD has no line for it.
-- **Replay uploads are off.** `app/replayUpload.ts` and the server's shelf
-  are intact, but the shell no longer calls `uploadReplay`: the page that told
-  players matches are uploaded, kept and possibly used as training data went
-  with the old field guide. Put that disclosure back before calling it again.
+- **Replay uploads are on, and disclosed.** Every decided match, and a solo
+  match quit after half a minute (`worthUploading`), goes to the public
+  shelf (`app/replayUpload.ts`, `server/worker/replayShelf.ts`: R2 under
+  `shelf/`, 500 replays or 256 MB, readable by anyone at `/all-replays`).
+  The start page says so in one line under the ways in, as does the lobby
+  (an invitation's link opens it past the start page), and the line opens
+  the replay notice (`ui/ReplayNotice.tsx`, also reached from the settings):
+  what a replay holds, the location the server adds, who can read it, that
+  pruning is not deletion, and that it may be used as training data. The
+  setting `shareReplays` (`ui/viewSettings.ts`, on by default) is read by
+  `uploadReplay` itself, so off means nothing is sent from that browser.
+  A change to what is uploaded, kept or published is a change to that
+  notice's words in the same commit.
 - **Replays are pinned, and the pin is strict.** `shared/replayVersion.test.ts`
   fails when the git-tracked playback surface (`src/sim`, `src/shared`,
   `app/replay.ts`, never a directory glob, so strays cannot move it) or a

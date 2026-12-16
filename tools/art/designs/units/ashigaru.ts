@@ -22,22 +22,37 @@ const POSE: Pose = {
 /** Where that pose puts the right wrist. Retune the spear if POSE changes. */
 const WRIST: Vec3 = [-0.343, 1.05, 0.251];
 
-const SPEAR_SCALE = 1.6;
-/** From the straight spear's pivot down to its butt, before scaling. */
+/**
+ * The pack's straight spear is 2.5 m, and a yari of this kind was longer. Its
+ * shaft is drawn out to this length and its head left the size it was: grown
+ * whole to 4 m it had a blade a metre long on a shaft as thick as a post
+ * (Erik, 2026-12-15, picked this from five side by side).
+ *
+ * The hands' places on the shaft are metres from the butt
+ * (`SPEAR_BUTT_UNDER`), in src/render/art/toolSwing.ts and soldierClips.ts.
+ */
+const SPEAR_LENGTH = 3.6;
+/** The pack's spear from its pivot: up to the tip, up to the collar under
+ * the head, and down to the butt. */
+const SPEAR_TIP = 1.517;
+const SPEAR_COLLAR = 0.78;
 const SPEAR_BUTT = 0.994;
+/** How many times its own length the shaft is, under the collar. */
+const SHAFT =
+  (SPEAR_LENGTH - (SPEAR_TIP - SPEAR_COLLAR)) / (SPEAR_COLLAR + SPEAR_BUTT);
 
-/** About 4 m, butt on the ground, upright through the right hand. */
+/** How far under its pivot the drawn-out spear's butt is. */
+export const SPEAR_BUTT_UNDER =
+  (SPEAR_COLLAR + SPEAR_BUTT) * SHAFT - SPEAR_COLLAR;
+
+/** Butt on the ground, upright through the right hand. */
 const SPEAR: Item = {
   piece: 'SM_Wep_Spear_02',
   on: 'hand_r',
-  at: [
-    -0.348 - WRIST[0],
-    SPEAR_BUTT * SPEAR_SCALE - WRIST[1],
-    0.299 - WRIST[2],
-  ],
+  at: [-0.348 - WRIST[0], SPEAR_BUTT_UNDER - WRIST[1], 0.299 - WRIST[2]],
   // The flat of the blade shows from the front and from the side.
   rotate: [0, 45, 0],
-  scale: SPEAR_SCALE,
+  drawn: {below: SPEAR_COLLAR, times: SHAFT},
 };
 
 /** A war hat of pale lacquer, a little forward. */

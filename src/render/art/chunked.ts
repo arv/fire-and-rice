@@ -58,14 +58,23 @@ export class Chunked {
   readonly group = new THREE.Group();
   readonly across: number;
   #size: number;
+  /** How many tiles a chunk is across. */
+  #chunk: number;
   #pools = new Map<string, Pool>();
   #chunks: Chunk[] = [];
   #shown: number[] = [];
   #dirty = true;
 
-  constructor(size: number, designs: ReadonlyMap<string, Design>) {
+  constructor(
+    size: number,
+    designs: ReadonlyMap<string, Design>,
+    /** How many tiles a chunk is across: smaller for what is drawn only
+     * near the camera, so that less of it is drawn past its reach. */
+    chunk = CHUNK,
+  ) {
     this.#size = size;
-    this.across = Math.ceil(size / CHUNK);
+    this.#chunk = chunk;
+    this.across = Math.ceil(size / this.#chunk);
     for (const [key, design] of designs) {
       const mesh = new Instances(design.geometry, design.material, {
         capacity: 32,
@@ -101,15 +110,15 @@ export class Chunked {
   chunkOf(idx: number): number {
     const x = idx % this.#size;
     const y = (idx / this.#size) | 0;
-    return ((y / CHUNK) | 0) * this.across + ((x / CHUNK) | 0);
+    return ((y / this.#chunk) | 0) * this.across + ((x / this.#chunk) | 0);
   }
 
   /** The tiles of a chunk. */
   *tiles(chunk: number): Generator<number> {
-    const x0 = (chunk % this.across) * CHUNK;
-    const y0 = ((chunk / this.across) | 0) * CHUNK;
-    for (let y = y0; y < Math.min(this.#size, y0 + CHUNK); y++) {
-      for (let x = x0; x < Math.min(this.#size, x0 + CHUNK); x++) {
+    const x0 = (chunk % this.across) * this.#chunk;
+    const y0 = ((chunk / this.across) | 0) * this.#chunk;
+    for (let y = y0; y < Math.min(this.#size, y0 + this.#chunk); y++) {
+      for (let x = x0; x < Math.min(this.#size, x0 + this.#chunk); x++) {
         yield y * this.#size + x;
       }
     }
@@ -143,11 +152,11 @@ export class Chunked {
   close(chunk: number): void {
     const c = this.#chunks[chunk]!;
     if (c.matrices.size === 0) return;
-    const x = ((chunk % this.across) + 0.5) * CHUNK;
-    const z = (((chunk / this.across) | 0) + 0.5) * CHUNK;
+    const x = ((chunk % this.across) + 0.5) * this.#chunk;
+    const z = (((chunk / this.across) | 0) + 0.5) * this.#chunk;
     const rise = c.high - c.low + TALL;
     c.bounds.center.set(x, c.low + rise / 2, z);
-    c.bounds.radius = Math.hypot(CHUNK * Math.SQRT1_2, rise / 2) + MARGIN;
+    c.bounds.radius = Math.hypot(this.#chunk * Math.SQRT1_2, rise / 2) + MARGIN;
   }
 
   /** Fill the meshes with what the camera can see, if that has changed. */

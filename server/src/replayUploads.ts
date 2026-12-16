@@ -24,12 +24,12 @@
  * the record: a replay whose meta never landed is swept on the next prune,
  * and there is no third thing to keep in step.
  *
- * Ids sort chronologically as strings (`YYYYMMDD-HHMMSSsss-<rand>`), so the
- * prune and the newest-first listing are both a plain sort of the
- * directory — no file has to be opened to know its age.
+ * Ids sort chronologically as strings (shelf.ts), so the prune and the
+ * newest-first listing are both a plain sort of the directory — no file
+ * has to be opened to know its age. The ids, the summary, the labels and
+ * the limits are shelf.ts's, shared with the Worker's shelf.
  */
 
-import {randomBytes} from 'node:crypto';
 import {
   mkdir,
   readFile,
@@ -40,35 +40,20 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import {join} from 'node:path';
-import {
-  parseReplay,
-  serializeReplay,
-  type ReplayData,
-} from '../../src/app/replay.ts';
-import {difficultyDef} from '../../src/sim/defs/difficulty.ts';
-import {missionDef} from '../../src/sim/defs/missions.ts';
-import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
+import {parseReplay, serializeReplay} from '../../src/app/replay.ts';
 import type {GeoLocation} from './geo.ts';
 import {stateDir} from './persist.ts';
-
-/**
- * The largest upload the server will read. A long four-seat match logs
- * every order the AI seats gave as well as the player's, so these are
- * megabytes rather than kilobytes — but a body past this is not a replay
- * we want, and reading it to find out is the attack.
- */
-export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
-
-/** How many recordings the shelf keeps, and how much room they may take
- * between them. Whichever bites first, the oldest go — the volume is
- * shared with the room snapshot, and a full disk costs live matches their
- * deploy handover, which is worth more than any archived game. */
-export const MAX_STORED_REPLAYS = 500;
-export const MAX_STORED_BYTES = 256 * 1024 * 1024;
-
-/** Uploads one address may land in an hour. A match takes minutes, so this
- * is far above honest play and far below anything worth storing. */
-export const MAX_UPLOADS_PER_HOUR = 20;
+import {
+  MAX_STORED_BYTES,
+  MAX_STORED_REPLAYS,
+  MAX_UPLOADS_PER_HOUR,
+  isReplayId,
+  mintReplayId,
+  summarize,
+  type ReplayEnding,
+  type ReplaySource,
+  type ReplaySummary,
+} from './shelf.ts';
 
 /**
  * How old a half-finished record has to look before the sweep takes it
@@ -81,62 +66,6 @@ export const MAX_UPLOADS_PER_HOUR = 20;
  */
 export const DEBRIS_GRACE_MS = 5 * 60 * 1000;
 
-/** How a recording reached the server: a local sim's own log, or a seat's
- * copy of a relayed match. The client says which — the two are otherwise
- * indistinguishable, since a one-human room looks exactly like solo. */
-export type ReplaySource = 'solo' | 'net';
-
-/**
- * How the match stopped: played to a winner, or walked out of.
- *
- * Both are filed. A match people leave is not a failed recording — it is
- * the commoner event, and the one that says where a game loses someone —
- * so the shelf keeps the distinction rather than collecting only the
- * games that ended tidily. Networked matches are `decided` by
- * construction: the relay hands out a room's log only once its outcome
- * has nothing left to hide (rooms.ts, replayFor), so a seat that quits
- * mid-match is answered with nothing and files nothing.
- */
-export type ReplayEnding = 'decided' | 'abandoned';
-
-/** What the listing shows for one recording. Everything here is derived
- * from the replay itself at upload time, so the shelf never opens a
- * recording it is only naming. */
-export interface ReplaySummary {
-  id: string;
-  /** When the server filed it (the client's own savedAt rides inside the
-   * replay, and is not to be trusted with the ordering). */
-  uploadedMs: number;
-  /** Size of the stored replay, after screening. */
-  bytes: number;
-  source: ReplaySource;
-  ending: ReplayEnding;
-  /** The REPLAY_VERSION it was recorded under. A build that plays a
-   * different number cannot watch it — the shelf says so rather than
-   * offering a link that fails on arrival. */
-  replayVersion: number;
-  /** Where the recording stops. With TICK_MS this is the match's length. */
-  endTick: number;
-  seed: number;
-  /** Which seat the recording watches through. */
-  seat?: number;
-  mission?: string;
-  difficulty?: string;
-  seats: {kind: string; difficulty?: string}[];
-  /** Orders logged, all seats together — a rough measure of how busy the
-   * match was, and the one number that separates a game played from a
-   * game left running. */
-  commands: number;
-  /** Lines said at the table. Multiplayer only; solo has nobody to talk to. */
-  chat: number;
-  /** Roughly where the upload came from — which is where the human behind
-   * `seat` was sitting, since a client files its own match. A place name
-   * and never the address it was read off: the address is not stored.
-   * Absent when the database could not place it, and on every recording
-   * filed before the shelf asked. */
-  location?: GeoLocation;
-}
-
 /** Where the recordings live. Read per call, like persist.ts's own dir, so
  * a test pointing SERF_STATE_DIR somewhere else is obeyed. */
 export function replayDir(): string {
@@ -145,75 +74,6 @@ export function replayDir(): string {
 
 const REPLAY_SUFFIX = '.json';
 const META_SUFFIX = '.meta.json';
-
-/**
- * Ids are minted here and nowhere else, and everything that takes one from
- * a URL checks it against this. `<id>.json` is joined onto a directory
- * path, so an id is the one place a request could otherwise name a file
- * outside the shelf.
- */
-const ID_RE = /^\d{8}-\d{9}-[0-9a-f]{6}$/;
-
-export function isReplayId(raw: unknown): raw is string {
-  return typeof raw === 'string' && ID_RE.test(raw);
-}
-
-export function mintReplayId(now: Date): string {
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  // To the millisecond, not the second: the ordering of the shelf and of
-  // the prune is this string's sort, and two matches ending inside the
-  // same second would otherwise be ranked by the random tail.
-  const stamp =
-    `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}-` +
-    `${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}` +
-    String(now.getUTCMilliseconds()).padStart(3, '0');
-  return `${stamp}-${randomBytes(3).toString('hex')}`;
-}
-
-/** The replay's own account of itself, for the shelf. Names rather than
- * enum numbers: the listing is read by a person, and the numbers are an
- * implementation detail of the sim that is free to move. */
-function summarize(
-  id: string,
-  replay: ReplayData,
-  opts: {
-    bytes: number;
-    uploadedMs: number;
-    source: ReplaySource;
-    ending: ReplayEnding;
-    location?: GeoLocation | null;
-  },
-): ReplaySummary {
-  const {config} = replay;
-  let commands = 0;
-  for (const entry of replay.commands) commands += entry.commands.length;
-  return {
-    id,
-    uploadedMs: opts.uploadedMs,
-    bytes: opts.bytes,
-    source: opts.source,
-    ending: opts.ending,
-    replayVersion: replay.replayVersion,
-    endTick: replay.endTick,
-    seed: config.seed,
-    ...(config.myPlayerId !== undefined ? {seat: config.myPlayerId} : {}),
-    ...(config.mission !== undefined
-      ? {mission: missionDef(config.mission)?.key}
-      : {}),
-    ...(config.difficulty !== undefined
-      ? {difficulty: difficultyDef(config.difficulty).key}
-      : {}),
-    seats: config.players.map(p => ({
-      kind: p.kind === PlayerKind.ai ? 'ai' : 'human',
-      ...(p.difficulty !== undefined
-        ? {difficulty: difficultyDef(p.difficulty).key}
-        : {}),
-    })),
-    commands,
-    chat: replay.chat?.length ?? 0,
-    ...(opts.location ? {location: opts.location} : {}),
-  };
-}
 
 export type StoreResult =
   | {ok: true; summary: ReplaySummary}

@@ -42,7 +42,7 @@ export interface Placed {
 /** A thing's look through the year: from its place, so that the same place
  * keeps its character from one year to the next. */
 export interface Seed {
-  /** A Kind; the meadow's flowers are 0, and the spring's 7 (seasonShader). */
+  /** A Kind (seasonShader). */
   kind: number;
   /** 0..1: its moment in the year, ±half of the spread either side. */
   turn: number;
@@ -490,6 +490,11 @@ function pickFrom(mix: Mix, r: number): string {
   return mix[mix.length - 1]![0];
 }
 
+/** Whether a key is one of the pack's grass clumps. */
+export function isGrass(key: string): boolean {
+  return key === 'tuft' || key === 'tuftSmall' || key === 'tussock';
+}
+
 interface Growth {
   /** The chance a tile has any, in the barest and the lushest places. */
   chance: readonly [number, number];
@@ -568,7 +573,7 @@ const SCRUB_IN_MEADOW = 0.08;
 function shrubKind(x: number, y: number, n: number): Kind {
   const patch = patchNoise(x, y, 7, 206);
   const r = roll(x, y, 207 + n);
-  if (patch > 0.62 && r < 0.7) return Kind.cherry;
+  if (patch > 0.62 && r < 0.35) return Kind.cherry;
   if (patch < 0.28 && r < 0.6) return Kind.maple;
   return Kind.other;
 }
@@ -588,10 +593,81 @@ function scrub(x: number, y: number): Placed[] {
 
 /** Flowers come in drifts, here and there on the flat. */
 const FLOWER_DRIFT = 0.68;
-const FLOWERS: Mix = [
-  ['flowersOrange', 1],
-  ['flowersPurple', 1],
-];
+/** The meadow's flowers (grassField.ts paints them): spring's nanohana, the
+ * tall yellow rapeseed, and renge, the low pink milk vetch; and kikyo, the
+ * violet bellflower of the warm half of the year. */
+export const NANOHANA = 0;
+export const RENGE = 1;
+export const KIKYO = 2;
+export const BLOOM_KINDS = 3;
+
+/** A tuft of painted flowers standing in the grass. */
+export interface Bloom {
+  x: number;
+  z: number;
+  /** Which flower: NANOHANA, RENGE or KIKYO. */
+  kind: number;
+  /** One of spring's own, open only then (seasonLook.ts, `springBloom`);
+   * the others are open through the warm half of the year. */
+  spring: boolean;
+  /** 0..1, the smallest to the largest. */
+  size: number;
+  /** 0..1: which way it faces. */
+  turn: number;
+}
+
+/**
+ * The flowers on a tile of open meadow: a few that stand through the warm
+ * half of the year, in their drifts, and spring's own in more drifts, one
+ * kind to a drift with a few of the other, so that the meadow is bright for
+ * the match's opening. None beside water or where nothing may lie.
+ */
+export function bloomsAt(
+  map: MapSnapshot,
+  idx: number,
+  doors: ReadonlySet<number>,
+): Bloom[] {
+  if (!isOpen(map, idx, doors) || map.terrain[idx] !== Terrain.flat) return [];
+  if (fordWater(map, idx)) return [];
+  const x = idx % map.size;
+  const y = (idx / map.size) | 0;
+  if (besideWater(map, x, y)) return [];
+  const out: Bloom[] = [];
+  // Where the tile's flowers gather: they stand bunched, not spread over it.
+  const cx = x + 0.25 + roll(x, y, 90) * 0.5;
+  const cz = y + 0.25 + roll(x, y, 91) * 0.5;
+  const add = (n: number, kind: number): void => {
+    // No further than the tile's own edge: the next tile was not asked.
+    const far = roll(x, y, 100 + n * 4) ** 2 * 0.25;
+    const round = roll(x, y, 101 + n * 4) * Math.PI * 2;
+    out.push({
+      x: cx + Math.cos(round) * far,
+      z: cz + Math.sin(round) * far,
+      kind,
+      spring: kind !== KIKYO,
+      // Most are small, a few large.
+      size: roll(x, y, 102 + n * 4) ** 2,
+      turn: roll(x, y, 103 + n * 4),
+    });
+  };
+  if (patchNoise(x, y, 6, 64) > FLOWER_DRIFT && roll(x, y, 65) < 0.25) {
+    add(8, KIKYO);
+  }
+  // Uneven on purpose: thick in the heart of a drift, broken up by a finer
+  // grain, a stray here and there outside it, and long stretches of none.
+  const drift = patchNoise(x, y, 7, 74);
+  const heart = Math.min(1, Math.max(0, (drift - 0.5) / 0.22));
+  const grain = patchNoise(x, y, 2.2, 79);
+  const chance = 0.012 + heart * heart * (grain > 0.42 ? 0.75 : 0.08);
+  if (roll(x, y, 75) < chance) {
+    const drifts = patchNoise(x, y, 9, 76) < 0.5 ? NANOHANA : RENGE;
+    const count = 1 + Math.floor(roll(x, y, 77) * (1 + heart * 4));
+    for (let n = 0; n < count; n++) {
+      add(n, roll(x, y, 78 + n) < 0.12 ? NANOHANA + RENGE - drifts : drifts);
+    }
+  }
+  return out;
+}
 
 /** The small things on a tile: none where anything stands, a trail runs, is
  * built on or is someone's doorstep. */
@@ -602,49 +678,7 @@ export function scatterAt(
 ): Placed[] {
   // Nothing lies in the river over a ford.
   if (fordWater(map, idx)) return [];
-  const base = scatterBase(map, idx, doors);
-  const spring = springFlowersAt(map, idx, doors);
-  return spring.length > 0 ? [...spring, ...base] : base;
-}
-
-/** Spring's own flowers: more drifts of them on the flat, open once the snow
- * that lingers into spring is gone and gone by its end, so that the meadow is
- * bright for the match's opening (seasonLook.ts, `springBloom`). */
-const SPRING_FLOWERS = [
-  'flowersWhite',
-  'flowersPink',
-  'flowersYellow',
-  'flowersOrange',
-  'flowersPurple',
-];
-/** The seed's kind for a spring flower. */
-const SPRING_FLOWER = 7;
-
-function springFlowersAt(
-  map: MapSnapshot,
-  idx: number,
-  doors: ReadonlySet<number>,
-): Placed[] {
-  if (!isOpen(map, idx, doors) || map.terrain[idx] !== Terrain.flat) return [];
-  const x = idx % map.size;
-  const y = (idx / map.size) | 0;
-  if (besideWater(map, x, y)) return [];
-  const drift = patchNoise(x, y, 6, 74);
-  if (drift < 0.4 || roll(x, y, 75) > 0.16 + (drift - 0.4) * 0.8) return [];
-  // One colour to a drift, with a few of another.
-  const colour = patchNoise(x, y, 5, 76);
-  const count = 1 + Math.floor(roll(x, y, 77) * 3);
-  return Array.from({length: count}, (_, n) => {
-    const r = roll(x, y, 78 + n);
-    return {
-      key: any(SPRING_FLOWERS, r < 0.2 ? roll(x, y, 81 + n) : colour),
-      x: x + 0.12 + roll(x, y, 82 + n) * 0.76,
-      z: y + 0.12 + roll(x, y, 83 + n) * 0.76,
-      turn: roll(x, y, 84 + n) * Math.PI * 2,
-      scale: 1.7 + roll(x, y, 85 + n) * 1.1,
-      season: {kind: SPRING_FLOWER, turn: roll(x, y, 86 + n), shade: 0.5},
-    };
-  });
+  return scatterBase(map, idx, doors);
 }
 
 function scatterBase(
@@ -685,18 +719,6 @@ function scatterBase(
     const r = roll(x, y, 97);
     if (r < 0.03) return [at(0, 'log', 0.8, 1.2)];
     if (r < 0.07) return [at(0, 'mushrooms', 0.7, 1.2)];
-  }
-  if (
-    terrain === Terrain.flat &&
-    patchNoise(x, y, 6, 64) > FLOWER_DRIFT &&
-    roll(x, y, 65) < 0.3
-  ) {
-    return [
-      {
-        ...at(0, pickFrom(FLOWERS, patchNoise(x, y, 11, 66)), 1.1, 1.7),
-        season: {kind: 0, turn: roll(x, y, 67), shade: 0.5},
-      },
-    ];
   }
   const meadow = meadowAt(x, y, terrain, at);
   if (meadow) return meadow;
