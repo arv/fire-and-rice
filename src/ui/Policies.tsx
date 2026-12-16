@@ -56,8 +56,8 @@ export function PolicyButton(): JSX.Element {
         ? 'Choose policies'
         : 'Choose a policy'
       : null;
-  /** Its name. The top bar shows its icon alone and keeps the words for a
-   * screen reader; Menu's list on a small screen shows them. */
+  /** Its name. The top bar shows its icon and "Policies", and keeps these
+   * words for a screen reader; Menu's list on a small screen shows them. */
   const words = (): string => {
     // The choice first, where the button cannot cut it off.
     const all = [choose(), ...names()].filter(Boolean);
@@ -78,6 +78,11 @@ export function PolicyButton(): JSX.Element {
       }}
     >
       <Glyph name="policy" />
+      {/* Seen beside the icon on the top bar, where there is room; the
+          words are its name. */}
+      <span class="name" aria-hidden="true">
+        Policies
+      </span>
       <span class="words">{words()}</span>
     </TipButton>
   );

@@ -288,13 +288,18 @@ from the slate mock-up). Its sizes are the HUD's own pixels, before
 - The vassals and the weather (rain, or the typhoon's warning) follow on
   the map, the weather at the far end of the room the bar has to spare. On
   a narrow window that room is what gives way.
-- At the right, 14px in, one slate of keys, icons alone: the paces, then
-  the windows (Goods, Statistics) and the policies, then Menu, a hairline
-  between the groups. The pace that is on, an open window or sheet, and
-  Menu with its list open are a vermilion square; the pointer lights a key.
-  Every key keeps its name for a screen reader and its tooltip. The policies'
-  key shows a gold dot while a choice waits, and its tooltip names the
-  chosen policies. With `?admin` the frame rate stands before this slate.
+- The policies' key ends the figures' slate, after the tier, a hairline
+  before it: the policies open with the tiers, and are no control of the
+  game (Erik, 2026-12-16: "The policies should not be in here"). Its icon
+  has the word Policies beside it, as the figures have theirs, and the word
+  goes, whole, where the bar has too little room. It shows a gold dot while
+  a choice waits, and its tooltip names the chosen policies.
+- At the right, 14px in, the keys, icons alone: the windows (Goods,
+  Statistics) on a slate of their own, then the paces and Menu on another,
+  a hairline between those two. The pace that is on, an open window or
+  sheet, and Menu with its list open are a vermilion square; the pointer
+  lights a key. Every key keeps its name for a screen reader and its
+  tooltip. With `?admin` the frame rate stands before the windows' slate.
 - A slate is the minimap's tool column: slate, an ink edge, a pale line just
   inside it, a small shadow. Vermilion is the one accent.
 - On a small screen the season's words and the tier go, the figures are

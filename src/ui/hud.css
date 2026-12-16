@@ -207,8 +207,7 @@
 /* The top bar's slates: its icons' rule names only the slate's own. */
 .hud .topbar .slate {
   > .stat > .icon,
-  > :is(.segmented, .windows) > button > .icon,
-  > .menu-button > .icon {
+  > :is(button, .segmented > button) > .icon {
     width: 16px;
     height: 16px;
     color: inherit;
@@ -439,8 +438,8 @@
   }
 }
 
-/* The keys: the paces, the windows, and Menu, a hairline between the
- * groups. */
+/* The keys: the windows on a slate of their own, then the paces and Menu,
+ * a hairline between those two. */
 .hud .topbar .controls {
   display: flex;
   align-items: center;
@@ -449,24 +448,23 @@
 
   > .slate {
     padding: 0 3px;
-  }
-
-  > .slate > :is(.segmented, .windows) {
-    display: flex;
-    align-items: center;
     gap: 2px;
   }
 
-  > .slate > .windows {
-    margin: 0 4px;
-    padding: 0 4px;
-    border-inline: 1px solid var(--slate-hair);
+  > .slate > .segmented {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-right: 4px;
+    padding-right: 4px;
+    border-right: 1px solid var(--slate-hair);
   }
 }
 
 /* Named this closely so that no look's own keys dress them. Not what is in
  * Menu's list, which is inside the slate too. */
-.hud .topbar .controls > .slate > :is(.segmented, .windows) > button,
+.hud .topbar .controls > .slate > .segmented > button,
+.hud .topbar .controls > .windows > button,
 .hud .topbar .controls > .slate > .menu-button {
   position: relative;
   display: grid;
@@ -501,6 +499,79 @@
   }
 }
 
+/* The policies' key ends the figures, a hairline before it as between
+ * them: its icon and its name. The figures are a container, so that the
+ * name goes, whole, where the bar has too little room for it: every figure
+ * keeps the room of its longest value, so the slate is as wide at every
+ * moment, and 718px is the room the seal and the slate take with the name
+ * (measured). */
+.hud .topbar .figures {
+  container: topbar-figures / inline-size;
+}
+
+.hud .topbar .stats > .policy {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 28px;
+  height: 24px;
+  margin: 0 3px 0 4px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  color: var(--slate-pale);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  text-shadow: none;
+  font-family: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+
+  &:hover {
+    color: var(--slate-pale);
+    background: var(--slate-lit);
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: 4px;
+    bottom: 4px;
+    width: 1px;
+    background: var(--slate-hair);
+  }
+
+  > .name {
+    display: inline;
+  }
+
+  /* What it says for a screen reader, the choice and the chosen, is the
+     tooltip's to show. */
+  > .words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container topbar-figures (width < 718px) {
+  .hud .topbar .stats > .policy {
+    justify-content: center;
+    padding: 0;
+
+    > .name {
+      display: none;
+    }
+  }
+}
+
 /* Vermilion for what is on: the pace, an open window, Menu's open list.
  * The windows by their ids: ID in Distribution.tsx and Statistics.tsx,
  * POLICY_SHEET_ID in Policies.tsx. */
@@ -515,7 +586,7 @@
   > [popovertarget='statistics-window'],
 .hud:has(#policy-sheet:popover-open)
   .topbar
-  .windows
+  .stats
   > [popovertarget='policy-sheet'],
 .hud .topbar .controls > .slate > .menu-button:has(~ .game-menu:popover-open) {
   color: #fbecd4;
@@ -527,7 +598,7 @@
 
 /* A policy waits to be chosen: a gold dot on its key, or on Menu where the
  * key is in Menu's list. */
-.hud .topbar .windows > .policy.waiting::after,
+.hud .topbar .stats > .policy.waiting::after,
 .hud .topbar .menu-button:has(~ .game-menu .policy.waiting)::after {
   content: '';
   position: absolute;
