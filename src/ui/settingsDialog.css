@@ -371,6 +371,15 @@
     }
   }
 
+  /* Where nothing points finely there is no cursor to confine (the HUD's
+     keys go the same way, hud.css). In CSS alone, so that it comes back
+     with a mouse plugged in. */
+  @media not (any-pointer: fine) {
+    .mouse {
+      display: none;
+    }
+  }
+
   @media (width < 640px) {
     .choices {
       grid-template-columns: minmax(0, 1fr);

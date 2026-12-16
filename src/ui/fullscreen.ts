@@ -48,12 +48,44 @@ function refused(err: unknown): void {
   console.warn('[fullscreen] refused:', err);
 }
 
-/** Settles once the browser has answered, whatever it said. */
+/**
+ * Settles once the browser has answered, whatever it said.
+ *
+ * The browser closes every open popover as it fills the screen (the
+ * Fullscreen standard's "hide all popovers until"), and on a phone the touch
+ * that asks is the same one that presses what it lands on: Menu would open
+ * and shut again at once. What filling the screen shut is opened again. It
+ * is told from what the player shut by when: the browser shuts them in the
+ * rendering update that ends in its answer, before that update's animation
+ * frames, so a popover a frame has passed since it shut was shut by someone
+ * else. Tooltips are left to their buttons.
+ */
 function enterFullscreen(doc: Document): Promise<void> {
+  let shut: HTMLElement[] = [];
+  const heard = (event: Event): void => {
+    const popover = event.target as HTMLElement;
+    if ((event as ToggleEvent).newState !== 'closed') return;
+    if (popover.popover !== 'auto') return;
+    shut.push(popover);
+    doc.defaultView?.requestAnimationFrame(() => {
+      shut = shut.filter(p => p !== popover);
+    });
+  };
+  doc.addEventListener('beforetoggle', heard, true);
   return doc.documentElement
     .requestFullscreen(REQUEST)
-    .then(() => holdLandscape(doc))
-    .catch(refused);
+    .then(() => {
+      // Shut from the top down: opened again from the bottom up, so that
+      // one opened inside another finds it open.
+      for (const popover of shut.toReversed()) {
+        if (popover.isConnected && !popover.matches(':popover-open')) {
+          popover.showPopover();
+        }
+      }
+      holdLandscape(doc);
+    })
+    .catch(refused)
+    .finally(() => doc.removeEventListener('beforetoggle', heard, true));
 }
 
 /** Call from a click or a keypress; anywhere else the browser refuses. */
