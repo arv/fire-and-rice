@@ -4,7 +4,7 @@
  * sections under small capitals, its keys a lighter slate, and vermilion,
  * the one accent, for what is on.
  *
- * Loaded after the looks' sheets (float.css, print.css) and named as
+ * Loaded after the look's sheet (float.css) and named as
  * closely as their own rules for every button, plate, title and bar, so
  * that it wins over them by coming later. Its inks are the theme's tokens
  * (theme.css), set again here, so that what it holds (PeoplePanel.tsx,

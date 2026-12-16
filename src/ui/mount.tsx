@@ -2,8 +2,6 @@ import {render} from 'solid-js/web';
 import './theme.css';
 import './hud.css';
 import './float.css';
-import './print-tokens.css';
-import './print.css';
 import type {HudHooks} from './hooks';
 import {Hud} from './Hud';
 

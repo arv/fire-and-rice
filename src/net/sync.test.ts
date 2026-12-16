@@ -142,7 +142,7 @@ describe('pushing', () => {
   it('keeps a setting’s mark through a failed push, and clears it once taken', async () => {
     const server = new Server();
     const p = await page(server);
-    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({captureMouse: false});
     expect(dirtyKeys(p)).toEqual([VIEW]);
 
     server.down = true;
@@ -160,7 +160,7 @@ describe('pushing', () => {
     expect(await again.sync.syncNow()).toBe('done');
     expect(dirtyKeys(again)).toEqual([]);
     expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
-      look: 'print',
+      captureMouse: false,
     });
   });
 
@@ -180,7 +180,7 @@ describe('pushing', () => {
   it('keeps a mark where the setting changed again while it was sent', async () => {
     const server = new Server();
     const p = await page(server);
-    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({captureMouse: false});
     server.onPut = () => {
       server.onPut = () => {};
       p.view.changeViewSettings({showFps: true});
@@ -188,14 +188,17 @@ describe('pushing', () => {
     await p.sync.syncNow();
     // The newer value is still owed, and the pull did not undo it.
     expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
-      look: 'print',
+      captureMouse: false,
       showFps: false,
     });
     expect(dirtyKeys(p)).toEqual([VIEW]);
-    expect(p.view.viewSettings()).toMatchObject({look: 'print', showFps: true});
+    expect(p.view.viewSettings()).toMatchObject({
+      captureMouse: false,
+      showFps: true,
+    });
     await p.sync.syncNow();
     expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
-      look: 'print',
+      captureMouse: false,
       showFps: true,
     });
     expect(dirtyKeys(p)).toEqual([]);
@@ -214,7 +217,7 @@ describe('pushing', () => {
 
   it('replaces a value the server refuses for good with the account’s', async () => {
     const server = new Server();
-    server.settings.set(VIEW, JSON.stringify({look: 'print'}));
+    server.settings.set(VIEW, JSON.stringify({captureMouse: false}));
     server.refuse.add(`/api/settings/${VIEW}`);
     const p = await page(server);
     p.view.changeViewSettings({showFps: true});
@@ -223,10 +226,10 @@ describe('pushing', () => {
     // Not sent again and again: the account's value took its place.
     expect(dirtyKeys(p)).toEqual([]);
     expect(p.view.viewSettings()).toMatchObject({
-      look: 'print',
+      captureMouse: false,
       showFps: false,
     });
-    expect(view(p.local)).toEqual({look: 'print'});
+    expect(view(p.local)).toEqual({captureMouse: false});
     // And the rest went on.
     expect([...server.missions]).toEqual(['lean']);
   });
@@ -235,7 +238,7 @@ describe('pushing', () => {
     const server = new Server();
     const local = new MemoryStorage();
     const a = await page(server, local);
-    a.view.changeViewSettings({look: 'print'});
+    a.view.changeViewSettings({captureMouse: false});
     a.campaign.markMissionComplete('valley');
     const b = await page(server, local);
     b.audio.changeAudioSettings({muted: true});
@@ -257,7 +260,7 @@ describe('push, then pull', () => {
   it('sends everything owed before asking for anything', async () => {
     const server = new Server();
     const p = await page(server);
-    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({captureMouse: false});
     p.audio.changeAudioSettings({volume: 0.1});
     p.campaign.markMissionComplete('valley');
     await p.sync.syncNow();
@@ -270,7 +273,7 @@ describe('push, then pull', () => {
   it('pulls nothing when a push did not get through', async () => {
     const server = new Server();
     const p = await page(server);
-    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({captureMouse: false});
     server.down = true;
     await p.sync.syncNow();
     expect(server.asked).toEqual([`PUT /api/settings/${VIEW}`]);
@@ -289,34 +292,37 @@ describe('push, then pull', () => {
 
   it('never lets the pull undo a change made offline', async () => {
     const server = new Server();
-    server.settings.set(VIEW, JSON.stringify({look: 'float', showFps: true}));
+    server.settings.set(
+      VIEW,
+      JSON.stringify({captureMouse: true, showFps: true}),
+    );
     const p = await page(server);
     // Offline: the change stays here, marked.
-    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({captureMouse: false});
     server.down = true;
     await p.sync.syncNow();
     server.down = false;
     await p.sync.syncNow();
-    expect(p.view.viewSettings().look).toBe('print');
+    expect(p.view.viewSettings().captureMouse).toBe(false);
     expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
-      look: 'print',
+      captureMouse: false,
     });
   });
 
   it('shows the account’s newest settings in the live modules', async () => {
     const server = new Server();
-    server.settings.set(VIEW, JSON.stringify({look: 'print'}));
+    server.settings.set(VIEW, JSON.stringify({captureMouse: false}));
     server.settings.set(AUDIO, JSON.stringify({volume: 0.25, muted: true}));
     const p = await page(server);
     const heard = vi.fn();
     p.audio.onAudioSettings(heard);
     expect(await p.sync.syncNow()).toBe('done');
-    expect(p.view.viewSettings().look).toBe('print');
+    expect(p.view.viewSettings().captureMouse).toBe(false);
     expect(p.audio.audioSettings()).toMatchObject({volume: 0.25, muted: true});
     expect(heard).toHaveBeenCalledWith(
       expect.objectContaining({volume: 0.25, muted: true}),
     );
-    expect(view(p.local)).toEqual({look: 'print'});
+    expect(view(p.local)).toEqual({captureMouse: false});
     // Taken from the server, so not owed back to it.
     expect(dirtyKeys(p)).toEqual([]);
   });
@@ -344,7 +350,7 @@ describe('another account', () => {
   it('stops syncing and reloads on a 409', async () => {
     const server = new Server();
     const p = await page(server);
-    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({captureMouse: false});
     server.status = 409;
     expect(await p.sync.syncNow()).toBe('stopped');
     expect(p.reload).toHaveBeenCalledOnce();
@@ -377,7 +383,7 @@ describe('signed out', () => {
     p.sync.startSync({signedOut});
     await vi.advanceTimersByTimeAsync(0);
     server.status = 401;
-    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({captureMouse: false});
     await vi.advanceTimersByTimeAsync(p.sync.SYNC_AFTER_MS);
     expect(signedOut).toHaveBeenCalledOnce();
     expect(p.reload).not.toHaveBeenCalled();
@@ -407,12 +413,12 @@ describe('another tab of this browser', () => {
     describe(active ? 'signed in' : 'a guest', () => {
       it('shows what another tab changed, and never writes back its old copy', async () => {
         const {local, a, b} = await tabs(active);
-        b.view.changeViewSettings({look: 'print'});
+        b.view.changeViewSettings({captureMouse: false});
         a.storage(`${prefix(active)}${VIEW}`);
-        expect(a.view.viewSettings().look).toBe('print');
+        expect(a.view.viewSettings().captureMouse).toBe(false);
         a.view.changeViewSettings({showFps: true});
         expect(view(local, prefix(active))).toMatchObject({
-          look: 'print',
+          captureMouse: false,
           showFps: true,
         });
       });
@@ -445,28 +451,31 @@ describe('another tab of this browser', () => {
 
   it('keeps a setting changed here when another tab’s pull lands over it', async () => {
     const {server, local, a, b} = await tabs();
-    server.settings.set(VIEW, JSON.stringify({look: 'float'}));
+    server.settings.set(VIEW, JSON.stringify({captureMouse: true}));
     // B changes the view. A pulls before B's change reaches it, and its
     // write of the account's older value lands over B's.
-    b.view.changeViewSettings({look: 'print'});
-    local.setItem(`u:k1:${VIEW}`, JSON.stringify({look: 'float'}));
+    b.view.changeViewSettings({captureMouse: false});
+    local.setItem(`u:k1:${VIEW}`, JSON.stringify({captureMouse: true}));
     b.storage(`u:k1:${VIEW}`);
-    expect(b.view.viewSettings().look).toBe('print');
+    expect(b.view.viewSettings().captureMouse).toBe(false);
     expect(await a.sync.syncNow()).toBe('done');
     expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
-      look: 'print',
+      captureMouse: false,
     });
-    expect(view(local)).toMatchObject({look: 'print'});
+    expect(view(local)).toMatchObject({captureMouse: false});
     expect(dirtyKeys(a)).toEqual([]);
   });
 
   it('shows a setting owed by another tab as soon as its mark arrives', async () => {
     const {local, a} = await tabs();
     // B's mark (the value it owes) reaches A before or after the setting.
-    local.setItem(`u:k1:sync-dirty:${VIEW}`, JSON.stringify({look: 'print'}));
+    local.setItem(
+      `u:k1:sync-dirty:${VIEW}`,
+      JSON.stringify({captureMouse: false}),
+    );
     a.storage(`u:k1:sync-dirty:${VIEW}`);
-    expect(a.view.viewSettings().look).toBe('print');
-    expect(view(local)).toMatchObject({look: 'print'});
+    expect(a.view.viewSettings().captureMouse).toBe(false);
+    expect(view(local)).toMatchObject({captureMouse: false});
   });
 
   for (const active of ['k1', null]) {
@@ -515,28 +524,28 @@ describe('another tab of this browser', () => {
 
   it('shows the defaults where another tab removed a setting, or cleared the store', async () => {
     const {local, a, b} = await tabs();
-    b.view.changeViewSettings({look: 'print'});
+    b.view.changeViewSettings({captureMouse: false});
     a.storage(`u:k1:${VIEW}`);
-    expect(a.view.viewSettings().look).toBe('print');
+    expect(a.view.viewSettings().captureMouse).toBe(false);
     // Taken by the server, then removed: nothing is owed, so it is gone.
     expect(await b.sync.syncNow()).toBe('done');
     local.removeItem(`u:k1:${VIEW}`);
     a.storage(`u:k1:${VIEW}`);
-    expect(a.view.viewSettings().look).toBe('float');
+    expect(a.view.viewSettings().captureMouse).toBe(true);
     // Changed again, then the whole store cleared, the mark with it.
-    b.view.changeViewSettings({look: 'print'});
+    b.view.changeViewSettings({captureMouse: false});
     a.storage(`u:k1:${VIEW}`);
-    expect(a.view.viewSettings().look).toBe('print');
+    expect(a.view.viewSettings().captureMouse).toBe(false);
     local.items.clear();
     a.storage(null);
-    expect(a.view.viewSettings().look).toBe('float');
+    expect(a.view.viewSettings().captureMouse).toBe(true);
   });
 
   it('syncs one tab at a time, so pushes reach the server in order', async () => {
     const {server, a, b} = await tabs();
     // The browser's lock manager, shared by its tabs: one holder at a time.
     vi.stubGlobal('navigator', {locks: webLocks()});
-    b.view.changeViewSettings({look: 'print'});
+    b.view.changeViewSettings({captureMouse: false});
     const both = [a.sync.syncNow(), b.sync.syncNow()];
     expect(await Promise.all(both)).toEqual(['done', 'done']);
     // A pushed the change and pulled; B, after it, owed nothing.
@@ -558,13 +567,13 @@ describe('another tab of this browser', () => {
     await vi.advanceTimersByTimeAsync(0);
     server.asked = [];
     // B changes a setting and wins a mission, then closes before it syncs.
-    b.view.changeViewSettings({look: 'print'});
+    b.view.changeViewSettings({captureMouse: false});
     b.campaign.markMissionComplete('valley');
     a.storage(`u:k1:sync-dirty:${VIEW}`);
     a.storage('u:k1:sync-won:valley');
     await vi.advanceTimersByTimeAsync(a.sync.SYNC_AFTER_MS);
     expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
-      look: 'print',
+      captureMouse: false,
     });
     expect(server.missions.has('valley')).toBe(true);
     // A mark taken away (another tab's sync) asks for nothing.
@@ -577,31 +586,31 @@ describe('another tab of this browser', () => {
 
   it('puts back a value still owed where another tab removed the setting', async () => {
     const {local, a, b} = await tabs();
-    b.view.changeViewSettings({look: 'print'});
+    b.view.changeViewSettings({captureMouse: false});
     local.removeItem(`u:k1:${VIEW}`);
     a.storage(`u:k1:${VIEW}`);
-    expect(a.view.viewSettings().look).toBe('print');
-    expect(view(local)).toMatchObject({look: 'print'});
+    expect(a.view.viewSettings().captureMouse).toBe(false);
+    expect(view(local)).toMatchObject({captureMouse: false});
   });
 
   it('passes a pull in one tab on to the others', async () => {
     const {server, a, b} = await tabs();
-    server.settings.set(VIEW, JSON.stringify({look: 'print'}));
+    server.settings.set(VIEW, JSON.stringify({captureMouse: false}));
     await a.sync.syncNow();
     b.storage(`u:k1:${VIEW}`);
-    expect(b.view.viewSettings().look).toBe('print');
+    expect(b.view.viewSettings().captureMouse).toBe(false);
   });
 
   it('heeds no other key, no other account’s and no sessionStorage', async () => {
     const {local, a} = await tabs();
-    local.setItem(`u:k1:${VIEW}`, JSON.stringify({look: 'print'}));
+    local.setItem(`u:k1:${VIEW}`, JSON.stringify({captureMouse: false}));
     a.storage(VIEW);
     a.storage(`u:a1:${VIEW}`);
     a.storage('active-account');
     a.storage(`u:k1:${VIEW}`, new MemoryStorage());
-    expect(a.view.viewSettings().look).toBe('float');
+    expect(a.view.viewSettings().captureMouse).toBe(true);
     a.storage(`u:k1:${VIEW}`);
-    expect(a.view.viewSettings().look).toBe('print');
+    expect(a.view.viewSettings().captureMouse).toBe(false);
   });
 });
 
@@ -609,7 +618,7 @@ describe('a guest', () => {
   it('keeps today’s keys, owes nothing and sends nothing', async () => {
     const server = new Server();
     const p = await page(server, new MemoryStorage(), null);
-    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({captureMouse: false});
     p.audio.changeAudioSettings({muted: true});
     p.campaign.markMissionComplete('valley');
     expect([...p.local.items.keys()].sort()).toEqual([
@@ -625,9 +634,9 @@ describe('a guest', () => {
 
   it('is not the account: an account’s page reads its own keys only', async () => {
     const local = new MemoryStorage();
-    local.setItem(VIEW, JSON.stringify({look: 'print'}));
+    local.setItem(VIEW, JSON.stringify({captureMouse: false}));
     const p = await page(new Server(), local);
-    expect(p.view.viewSettings().look).toBe('float');
+    expect(p.view.viewSettings().captureMouse).toBe(true);
   });
 });
 
@@ -637,7 +646,7 @@ describe('when it syncs', () => {
     let answer!: () => void;
     server.meAnswers = new Promise(resolve => (answer = resolve));
     const p = await page(server);
-    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({captureMouse: false});
     const stop = p.sync.startSync();
     stop();
     answer();
@@ -658,7 +667,7 @@ describe('when it syncs', () => {
     ]);
 
     server.asked = [];
-    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({captureMouse: false});
     p.view.changeViewSettings({showFps: true});
     await vi.advanceTimersByTimeAsync(p.sync.SYNC_AFTER_MS - 1);
     expect(server.asked).toEqual([]);
@@ -806,11 +815,11 @@ describe('when it syncs', () => {
 describe('a guest’s data at the first sign-in', () => {
   async function withGuestData() {
     const local = new MemoryStorage();
-    local.setItem(VIEW, JSON.stringify({look: 'print', showFps: true}));
+    local.setItem(VIEW, JSON.stringify({captureMouse: false, showFps: true}));
     local.setItem('sengoku-campaign', JSON.stringify(['valley', 'lean']));
     const server = new Server();
     server.missions = new Set(['iron']);
-    server.settings.set(VIEW, JSON.stringify({look: 'float'}));
+    server.settings.set(VIEW, JSON.stringify({captureMouse: true}));
     return {server, p: await page(server, local)};
   }
 
@@ -829,7 +838,10 @@ describe('a guest’s data at the first sign-in', () => {
       }),
     ).toBe(true);
     expect(await p.guest.guestDataOffered()).toBeNull();
-    expect(p.view.viewSettings()).toMatchObject({look: 'print', showFps: true});
+    expect(p.view.viewSettings()).toMatchObject({
+      captureMouse: false,
+      showFps: true,
+    });
     expect([...p.campaign.completedMissions()].sort()).toEqual([
       'lean',
       'valley',
@@ -837,7 +849,7 @@ describe('a guest’s data at the first sign-in', () => {
     await p.sync.syncNow();
     // The guest's settings are the newest write; progress is a union.
     expect(JSON.parse(server.settings.get(VIEW)!)).toEqual({
-      look: 'print',
+      captureMouse: false,
       showFps: true,
     });
     expect([...server.missions].sort()).toEqual(['iron', 'lean', 'valley']);
@@ -847,7 +859,7 @@ describe('a guest’s data at the first sign-in', () => {
       'valley',
     ]);
     // The guest's own copy is left as it was.
-    expect(view(p.local, '')).toEqual({look: 'print', showFps: true});
+    expect(view(p.local, '')).toEqual({captureMouse: false, showFps: true});
     const reloaded = await page(server, p.local);
     expect(await reloaded.guest.guestDataOffered()).toBeNull();
   });
@@ -863,9 +875,11 @@ describe('a guest’s data at the first sign-in', () => {
     ).toBe(true);
     expect(await p.guest.guestDataOffered()).toBeNull();
     await p.sync.syncNow();
-    expect(JSON.parse(server.settings.get(VIEW)!)).toEqual({look: 'float'});
+    expect(JSON.parse(server.settings.get(VIEW)!)).toEqual({
+      captureMouse: true,
+    });
     expect([...server.missions]).toEqual(['iron']);
-    expect(p.view.viewSettings().look).toBe('float');
+    expect(p.view.viewSettings().captureMouse).toBe(true);
     expect([...p.campaign.completedMissions()]).toEqual(['iron']);
     expect(p.local.getItem('sengoku-campaign')).toBe('["valley","lean"]');
   });
@@ -877,7 +891,7 @@ describe('a guest’s data at the first sign-in', () => {
 
   it('never offers another account’s data', async () => {
     const local = new MemoryStorage();
-    local.setItem(`u:a1:${VIEW}`, JSON.stringify({look: 'print'}));
+    local.setItem(`u:a1:${VIEW}`, JSON.stringify({captureMouse: false}));
     local.setItem('u:a1:sengoku-campaign', '["valley"]');
     const p = await page(new Server(), local);
     expect(await p.guest.guestDataOffered()).toBeNull();

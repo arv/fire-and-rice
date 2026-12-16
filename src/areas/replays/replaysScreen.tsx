@@ -5,14 +5,11 @@ import {
   fetchUploadedReplays,
   type UploadedReplay,
 } from '../../app/replayUpload';
-import {keepSession, routeClick} from '../../app/router';
+import {routeClick} from '../../app/router';
 import {REPLAY_VERSION} from '../../shared/replayVersion';
 import {TICK_MS} from '../../sim/defs/time';
 import '../../ui/theme.css';
-import '../../ui/print-tokens.css';
-import '../../ui/print-replays.css';
 import {Info, TipButton, TipLink} from '../../ui/Tooltip';
-import {viewSettings} from '../../ui/viewSettings.ts';
 import {SHELF_STYLE} from './styles';
 
 /**
@@ -128,13 +125,9 @@ function Row(props: {
   carry: string;
 }): JSX.Element {
   const playable = (): boolean => props.row.replayVersion === REPLAY_VERSION;
-  // The session's look too, so a Watch opened in a new tab keeps it.
   const href = (): string =>
-    keepSession(
-      `/?uploaded=${encodeURIComponent(props.row.id)}` +
-        (props.carry !== '' ? `&${props.carry}` : ''),
-      location.search,
-    );
+    `/?uploaded=${encodeURIComponent(props.row.id)}` +
+    (props.carry !== '' ? `&${props.carry}` : '');
   return (
     <div
       class="row"
@@ -236,11 +229,7 @@ function ShelfApp(props: {key: string | null; carry: string}): JSX.Element {
     <>
       <style>{SHELF_STYLE}</style>
       <header class="shelf-head">
-        {/* The name twice: the woodblock print draws it from data-name over
-            the box the words give it (ui/print-replays.css). */}
-        <span class="kicker" data-name={SHELF_NAME}>
-          {SHELF_NAME}
-        </span>
+        <span class="kicker">{SHELF_NAME}</span>
         <TipButton
           class="refresh"
           tip="Fetch the list again."
@@ -251,7 +240,7 @@ function ShelfApp(props: {key: string | null; carry: string}): JSX.Element {
         <TipLink
           class="back"
           tip="Back to the start screen."
-          href={keepSession('/', location.search)}
+          href="/"
           onClick={e => routeClick(e, '/')}
         >
           ← Back to the game
@@ -307,11 +296,7 @@ export function mountUploadedReplays(): {dispose(): void} {
   // game's DOM.
   const root = document.createElement('div');
   root.id = 'shelf';
-  // The class is what the woodblock print's sheets name (print-tokens.css),
-  // and the look is the one the player chose for the game. Nothing on this
-  // page changes it.
   root.className = 'shelf';
-  root.dataset.look = viewSettings().look;
   document.body.appendChild(root);
   const priorTitle = document.title;
   document.title = 'Uploaded replays · Fire and Rice';

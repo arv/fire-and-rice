@@ -1,29 +1,23 @@
 /**
  * The settings, opened from the top bar's menu and from the start menu's
- * Settings: the frame counter (shown in a match), the interface's look, the
- * mouse, the sound and whether finished matches go to the replay shelf. A native dialog, opened and closed by the browser; every choice
+ * Settings: the frame counter (shown in a match), the mouse, the sound and
+ * whether finished matches go to the replay shelf. A native dialog, opened
+ * and closed by the browser; every choice
  * takes hold as it is made and is remembered in this browser.
  *
  * A sheet of washi under a painting (art/settings, cut from the design it
- * was drawn to), the same in either look: it is where the look is chosen.
+ * was drawn to).
  */
-import {For, type JSX} from 'solid-js';
+import type {JSX} from 'solid-js';
 import {SoundOptions} from '../audio/SoundOptions.tsx';
 import {syncMouseCapture} from '../input/mouseCapture.ts';
-import floatArt from './art/settings/float.webp';
-import printArt from './art/settings/print.webp';
 import {Glyph} from './icons.tsx';
 import {
   REPLAY_NOTICE,
   ReplayNotice,
   ShareReplaysToggle,
 } from './ReplayNotice.tsx';
-import {
-  LOOKS,
-  changeViewSettings,
-  viewSettings,
-  type Look,
-} from './viewSettings.ts';
+import {changeViewSettings, viewSettings} from './viewSettings.ts';
 import './settingsDialog.css';
 
 declare module 'solid-js' {
@@ -35,16 +29,6 @@ declare module 'solid-js' {
 }
 
 export const SETTINGS_DIALOG = 'settings-dialog';
-
-const LOOK_NAMES: Record<Look, string> = {
-  float: 'Floating',
-  print: 'Woodblock print',
-};
-
-const LOOK_ART: Record<Look, string> = {
-  float: floatArt,
-  print: printArt,
-};
 
 /** The settings, and the replay notice beside them: every screen that
  * offers the one has the other, since the settings link to it. */
@@ -88,23 +72,6 @@ function Settings(): JSX.Element {
             />
             Show frames a second
           </label>
-        </fieldset>
-        <fieldset class="looks">
-          <legend>Interface</legend>
-          <For each={LOOKS}>
-            {look => (
-              <label>
-                <input
-                  type="radio"
-                  name="look"
-                  checked={viewSettings().look === look}
-                  onChange={() => changeViewSettings({look})}
-                />
-                <img src={LOOK_ART[look]} alt="" width="84" height="49" />
-                {LOOK_NAMES[look]}
-              </label>
-            )}
-          </For>
         </fieldset>
         <fieldset>
           <legend>Mouse</legend>

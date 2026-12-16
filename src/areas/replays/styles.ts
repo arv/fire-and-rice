@@ -1,7 +1,9 @@
 /**
- * The shelf's one sheet, in the materials every screen shares
- * (ui/theme.css, whose tokens it uses): a lacquer head with a gilt line
- * under it, a lacquer board for each replay, cedar for what is pressed. Two rules
+ * The shelf's one sheet, in the slate look (docs/rebuild/hud.md), as the
+ * guide's bar and the editor's panels are: a slate bar for a head, a slate
+ * for each replay (slate, an ink edge, a pale line inside it), lit slate
+ * for a key and vermilion for the one to press. It names its own inks over
+ * the base theme's (ui/theme.css). Two rules
  * exist to undo the game's globals, for the same
  * reason DOCS_STYLE has them: index.html locks the document to
  * overflow:hidden and user-select:none because a game owns its gestures,
@@ -15,24 +17,31 @@
  */
 export const SHELF_STYLE = `
 #shelf {
+  --slate: #2b3547; --slate-lit: #3a4760; --slate-dark: #252d3c; --slate-ink: #161b26;
+  --pale-line: rgb(239 227 203 / 0.85); --hair: rgb(239 227 203 / 0.22);
+  --vermilion: #b4472a; --on-block: #fbecd4;
+  --ink: #f3e8c8; --faint: #b6bcc8; --title: #f8edcb;
+  --radius: 2px;
+  --display: 'Shippori Mincho B1', Georgia, serif;
+
   position: fixed; inset: 0; z-index: 20; overflow-y: auto; overflow-x: hidden;
-  overscroll-behavior: contain; background: #140f0c; color: var(--ink);
+  overscroll-behavior: contain; background: var(--slate-dark); color: var(--ink);
   font-family: var(--text); font-size: 14px; font-weight: 600; line-height: 1.5;
-  scrollbar-color: var(--line) transparent;
+  scrollbar-color: var(--hair) transparent;
   user-select: text; -webkit-user-select: text;
 
   & * { box-sizing: border-box; }
   & code { font-family: ui-monospace, monospace; font-size: 12.5px; color: var(--faint); }
 
   & a {
-    color: var(--gold); text-decoration: none;
+    color: var(--ink); text-decoration: none;
     &:hover { text-decoration: underline; }
   }
   /* One ring for both kinds of control: the rows are anchors and the
      refresh is a button, and a keyboard walking the page must not be able
      to tell which is which. */
   & a:focus-visible, & button:focus-visible {
-    outline: 2px solid var(--gold); outline-offset: 2px; border-radius: var(--radius);
+    outline: 2px solid var(--ink); outline-offset: 2px; border-radius: var(--radius);
   }
 
   & .shelf-head {
@@ -42,23 +51,21 @@ export const SHELF_STYLE = `
     position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap;
     align-items: center; gap: 8px 14px;
     padding: calc(10px + var(--safe-top)) calc(18px + var(--safe-right)) 10px calc(18px + var(--safe-left));
-    background: var(--gloss), var(--speck), var(--lacquer-solid);
-    border-bottom: 1px solid var(--edge);
-    box-shadow: inset 0 -2px 0 -1px var(--brass), 0 4px 14px rgb(0 0 0 / 0.5);
+    background: var(--slate);
+    border-bottom: 3px solid var(--slate-ink);
+    box-shadow: inset 0 -1.5px 0 var(--pale-line), 0 3px 5px rgb(0 0 0 / 0.5);
 
     /* The page's name, in the face of every title. */
     & .kicker {
-      font-family: var(--display); font-size: 18px; font-weight: 400;
-      letter-spacing: 0.02em; color: var(--title); white-space: nowrap;
-      text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+      font-family: var(--display); font-size: 21px; font-weight: 800;
+      color: var(--title); white-space: nowrap;
     }
-    /* A cedar board, as every button is. */
+    /* A key: lit slate in a hairline, as the editor's are. */
     & .refresh {
       margin-left: auto; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink);
-      background: var(--board); border: 1px solid var(--edge);
+      background: var(--slate-lit); border: 1px solid var(--hair);
       border-radius: var(--radius); padding: 4px 12px; cursor: var(--cur-pointer, pointer);
-      text-shadow: 0 1px 1px rgb(0 0 0 / 0.55);
-      &:hover { background: var(--board-lit); border-color: var(--brass); }
+      &:hover { background: #46546f; border-color: var(--pale-line); }
     }
     & .back { font-size: 13px; white-space: nowrap; }
   }
@@ -79,9 +86,9 @@ export const SHELF_STYLE = `
        text varies in length. */
     display: grid; gap: 4px 16px; align-items: center; padding: 12px 16px;
     grid-template-columns: 1fr; grid-auto-rows: min-content;
-    background: var(--gloss), var(--speck), var(--lacquer);
-    border: 1px solid var(--edge); border-radius: var(--radius);
-    box-shadow: inset 0 0 0 1px rgb(184 147 90 / 0.4), 0 3px 10px rgb(0 0 0 / 0.4);
+    background: var(--slate);
+    border: 3px solid var(--slate-ink); border-radius: 9px;
+    box-shadow: inset 0 0 0 1.5px var(--pale-line), 0 3px 5px rgb(0 0 0 / 0.5);
     @media (min-width: 720px) {
       grid-template-columns: 150px minmax(0,1fr) 92px 84px 84px 150px;
     }
@@ -90,7 +97,7 @@ export const SHELF_STYLE = `
     &.stale { opacity: 0.62; }
     /* A quit match is a quieter row than one played to a winner: still a
        game, still watchable, just the commoner event. */
-    &.quit { border-left: 3px solid var(--brass); }
+    &.quit { background: var(--slate-dark); }
 
     & .cell {
       display: flex; flex-direction: column; min-width: 0;
@@ -107,12 +114,11 @@ export const SHELF_STYLE = `
     & .strong { color: var(--ink); font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
     & .sub { color: var(--faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
 
-    /* The one to press in a row: a cedar board with gilt words. */
+    /* The one to press in a row: a block of vermilion. */
     & .watch {
       padding: 5px 14px; border-radius: var(--radius); font-size: 13px; font-weight: 800;
-      color: var(--title); background: var(--board); border: 1px solid var(--edge);
-      text-shadow: 0 1px 1px rgb(0 0 0 / 0.55);
-      &:hover { background: var(--board-lit); border-color: var(--brass); text-decoration: none; }
+      color: var(--on-block); background: var(--vermilion); border: 1px solid var(--slate-ink);
+      &:hover { filter: brightness(1.1); text-decoration: none; }
     }
     & .raw { font-size: 11.5px; color: var(--faint); }
     & .no-watch { font-size: 12px; color: var(--faint); }

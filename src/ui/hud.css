@@ -12,7 +12,7 @@
   --sheets: 10px;
 
   /* The HUD's own scale, on top of the window's (--ui-scale, index.html):
-     three quarters of the size it is written at, in every look (Erik,
+     three quarters of the size it is written at (Erik,
      2026-12-09: "The HUD is too big"), so that it lies lighter on the map.
      A finger needs the full size (the rule after this one), and a small
      screen has a scale of its own (data-compact, below). A layout scale, as
@@ -120,7 +120,7 @@
 }
 
 /* ——— Top bar ———
- * The same in every look, as the build fan and the minimap are: at its left
+ * A slate, as the build fan and the minimap are: at its left
  * the season's seal, its name and the year beside it on the map, and one
  * slate of figures; at its right one slate of keys, icons alone. A slate is
  * the minimap's tool column: slate, an ink edge, a pale line inside it.
@@ -177,7 +177,7 @@
 }
 
 /* A slate: the top bar's figures and keys, the orders, the people
- * selected, the army, the groups and a finger's rail, in every look. The
+ * selected, the army, the groups and a finger's rail. The
  * minimap's tool column is drawn the same way. Menu's list is inside the
  * top bar's keys' slate, so what every slate shares is no type: only the
  * slate itself. */
@@ -1587,7 +1587,7 @@
    drawn as large as that circle allows (the shrink in Minimap.tsx): its
    corners touch the rim however it is turned, and none is ever hidden. Its
    buttons stand in a column at its left. Slate, an ink edge and a pale line
-   inside it, as the build fan is drawn (fan/draw.ts), in every look. */
+   inside it, as the build fan is drawn (fan/draw.ts). */
 .hud .minimap-dock {
   --ring: 7px;
   position: relative;

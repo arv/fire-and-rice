@@ -1,55 +1,68 @@
-/* The woodblock print (print.css), on the start menu and its other pages.
- * The menu has no `.hud` to carry the look, so this one reads two things:
- * the menu's own `data-look` (MenuApp.tsx and Lobby.tsx set it from the
- * player's saved look) and the root's, which whatever draws the village
- * behind the menu sets when it is printed too (`?look=print`).
+/* The start menu, its other pages and the lobby, in the slate look
+ * (docs/rebuild/hud.md): the one way they are drawn. Over menu.css, which
+ * lays the pages out.
  *
- * The same materials as the HUD's: an indigo block for the plates, a card
- * of aged washi for the ways in and for the buttons, one vermilion, and a
- * margin of paper round the whole page, as a print has. Nothing moves: only
- * what is painted changes, and the face of the type. */
-:is(.menu[data-look='print'], :root[data-look='print'] .menu) {
+ * The match's materials: slate for the plates, a sheet of washi for the
+ * ways in and for the buttons, one vermilion, and an ink edge with a pale
+ * line inside it round the whole page, as round a panel of the HUD. */
+.menu {
   --cream: #f3e8c8;
   --cream-soft: #dccfae;
   --ink: var(--cream);
   --soft: var(--cream-soft);
-  --faint: #b4bdd4;
+  --faint: #b6bcc8;
   --title: #f8edcb;
   --gold: #ecdcaa;
   --gilt: #ecdcaa;
   --brass: #ecdcaa;
   --warn: #f7a086;
   --good: #ecdcaa;
-  --vermilion: #c4432b;
+  --vermilion: #b4472a;
   --accent: var(--vermilion);
-  --on-accent: #fbf0d8;
-  --lacquer: #1b2c52;
-  --lacquer-solid: #1b2c52;
-  --edge: rgb(240 226 184 / 0.62);
-  --line: rgb(240 226 184 / 0.28);
-  --raised: rgb(240 226 184 / 0.12);
-  --well: #0d1731;
+  --on-accent: #fbecd4;
+  --lacquer: #2b3547;
+  --lacquer-solid: #2b3547;
+  --edge: rgb(239 227 203 / 0.62);
+  --line: rgb(239 227 203 / 0.28);
+  --raised: rgb(239 227 203 / 0.12);
+  --well: #161b26;
   --radius: 2px;
+  --serif: 'Shippori Mincho B1', Georgia, serif;
   --display: var(--serif);
   --text: var(--serif);
+  /* Ink on the paper, and its two paler printings. */
+  --ink-on-paper: #1d2433;
+  --soft-on-paper: #39435a;
+  --faint-on-paper: #5a6478;
 
-  /* The materials are the match's (print-tokens.css), but for what the
-     indigo block wants of its own: a plate is the block, cut with a paper
-     line; what is chosen is vermilion; and a title's second printing is
-     bolder on the dark. */
-  --plate: var(--plate-indigo);
-  --cut: url('./art/print/cut.svg') 12 / 12px / 0 round;
-  --leaf-fill: linear-gradient(#cb4a31, #b93c26);
-  --emboss: 1px 1px 0 rgb(196 67 43 / 0.8);
+  /* What is drawn (src/ui/art). */
+  --grain-wood: url('./art/slate/grain.svg');
+  --fibre-washi: url('./art/slate/paper.svg');
+  --card: url('./art/slate/card.svg') 10 / 10px / 0 stretch;
+  --card-lit: url('./art/slate/card-lit.svg') 10 / 10px / 0 stretch;
+  --cut: url('./art/slate/cut.svg') 12 / 12px / 0 round;
+  /* A sheet of aged washi: soft darker blotches and fibre, on tan. */
+  --sheet:
+    var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#e8d8ab, #dcc896);
+  --sheet-lit:
+    var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#f1e4bb, #e6d3a3);
+  /* A plate is slate, cut with a pale line; what is chosen is vermilion;
+     and a title is printed twice, the second time a hair out of register. */
+  --plate:
+    var(--grain-wood) 0 0 / 1280px 720px,
+    linear-gradient(#252d3c, #2b3547 50%, #3a4760);
+  --leaf-fill: linear-gradient(#bf4f30, #a93f23);
+  --emboss: 1px 1px 0 rgb(180 71 42 / 0.8);
 
   font-weight: 500;
   -webkit-font-smoothing: antialiased;
 
-  /* The margin of paper round the page, with the block's line inside it.
-     It lies over everything and takes no room. */
-  --rim: 11px;
+  /* The ink edge round the page, with a pale line inside it, as round a
+     panel of the HUD. It lies over everything and takes no room. */
+  --rim: 6px;
   --ochre: #c9a24b;
-  /* What scrolls fades out before the ochre line, not under the paper. */
+  --pale-line: rgb(239 227 203 / 0.8);
+  /* What scrolls fades out before the inner line, not under the edge. */
   --fade-edge: calc(var(--rim) + 7px);
 
   &::after {
@@ -59,11 +72,11 @@
     z-index: 10;
     pointer-events: none;
     box-shadow:
-      inset 0 0 0 var(--rim) #e6d8b2,
-      inset 0 0 0 calc(var(--rim) + 1.5px) #1b2650;
+      inset 0 0 0 var(--rim) #161b26,
+      inset 0 0 0 calc(var(--rim) + 1.5px) var(--pale-line);
   }
 
-  /* A thin ochre line inside the margin, a small mark turned in at each
+  /* A thin pale line inside the edge, a small mark turned in at each
      corner. */
   &::before {
     content: '';
@@ -71,8 +84,8 @@
     inset: calc(var(--rim) + 7px);
     z-index: 9;
     pointer-events: none;
-    border: 1px solid rgb(201 162 75 / 0.7);
-    --mark: linear-gradient(var(--ochre) 0 0);
+    border: 1px solid rgb(239 227 203 / 0.35);
+    --mark: linear-gradient(var(--pale-line) 0 0);
     background:
       var(--mark) 5px 5px / 9px 1.5px no-repeat,
       var(--mark) 5px 5px / 1.5px 9px no-repeat,
@@ -95,9 +108,9 @@
 
   /* ——— Buttons: a card of washi ——— */
   button {
-    --ink: #1b2650;
-    --soft: #2c3862;
-    --faint: #4f587a;
+    --ink: var(--ink-on-paper);
+    --soft: var(--soft-on-paper);
+    --faint: var(--faint-on-paper);
     color: var(--ink);
     font-family: var(--text);
     font-weight: 700;
@@ -106,7 +119,7 @@
     border: 1px solid transparent;
     border-image: var(--card);
     border-radius: 0;
-    box-shadow: 2px 3px 0 rgb(8 14 34 / 0.55);
+    box-shadow: 2px 3px 0 rgb(12 15 22 / 0.55);
   }
 
   button:where(:not(.info, .locked, [aria-disabled='true'])):hover {
@@ -127,12 +140,12 @@
     --corner: calc(var(--rim) + 17px);
 
     > button {
-      border: 1px solid #1b2650;
+      border: 1px solid var(--ink-on-paper);
       border-image: none;
 
       /* A button's hover and its pressed state each draw their own edge. */
       &:is(:hover, [aria-pressed='true']) {
-        border-color: #1b2650;
+        border-color: var(--ink-on-paper);
         border-image: none;
       }
     }
@@ -168,7 +181,7 @@
   button:where(.info) {
     --ink: var(--cream);
     --soft: var(--cream-soft);
-    --faint: #b4bdd4;
+    --faint: #b6bcc8;
     color: inherit;
     background: none;
     border: 0;
@@ -185,9 +198,9 @@
   .primary,
   .primary:where(:not(:disabled, [aria-disabled='true'])):hover,
   button[aria-pressed='true'] {
-    --ink: #fbf0d8;
-    --soft: #fbf0d8;
-    --faint: #fbf0d8;
+    --ink: #fbecd4;
+    --soft: #fbecd4;
+    --faint: #fbecd4;
     color: var(--ink);
     background: var(--leaf-fill);
     border-image: var(--card-lit);
@@ -204,7 +217,7 @@
     font-family: var(--text);
     color: var(--cream);
     background: var(--well);
-    border: 1px solid rgb(240 226 184 / 0.5);
+    border: 1px solid rgb(239 227 203 / 0.5);
     border-radius: 0;
     box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.55);
   }
@@ -232,21 +245,21 @@
 
   /* A tooltip is a slip of the same washi: an ink line, the vermilion rule. */
   .tip {
-    --ink: #1b2650;
-    --soft: #2c3862;
-    --faint: #4f587a;
+    --ink: var(--ink-on-paper);
+    --soft: var(--soft-on-paper);
+    --faint: var(--faint-on-paper);
     color: var(--ink);
     background: var(--sheet);
     border: 1px solid transparent;
     border-image: var(--card);
     border-radius: 0;
     box-shadow:
-      2px 3px 0 rgb(8 14 34 / 0.45),
+      2px 3px 0 rgb(12 15 22 / 0.45),
       0 8px 18px rgb(0 0 0 / 0.4);
   }
 
   .open-games {
-    border-color: rgb(240 226 184 / 0.35);
+    border-color: rgb(239 227 203 / 0.35);
     border-radius: 0;
   }
 
@@ -257,7 +270,6 @@
      is to be pressed is ruled in ink with its corners scooped out. Where
      there is no room beside it, the sheet is the whole page. */
   &.start {
-    --ink-on-paper: #1b2650;
     --column: min(440px, 100%);
     /* How far the sheet's frame reaches in, and the room beside the words
        inside it. */
@@ -284,7 +296,7 @@
       box-sizing: border-box;
       width: var(--sheet-width);
       border: 32px solid transparent;
-      border-image: url('./art/print/sheet.svg') 32 / var(--frame) / 0 stretch;
+      border-image: url('./art/slate/sheet.svg') 32 / var(--frame) / 0 stretch;
       /* The washi of the cards, its blotches faded: on a sheet this large
          they would be all that is seen. */
       background:
@@ -292,7 +304,7 @@
         var(--fibre-washi) 0 0 / 720px 480px,
         linear-gradient(#f1e5c8, #e8d8b2);
       background-clip: border-box;
-      box-shadow: 4px 0 14px rgb(8 14 34 / 0.35);
+      box-shadow: 4px 0 14px rgb(12 15 22 / 0.35);
 
       @media (width < 820px), (height <= 540px) {
         width: auto;
@@ -301,21 +313,21 @@
     }
 
     > .page {
-      /* The paper's inks (print-tokens.css), and none of the shadows that
+      /* The paper's inks, and none of the shadows that
          lift words off the village. */
       --ink: var(--ink-on-paper);
-      --soft: #2c3862;
-      --faint: #4f587a;
+      --soft: var(--soft-on-paper);
+      --faint: var(--faint-on-paper);
       --title: var(--ink-on-paper);
       --gold: var(--ink-on-paper);
       --gilt: var(--ochre);
       --brass: var(--ochre);
       --warn: #a3281a;
       --good: #2f5a2b;
-      --edge: rgb(27 38 80 / 0.55);
-      --line: rgb(27 38 80 / 0.3);
-      --raised: rgb(27 38 80 / 0.08);
-      --well: rgb(27 38 80 / 0.07);
+      --edge: rgb(29 36 51 / 0.55);
+      --line: rgb(29 36 51 / 0.3);
+      --raised: rgb(29 36 51 / 0.08);
+      --well: rgb(29 36 51 / 0.07);
       --rule: 2px solid var(--vermilion);
       /* Ruled in ink, its corners scooped out (as the cards on the sheet
          are). Where corners cannot be scooped they are rounded. */
@@ -393,10 +405,10 @@
       text-shadow: none;
       background:
         var(--grain-wood) 0 0 / 640px 360px,
-        linear-gradient(#18264c, #1f3262);
+        linear-gradient(#252d3c, #2f3a4f);
       box-shadow:
-        0 0 0 1.5px #0d1633,
-        inset 0 0 0 4px #1b2a55,
+        0 0 0 1.5px #161b26,
+        inset 0 0 0 4px #252d3c,
         inset 0 0 0 5px rgb(246 236 210 / 0.75);
 
       &::before {
@@ -454,9 +466,9 @@
       }
 
       &:is(.primary, [aria-pressed='true']) {
-        --ink: #fbf0d8;
-        --soft: #fbf0d8;
-        --faint: #fbf0d8;
+        --ink: #fbecd4;
+        --soft: #fbecd4;
+        --faint: #fbecd4;
         color: var(--ink);
         background: var(--leaf-fill);
       }
@@ -474,8 +486,8 @@
 
     > .page button:where(.info) {
       --ink: var(--ink-on-paper);
-      --soft: #2c3862;
-      --faint: #4f587a;
+      --soft: var(--soft-on-paper);
+      --faint: var(--faint-on-paper);
     }
 
     /* A way in: a large card ruled in ink, its name marked off by a stroke
@@ -517,7 +529,7 @@
 
       &:hover,
       &:focus-visible {
-        --ink: #fbf0d8;
+        --ink: #fbecd4;
         color: var(--ink);
         background: var(--leaf-fill);
 
@@ -594,7 +606,7 @@
       color: var(--ink);
       background: var(--well);
       border: 1px solid var(--edge);
-      box-shadow: inset 0 1px 2px rgb(27 38 80 / 0.25);
+      box-shadow: inset 0 1px 2px rgb(29 36 51 / 0.25);
     }
 
     > .page :is(input, select):focus-visible {
@@ -657,10 +669,10 @@
       background: none;
       border-color: transparent;
       box-shadow: none;
-      filter: drop-shadow(0 1px 2px rgb(8 14 34 / 0.8));
+      filter: drop-shadow(0 1px 2px rgb(12 15 22 / 0.8));
 
       &:is(:hover, [aria-pressed='true']) {
-        background: rgb(8 14 34 / 0.35);
+        background: rgb(12 15 22 / 0.35);
         border-color: transparent;
       }
     }
@@ -678,7 +690,7 @@
           filter: none;
 
           &:is(:hover, [aria-pressed='true']) {
-            background: rgb(27 38 80 / 0.1);
+            background: rgb(29 36 51 / 0.1);
           }
 
           &:focus-visible {
@@ -692,13 +704,13 @@
        inside it: the new game's. */
     .new-game {
       background: var(--plate);
-      border: 1px solid #0a1230;
+      border: 1px solid #161b26;
       border-image: var(--cut);
       box-shadow:
-        0 0 0 1px #0a1230,
-        2px 2px 0 1px rgb(8 14 34 / 0.55),
+        0 0 0 1px #161b26,
+        2px 2px 0 1px rgb(12 15 22 / 0.55),
         0 10px 24px rgb(0 0 0 / 0.42);
-      outline: 1px solid rgb(196 67 43 / 0.92);
+      outline: 1px solid rgb(180 71 42 / 0.92);
       outline-offset: -7px;
     }
 
@@ -711,12 +723,12 @@
       border-image: none;
       border-radius: 9px;
       corner-shape: scoop;
-      box-shadow: 0 10px 24px rgb(8 14 34 / 0.42);
+      box-shadow: 0 10px 24px rgb(12 15 22 / 0.42);
     }
 
     > .page dialog.account-dialog {
       &::backdrop {
-        background: rgb(11 18 42 / 0.5);
+        background: rgb(16 20 29 / 0.5);
       }
 
       /* A dialog's title, not the page's name: smaller, and no rule run
@@ -746,21 +758,21 @@
 
   /* ——— The lobby ——— */
   &.lobby {
-    background-image: linear-gradient(rgb(11 18 42 / 0.9), rgb(11 18 42 / 0.9));
+    background-image: linear-gradient(rgb(16 20 29 / 0.9), rgb(16 20 29 / 0.9));
 
     .settings {
       background: var(--plate);
-      border: 1px solid #0a1230;
+      border: 1px solid #161b26;
       border-image: var(--cut);
       box-shadow:
-        0 0 0 1px #0a1230,
-        2px 2px 0 1px rgb(8 14 34 / 0.55),
+        0 0 0 1px #161b26,
+        2px 2px 0 1px rgb(12 15 22 / 0.55),
         0 10px 24px rgb(0 0 0 / 0.42);
     }
 
     .seats li {
       background: var(--sheet);
-      color: #1b2650;
+      color: var(--ink-on-paper);
       border: 1px solid transparent;
       border-image: var(--card);
       border-radius: 0;
@@ -769,7 +781,7 @@
     .seats .empty {
       background: none;
       color: var(--cream);
-      border: 1px dashed rgb(240 226 184 / 0.5);
+      border: 1px dashed rgb(239 227 203 / 0.5);
       border-image: none;
     }
 

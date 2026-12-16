@@ -109,9 +109,6 @@ export class Diorama {
           this.#draw(performance.now(), true);
           this.#run();
         },
-        // In the page's look, which is the game's (docsScreen.tsx).
-        ...(slot.closest<HTMLElement>('[data-look]')?.dataset['look'] ===
-          'print' && {look: 'print' as const}),
       },
       last?.view.renderer,
     );

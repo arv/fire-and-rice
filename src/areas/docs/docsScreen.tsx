@@ -1,16 +1,13 @@
 import {For, Match, Show, Switch, createSignal, type JSX} from 'solid-js';
 import {render} from 'solid-js/web';
-import {wantsPrint} from '../../app/printSwitch';
 import {backClick, goto} from '../../app/router';
 import {BUILDING_DEFS, buildingDef} from '../../sim/defs/buildings';
 import {GOOD_DEFS, goodDef} from '../../sim/defs/goods';
 import {UNIT_DEFS, unitDef} from '../../sim/defs/units';
 import '../../ui/theme.css';
 import {Glyph} from '../../ui/icons';
-import '../../ui/print-tokens.css';
-import {DocLink} from './components';
 import './docs.css';
-import '../../ui/print-docs.css';
+import {DocLink} from './components';
 import {IndexPage} from './pages/IndexPage';
 import {
   BuildingPage,
@@ -201,7 +198,7 @@ function DocsApp(props: {route: () => DocsRoute}): JSX.Element {
       <header class="docs-head">
         <DocLink href="/docs" class="kicker">
           {/* The name in Japanese, as the start menu's cartouche has it:
-              ornament only, and shown only in the print (print-docs.css). */}
+              ornament only. */}
           <span class="nobori" lang="ja" aria-hidden="true">
             火米
           </span>
@@ -261,11 +258,7 @@ function DocsApp(props: {route: () => DocsRoute}): JSX.Element {
 export function mountDocs(): {dispose(): void; onRouteChange(): void} {
   const root = document.createElement('div');
   root.id = 'docs';
-  // The class is what the woodblock print's sheets name (print-tokens.css),
-  // and the look is the one the player chose for the game, as the match
-  // reads it: the guide is printed when the match would be.
   root.className = 'docs';
-  root.dataset['look'] = wantsPrint() ? 'print' : 'float';
   document.body.appendChild(root);
 
   const [route, setRoute] = createSignal(parseDocsPath(location.pathname));

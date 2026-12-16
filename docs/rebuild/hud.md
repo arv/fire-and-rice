@@ -32,7 +32,7 @@ wears them, so they take no room and move nothing. Two things follow:
 
 | Token | Worn by | What it is |
 |---|---|---|
-| `--frame` | The panels over the map that are not slates (the top bar, the build fan, the minimap, what is selected, the orders, the army and the groups are), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
+| `--frame` | The panels over the map that are not slates (the top bar, the build fan, the minimap, what is selected, the orders, the army and the groups are) | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
 | `--mount` | What lies over everything: windows, dialogs, the policy sheet | The same, with a band of indigo brocade in shippo (the seven treasures) between gilt lines. All 14px hang outside, so nothing inside can cover it |
 | `--deckle` | Paper | The torn edge of a handmade sheet. `deckle.svg` was drawn by a throwaway script, not by hand: every side is the same ragged line, turned, starting and ending at one depth so that the sides tile. The rim is one flat colour and the sheet is not, so the rim stops at the sheet's box and thins to nothing over the 2px inside it: no line where they meet. The paper's `background-origin` is `border-box` for the same reason |
 | `--brush` | A building's name (under it), a section's head (beside it) | A rule drawn with a brush: pressed down at the left, lifted as it goes |
@@ -99,9 +99,9 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
   overlay buttons in a column beside it and the overlay's legend as wide as
   it is. Sheets of paper in a stack keep 10px between them where they kept
   4px.
-- The map editor (`src/editor/editor.css`) and the replay list
-  (`src/areas/replays/styles.ts`) wear the same tokens: lacquer panels, cedar
-  buttons, wells for fields. Space Grotesk is no longer used by any screen;
+- The map editor and the replay list wore the same tokens (lacquer panels,
+  cedar buttons, wells for fields) until they went to slate: One look,
+  below. Space Grotesk is no longer used by any screen;
   its files and `@font-face` are still there.
 - The phone layout is looked after again (Erik, 2026-12-05: "Now do the
   HUD/UI", then "scale down/redo the whole UI for mobile. Stay with
@@ -171,54 +171,58 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     in any state tried (idle, a squad, a building, the build sheet, placing,
     the windows, the menu, a briefing).
 
-## Two looks
+## One look
 
-The match is offered in two looks, chosen under Interface in the settings
-(`viewSettings.ts`, `look`), and no more (Erik, 2026-12-11: "There should
-only be 2 different options for the UI"):
+There is one look, and nothing to choose (Erik, 2026-12-15: "Remove the look
+setting"). The 3D view is lit, with its own lights and filters, and the HUD
+floats on it (`float.css` over `hud.css`), with the slates below for the
+build fan, the minimap, the top bar and what is selected.
 
-- **Floating** (`float`, the default): the 3D view with its own lights and
-  filters, and the HUD's words floating on the map (`float.css`).
-- **Woodblock print** (`print`): the view in flat shaders
-  (`render/printLook.ts`) and the HUD in the woodblock art (below).
+The map editor, the guide and the replay shelf are in slate too (Erik,
+2026-12-15: "The editor and the guide should also use Slate", then "Restyle
+replay shelf"). Each sheet names its own slate inks over the base theme's
+names, so nothing of the lacquer shows:
 
-`Hud.tsx` writes the choice on its root as `data-look`. A look saved before
-these two were the only ones (the painted scroll, black lacquer, both taken
-out) reads as the default.
+- The editor (`src/editor/editor.css`): a panel is a slate as the match's
+  are (slate, a 3px ink edge, a pale line inside it), its name in the serif
+  with a vermilion rule under it, a section's head in the labels' condensed
+  capitals. A key is lit slate in a hairline; what is chosen, and Play, is
+  vermilion. The question it asks is a sheet of washi ruled in ink, as the
+  settings are.
+- The guide (`src/areas/docs/docs.css`): the ground, the bar and the side
+  list are slate, written in pale; the name stands beside a vermilion seal;
+  what is read is a sheet of washi in an ink edge, in the menu's serif; a
+  card is ruled in ink with scooped corners. What is open, or under the
+  pointer, is a block of vermilion.
+- The replay shelf (`src/areas/replays/styles.ts`): the guide's slate bar
+  for a head; each replay is a slate, a quit one darker; Refresh is a key
+  of lit slate and Watch a block of vermilion.
 
-The materials at the head of this page (lacquer, gilt, cedar, washi and
-their tokens in `theme.css`) are not the black lacquer look: they are the
-base theme, which the floating look wears as it is and the print inks again
-(`print-tokens.css`).
+There were two, Floating and Woodblock print, chosen under Interface in the
+settings. The print drew the view in flat shaders and the HUD, the editor,
+the shelf and the guide as indigo plates and washi cards. Its shaders were
+taken out first (Erik, 2026-12-15: "The 3D graphics engine with the shader
+trick that we did for print can go away"), then the choice and its sheets. A
+`look` in settings saved before is dropped as they are read
+(`viewSettings.ts`). What is left of the print is the start menu's layout
+(below).
 
-## The woodblock print look
+## The start menu
 
-The second look, "Woodblock print" (`print` in `viewSettings.ts`, offered
-in Settings), after an Edo print in Hiroshige's manner (Erik, 2026-12-11:
-"Make the menu and the UI elements use block art."). `print.css` and its four
-sheets lay the match out in plates and ink it: indigo plates shaded as a printer
-shades a block (darker at the head), the grain of the wood in them, a
-hand-cut paper line a hand's width inside the edge and, on the large plates,
-a thin vermilion rule inside that; keys are a lighter block of the indigo;
-building cards, notices and tooltips are aged washi framed by an ink line and
-a vermilion rule printed a hair out of register; vermilion is what is
-chosen. The textures are small SVGs in `src/ui/art/print`, drawn by a
-throwaway script. The start menu (`print-menu.css`) wears it when the saved
-look is print or when the root has `data-look='print'`, which the village
-behind it sets for `?look=print`; the menu and lobby carry `data-look` from
-the saved look. The map editor (`print-editor.css`) and the replay shelf
-(`print-replays.css`) wear it too, from the same `data-look`. Every screen
-takes the look's materials from `print-tokens.css`, loaded once from each
-screen's script, never with `@import`, so that a copy loaded later cannot
-undo what a screen says of its own (the menu's vermilion chosen, its indigo
-plates); the match, the editor and the shelf take its paper inks too. Their boxes measure what
-they do in the floating look: what is read there keeps its face, since it
-sizes their keys, and only titles and section labels take the print's.
+The start menu, its pages and the lobby have one look (`menu-slate.css`
+over `menu.css`), which is the print's start screen in the slate's inks
+(Erik, 2026-12-15: "Take the existing print look start screen and make it
+fit with the slate theme. I want that to be the only start screen"): a sheet
+of washi down the left in a slate frame, its words in slate ink, what is
+pressed ruled in ink with scooped corners, vermilion for what is chosen and
+for the rules, and the lit village clear beside it. Round the page is an ink
+edge with a pale line inside it, as round a panel of the HUD. Its frames are
+in `src/ui/art/slate`.
 
 ## The build fan
 
 The build menu is a fan in the screen's lower left corner (`src/ui/BuildFan.tsx`,
-`src/ui/fan/`), the same in every look and on every screen (Erik, 2026-12-15:
+`src/ui/fan/`), the same on every screen (Erik, 2026-12-15:
 "implement this now", after a prototype worked over in many rounds).
 
 - A vermilion seal with a hammer sits on the corner, 8px in. It opens a ring
@@ -254,7 +258,7 @@ The build menu is a fan in the screen's lower left corner (`src/ui/BuildFan.tsx`
 
 ## The minimap
 
-The minimap's face is round, in every look (Erik, 2026-12-15: "Now do the
+The minimap's face is round (Erik, 2026-12-15: "Now do the
 minimap from this", of a mock-up with a round one). The map is still a square
 that turns with the camera. A square that turns sweeps the circle through its
 corners, so the map is drawn with its diagonal as the face's diameter
@@ -270,7 +274,7 @@ the chosen overlay is vermilion. The colours are the build fan's.
 
 ## The top bar
 
-The top bar is the same in every look, after the build fan and the minimap
+The top bar is a slate, after the build fan and the minimap
 (`src/ui/TopBar.tsx`, the "Top bar" section of `hud.css`; Erik, 2026-12-15,
 from the slate mock-up). Its sizes are the HUD's own pixels, before
 `--scale`.
@@ -304,7 +308,7 @@ from the slate mock-up). Its sizes are the HUD's own pixels, before
 
 ## What is selected
 
-The panel for a selected building is one slate in every look
+The panel for a selected building is one slate
 (`src/ui/buildingPanel.css`; Erik, 2026-12-15: "Do the selected building
 slate look too"), after the top bar.
 
@@ -322,12 +326,12 @@ slate look too"), after the top bar.
   under the pointer. A market's open side is vermilion.
 - Its inks are the theme's tokens, set again on the panel, so that what it
   holds takes them without rules of its own. The sheet is loaded after the
-  looks' sheets and names the panel as closely as their rules, so that it
+  look's sheet and names the panel as closely as their rules, so that it
   wins by coming later.
 
 ## The people selected and their orders
 
-What is drawn for the people selected is a slate too, the same in every look
+What is drawn for the people selected is a slate too
 (`UnitPanel` and `Orders` in `src/ui/Hud.tsx`, the "The people selected"
 and "The orders" sections of `hud.css`; Erik, 2026-12-15, from the slate mock-up).
 

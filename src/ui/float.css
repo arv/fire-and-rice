@@ -3,7 +3,7 @@
  * them, over a shade at the foot of the screen. One face throughout, Fira
  * Sans Condensed. The top bar, the build fan, the minimap, the people
  * selected and their orders, the army and the groups (hud.css) and the
- * selected building (buildingPanel.css) are slates, the same in every look.
+ * selected building (buildingPanel.css) are slates.
  *
  * Loaded after hud.css, whose boards and frames it takes away: hud.css
  * lays the HUD out, this says how it looks. */
