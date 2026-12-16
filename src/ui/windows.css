@@ -10,7 +10,7 @@
   height: min(640px, calc(100vh - 90px));
   padding: 0;
   color: var(--ink);
-  /* Solid lacquer: a window is read for a while. */
+  /* Solid slate: a window is read for a while. */
   --lacquer: var(--lacquer-solid);
 
   &:popover-open {
@@ -25,11 +25,6 @@
     gap: 12px;
     padding: 8px 8px 8px 14px;
     border-bottom: 1px solid var(--line);
-    /* Faint waves, rising out of the lacquer towards the close button and
-     * clear of the title. */
-    background:
-      linear-gradient(90deg, var(--lacquer-solid) 35%, transparent 80%),
-      var(--seigaiha) 0 0 / 24px 12px;
   }
 
   h2 {

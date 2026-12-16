@@ -8,7 +8,12 @@ describe('parseSettings', () => {
   });
 
   it('drops a look, which was once chosen here', () => {
-    const held = {showFps: true, look: 'print', captureMouse: true};
+    const held = {
+      showFps: true,
+      look: 'print',
+      captureMouse: true,
+      shareReplays: true,
+    };
     expect(parseSettings(JSON.stringify(held))).toEqual({
       showFps: true,
       captureMouse: true,

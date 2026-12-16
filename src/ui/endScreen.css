@@ -4,8 +4,6 @@
   max-width: min(460px, calc(100vw - 32px));
   padding: 18px 22px;
   color: var(--ink);
-  /* Solid lacquer: a dialog is read. */
-  --lacquer: var(--lacquer-solid);
   pointer-events: auto;
 
   &::backdrop {
@@ -39,7 +37,7 @@
 
   button.primary {
     background: var(--sealed);
-    border-color: var(--gilt);
+    border-color: var(--paper-ink);
     color: var(--on-accent);
   }
 
@@ -184,9 +182,8 @@
   font-weight: bold;
 }
 
-/* A mission's orders hang as a scroll: paper in the brocade mount, with a
- * door's painting (uiArt.ts) washed out behind the words so that the
- * faintest of them keeps its contrast. */
+/* A mission's orders: paper, with a door's painting (uiArt.ts) washed out
+ * behind the words so that the faintest of them keeps its contrast. */
 .hud dialog.briefing {
   max-width: min(520px, calc(100vw - 32px));
 
@@ -195,7 +192,6 @@
       linear-gradient(90deg, rgb(236 223 194 / 0.94), rgb(236 223 194 / 0.88)),
       var(--art-fusuma, none) right top / cover,
       var(--paper);
-    border-image: var(--mount);
   }
 
   .objectives small {
