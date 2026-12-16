@@ -19,7 +19,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   pointer-events: auto;
-  /* Room for the cards' torn edges, which hang outside them. */
+  /* Room for the cards' shadows. */
   padding: 4px;
 
   &:empty {
@@ -30,7 +30,7 @@
 .hud .news .offer {
   max-width: 340px;
   padding: 10px 12px;
-  /* Ruled round in vermilion, inside the torn edge. */
+  /* Ruled round in vermilion, inside the ink rule. */
   border-width: 2px;
   box-shadow:
     inset 0 0 0 2px var(--accent),

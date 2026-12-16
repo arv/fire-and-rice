@@ -11,7 +11,7 @@
 
 /* A notice is written on paper (theme.css), its tone in the band at its
  * left edge and in its icon. The band is the fold's: the card's own border
- * is the paper's torn edge. */
+ * is the paper's ink rule. */
 .hud .news .alerts .alert {
   /* One row that a gone card's place folds to nothing (below). */
   display: grid;
@@ -42,7 +42,7 @@
   }
 
   &.warn {
-    /* The band in the gold of the lacquer's warnings; the icon in ink. */
+    /* The band in the gold of the slate's warnings; the icon in ink. */
     --band: var(--gold);
 
     .go > .icon {

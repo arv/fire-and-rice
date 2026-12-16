@@ -1,7 +1,8 @@
 /* The HUD floats over the map: no bars and no sheets. A building in hand
  * lies on the map, as cream words and icons with a dark edge painted under
- * them, over a shade at the foot of the screen. One face throughout, Fira
- * Sans Condensed. The top bar, the build fan, the minimap, the people
+ * them, over a shade at the foot of the screen. Fira Sans Condensed for
+ * what is read; a window's or a dialog's title in the serif, as the
+ * selected building's name is. The top bar, the build fan, the minimap, the people
  * selected and their orders, the army and the groups (hud.css) and the
  * selected building (buildingPanel.css) are slates.
  *
@@ -12,9 +13,6 @@
   --float-gold: #f0c36a;
   --float-edge: #120b06;
   --float-warn: #ff9a6a;
-  /* One face for names and for everything read. */
-  --display: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
-  --text: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
 
   /* The shade is behind every child (z-index -1 in its own stacking
      context), and takes no pointer. */
@@ -36,7 +34,7 @@
     );
   }
 
-  /* A name or a title is set in the same face, at its own weight. */
+  /* A name or a title is set at the serif's heaviest. */
   :is(h1, h2, .place) {
     font-weight: 800;
     letter-spacing: 0;
@@ -47,7 +45,7 @@
  * Cream, with a dark edge painted under the letters and a soft shadow, so
  * that they read on snow, grass and dusk alike. An icon gets the same edge
  * from a wider copy of its own lines drawn under them (icons.tsx). What
- * opens from here on paper or lacquer (a tooltip) is written as it always
+ * opens from here on paper or slate (a tooltip) is written as it always
  * was. */
 .hud .placing {
   color: var(--float-ink);
@@ -99,7 +97,7 @@
 }
 
 /* ——— Placing a building ———
- * What is in hand and how it goes down, as words on the map: no lacquer. Rotate is its icon and word, and its key a gold
+ * What is in hand and how it goes down, as words on the map: no slate. Rotate is its icon and word, and its key a gold
  * letter, not a cap (where there is no keyboard the key goes: hud.css). The
  * line under it is the same, smaller; a refusal takes its place. */
 .hud .placing.panel {

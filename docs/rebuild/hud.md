@@ -1,44 +1,30 @@
 # The interface's look
 
 Every screen (the match, the start menu, the map editor, the replay list)
-wears one look: a sculpted game
-interface in the materials of the period, after Erik's "more game like UI and
+wears one look, slate (One look, below), after Erik's "more game like UI and
 less finance app... more like battle realms / northgard / warcraft"
 (2026-12-04). The tokens and what the screens share are in
 `src/ui/theme.css`; restyle through them, not per panel.
 
 | Material | Job | Tokens and classes |
 |---|---|---|
-| Black lacquer | Every panel: dark, so it holds over snow, grass and dusk alike | `--lacquer` (a little see-through), `--lacquer-solid` (windows and dialogs, which are read for a while), `--gloss`, `--speck`, `--well` (a hollow cut into it: figures, fields, slots, gauges), `--edge`, `--line` |
-| Gilt | Titles (`--title`), section heads, the fittings on the frames. Small cards have a gilt hairline only | `--brass`, `--gilt` |
-| Cedar | What is picked up or pressed: buttons, keys | `--board`, `--board-lit` (under the pointer), `--grain`, `--raised` |
-| Washi paper | What is written to the player: tooltips, notices, a mission's orders, a rival's offer. The rule redefines `--ink`, `--faint`, `--warn`, `--good`, `--board` and the rest on paper, so what lies on it is inked. Its edge is torn, not ruled (`--deckle`) | `--paper`, `--fibre`, `--paper-ink`, `--paper-faint`, `--paper-warn`, `--paper-danger`, `--paper-good`, `--paper-line`, `--deckle` |
+| Slate | Every panel over the map: dark, so it holds over snow, grass and dusk alike. Slate `#2b3547`, a 3px ink edge `#161b26`, a pale line inside it; pale words `#f3e8c8` | `--slate`, `--slate-lit`, `--slate-dark`, `--slate-ink`, `--slate-line`, `--slate-hair`; `--slate-edge` and `--slate-inset` for a rule that takes the edge alone. The slate rule in `hud.css` and `.hud .panel` wear them |
+| Lit slate | What is pressed: buttons, keys. A hairline round it, the pale line under the pointer | `--board`, `--board-lit`, `--raised` |
+| Washi paper | What is written to the player, and what the match asks: tooltips, notices, a mission's orders, a rival's offer, the question before a surrender, the end of the match. Ink text, ruled in ink (`--ruled`), its corners scooped (`corner-shape: scoop`). The rule redefines `--ink`, `--faint`, `--warn`, `--good`, `--board` and the rest on paper, so what lies on it is inked | `--paper`, `--fibre`, `--paper-ink`, `--paper-soft`, `--paper-faint`, `--paper-warn`, `--paper-danger`, `--paper-good`, `--paper-line` |
+
+The tokens the panels wore before slate keep their names (`--lacquer`,
+`--lacquer-solid`, `--gloss`, `--speck`, `--board`, `--sealed`, `--brass`,
+`--gilt`, `--well`, `--line`, `--edge`) and now hold slate's values, so that
+nothing that still names them shows brown or gilt. The lacquer frame
+(`--frame`), the brocade mount (`--mount`), the torn edge of paper
+(`--deckle`), the cedar's grain (`--grain`) and the seigaiha in window heads
+(`--seigaiha`) are gone, with their drawings.
 
 ## What is drawn
 
-Frames and edges are border images: SVG files in `src/ui/art`, one unit to
-the pixel, each wrapped in a token that is a whole `border-image` value
-(`border-image: var(--frame)`). They hang over and outside the edge of what
-wears them, so they take no room and move nothing. Two things follow:
-
-- `border` (the shorthand) resets `border-image`. Set it before the image, or
-  set widths only. This is what took the torn edge off the tooltip at first.
-- What hangs outside is cut off by a scrolling or clipping parent. The news
-  column and the offers' stack keep 4px of padding (and as much negative
-  margin) for it.
-- Two sheets of paper in a stack each hang their torn edge into the room
-  between them. Under 8px the edges overlap and the two read as one sheet;
-  stacks keep `--sheets` (10px).
-
 | Token | Worn by | What it is |
 |---|---|---|
-| `--frame` | The panels over the map that are not slates (the top bar, the build fan, the minimap, what is selected, the orders, the army and the groups are), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
-| `--mount` | What lies over everything: windows, dialogs, the policy sheet | The same, with a band of indigo brocade in shippo (the seven treasures) between gilt lines. All 14px hang outside, so nothing inside can cover it |
-| `--deckle` | Paper | The torn edge of a handmade sheet. `deckle.svg` was drawn by a throwaway script, not by hand: every side is the same ragged line, turned, starting and ending at one depth so that the sides tile. The rim is one flat colour and the sheet is not, so the rim stops at the sheet's box and thins to nothing over the 2px inside it: no line where they meet. The paper's `background-origin` is `border-box` for the same reason |
-| `--brush` | A building's name (under it), a section's head (beside it) | A rule drawn with a brush: pressed down at the left, lifted as it goes |
-
-The brocade's indigo is the cloth of the banners by the headquarters; the
-start menu's banner (nobori) is the same cloth.
+| `--brush` | A building's name (under it), a section's head (beside it), the settings' title | A rule drawn with a brush: pressed down at the left, lifted as it goes |
 
 Three things are cut from the art pack's own textures, so that the interface
 is made of what the valley is made of. `python3 tools/art/cutUi.py` cuts them
@@ -51,27 +37,32 @@ what shows until the file is here, and for good if it never comes.
 |---|---|---|---|
 | `--art-washi` | Paper | The creases of a paper window, laid on `--paper`: the sheet's colour is the token's, and no crease goes more than 6 below it | Drawn fibre (`--fibre`) |
 | `--art-crests` | A seat's mark (`Crest.tsx`) wherever a player is named | The seats' family crests, as their banners fly them, on a disc of the seat's colour | The disc alone |
-| `--art-fusuma` | A mission's orders | A sliding door's painting of maple and iris, under a wash of paper (94% to 88%), in the brocade mount: a hanging scroll | Plain paper |
+| `--art-fusuma` | A mission's orders | A sliding door's painting of maple and iris, under a wash of paper (94% to 88%) | Plain paper |
 
-Paper's inks are not far over 4.5:1 on the flat token (5.5 to 5.9, less at a
-sheet's foot), so what lies under them has little room. `src/ui/uiArt.test.ts`
-measures every pixel of the paper and of the painting under its wash against
-every ink, and fails under 4.5:1. The texture as it comes from the pack fails
-it (3.5); so does the painting under a wash of 87%.
+Paper's inks are not far over 4.5:1 on the flat token (5.4 to 11.8, less at
+a sheet's foot), so what lies under them has little room.
+`src/ui/uiArt.test.ts` measures every pixel of the paper and of the painting
+under its wash against every ink, and fails under 4.5:1. The texture as it
+comes from the pack fails it (3.5); so does the painting under a wash of 87%,
+and so does the slate spec's faint ink `#5a6478` (4.5): paper's faint is
+`#4a5366`.
 
 **Vermilion** (`--sealed`, with `--on-accent` for words on it) marks what is
 chosen, as a seal does: a pressed button, the open tab, the one to press in a
-dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
+dialog; it is the only accent, and words on it are `#fbecd4`. **Gold**
+(`--gold`, the default `--warn`) is a warning on slate;
 **leaf** (`--leaf`, the default `--good`) is what goes well.
 
-- **Type.** Lilita One (`--display`) for a name or a title; Nunito (`--text`)
-  for everything read or counted. Nunito's figures are all one width; Lilita's
-  are not, so never set a changing number in it.
-- Corners are nearly square (`--radius`). Round only what is round: the season
+- **Type.** Shippori Mincho B1 (`--display`, `--serif`) for a name or a
+  title, a window's and a dialog's too; Fira Sans Condensed (`--text`) for
+  everything read or counted, and in capitals for a label. Fira's figures
+  are all one width (`tabular-nums`); the serif's are not, so never set a
+  changing number in it. Lilita One and Nunito are no longer used by any
+  screen; their files and `@font-face` are still there.
+- A key's corners are nearly square (`--radius`); a slate's are rounded
+  (9px), paper's scooped. Round only what is round besides: the season
   crest, a medal, the well behind a figure.
-- Pattern is seigaiha (`--seigaiha`), faint, in window headers, and only
-  where nothing small is written over it. Cedar's grain is kept quiet for the
-  same reason.
+- No pattern on a panel: slate is flat.
 - A seal (`Seal.tsx`) sets a word in Japanese beside a heading that says the
   same in English: 配分 Distribution, 帳 Statistics, 法度 Policies, 勝
   Victory, 敗 Defeat. The game's name, 火米, is written down a war banner
@@ -86,9 +77,10 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
   and add its code point to the range:
   `pyftsubset YujiBoku-Regular.ttf --text="火米配分帳法度勝敗" --flavor=woff2 --output-file=public/fonts/yuji-boku-seals.woff2`
   (fonttools and brotli, from pip).
-- Text is 4.5:1 or better on its ground: ink on lacquer 15:1, faint on lacquer
-  9:1, faint on a cedar board 5.1:1 (4.5:1 lit), ink on paper 12:1, faint on
-  paper 5.9:1, words on vermilion 5.4:1, a sign on its medal 5.9:1.
+- Text is 4.5:1 or better on its ground: pale on slate 10.1:1, faint on
+  slate 6.5:1, faint on a key 4.9:1 (4.5:1 lit), gold on slate 8.7:1, ink on
+  paper 11.8:1, faint on paper 5.9:1, words on vermilion 4.7:1, a sign on
+  its medal 5.9:1.
 - The restyles that dressed the panels (the materials, then the drawn frames,
   paper and brush) moved no control and changed no size: the panels measure
   what they did (the army strip is half a pixel wider). The start menu's
@@ -103,6 +95,9 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
   cedar buttons, wells for fields) until they went to slate: One look,
   below. Space Grotesk is no longer used by any screen;
   its files and `@font-face` are still there.
+- Going to slate moved a window, Menu's list and the account's dialogs by
+  2px a side (a 3px ink edge where the lacquer had 1px), and paper by half a
+  pixel (a 1.5px rule where the torn edge kept 1px).
 - The phone layout is looked after again (Erik, 2026-12-05: "Now do the
   HUD/UI", then "scale down/redo the whole UI for mobile. Stay with
   something minimal"), by two attributes on `.hud` that `src/ui/screen.ts`
@@ -197,6 +192,15 @@ names, so nothing of the lacquer shows:
 - The replay shelf (`src/areas/replays/styles.ts`): the guide's slate bar
   for a head; each replay is a slate, a quit one darker; Refresh is a key
   of lit slate and Watch a block of vermilion.
+- The rest of the match (2026-12-16): the base theme's tokens hold slate's
+  values, so every panel that was lacquer is a slate. The windows from the
+  top bar (distribution, statistics, policies), Menu's list and the watch
+  panel are slates with the serif for a title; a key is lit slate, what is
+  chosen vermilion. What the match asks or tells (the question before a
+  surrender, the end of the match, a mission's orders, notices, a rival's
+  offer, tooltips) is washi ruled in ink, scooped at the corners, as the
+  editor's question and the guide's cards are. The editor and the replay
+  shelf read and count in Fira Sans Condensed, as the match does.
 
 There were two, Floating and Woodblock print, chosen under Interface in the
 settings. The print drew the view in flat shaders and the HUD, the editor,

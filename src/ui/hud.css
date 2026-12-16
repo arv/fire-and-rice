@@ -1,14 +1,13 @@
-/* The match's interface. Its materials are tokens (theme.css): lacquer
- * frames, cedar to press, paper to read, vermilion for what is chosen.
+/* The match's interface. Its materials are tokens (theme.css): slate for
+ * panels and keys, paper to read, vermilion for what is chosen.
  * #ui takes no pointer events; every panel opts in. */
 .hud {
   --gap: 8px;
   /* How tall and wide the minimap stands on the bottom edge, less on a short
      window. */
   --dock: clamp(170px, 34vh, 218px);
-  /* What sheets of paper in a stack keep between them: the 4px that each
-     one's torn edge hangs out (--deckle), and a little ground to tell them
-     apart by. */
+  /* What sheets of paper in a stack keep between them: room for each
+     one's shadow, and a little ground to tell them apart by. */
   --sheets: 10px;
 
   /* The HUD's own scale, on top of the window's (--ui-scale, index.html):
@@ -47,7 +46,7 @@
   font-weight: 600;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  /* Scrollbars in the lacquer's own colours, not the browser's white. */
+  /* Scrollbars in the slate's own colours, not the browser's white. */
   scrollbar-color: var(--line) transparent;
 
   strong,
@@ -62,24 +61,26 @@
   --scale: 1;
 }
 
-/* Lacquer. A small card has a gilt hairline inside its black edge. */
+/* A panel is a slate, as the top bar's are (below): slate, an ink edge, a
+ * pale line inside it. A window, Menu's list and the rest that are not
+ * named in the slate rule take it from here; paper (theme.css) and the
+ * slate rule say otherwise for what they name. */
 .hud .panel {
   pointer-events: auto;
-  background: var(--gloss), var(--speck), var(--lacquer);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
+  background: var(--lacquer);
+  border: var(--slate-edge);
+  border-radius: 9px;
   box-shadow:
-    inset 0 0 0 1px rgb(184 147 90 / 0.4),
-    0 5px 16px rgb(0 0 0 / 0.5);
+    var(--slate-inset),
+    0 3px 5px rgb(0 0 0 / 0.5);
 }
 
-/* What lies over everything is mounted: brocade in a lacquer frame with
- * gilt corner fittings, drawn over and outside the panel's edge as a border
- * image, which takes no room. */
-.hud :is(.window, dialog),
+/* What lies over everything casts a deeper shadow. */
+.hud .window,
 .hud .policy-sheet.panel {
-  border-image: var(--mount);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
+  box-shadow:
+    var(--slate-inset),
+    0 6px 20px rgb(0 0 0 / 0.55);
 }
 
 .hud .icon {
@@ -691,7 +692,7 @@
   align-items: flex-start;
   gap: var(--sheets);
   overflow: hidden;
-  /* Room for the paper cards' torn edges, which hang outside them. */
+  /* Room for the paper cards' shadows, which hang outside them. */
   margin: -4px;
   padding: 4px;
   /* The offers of submission are laid over it (submission.css). */
@@ -774,9 +775,9 @@
   }
 
   &.warn {
-    background: linear-gradient(#5a3f18, #453010);
-    color: #ffdfa6;
-    box-shadow: inset 0 1px 0 rgb(255 224 176 / 0.2);
+    background: rgb(255 154 106 / 0.14);
+    color: var(--slate-warn);
+    box-shadow: none;
   }
 
   &.idle {

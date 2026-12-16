@@ -1,112 +1,105 @@
 /* The look every screen shares: the match, the start menu, the map editor
- * and the replay list (docs/rebuild/hud.md). What things are made of, as
- * tokens.
+ * and the replay list (docs/rebuild/hud.md, "One look"). What things are
+ * made of, as tokens.
  *
- * - Black lacquer is every panel. The big ones stand in a red lacquer
- *   frame with a gilt fitting on each corner, and what lies over
- *   everything is mounted in brocade.
- * - Cedar is what is picked up or pressed: buttons, keys.
- * - Washi paper is what is written to the player, in ink.
- * - Vermilion is what is chosen, as a seal is.
+ * - Slate is every panel over the map: a 3px ink edge with a pale line
+ *   inside it (the slate rule, hud.css).
+ * - A key is lit slate; what is chosen, and the one thing to press, is a
+ *   block of vermilion, the only accent.
+ * - Washi paper is what is written to the player, in ink, ruled in ink with
+ *   its corners scooped.
+ *
+ * The tokens keep the names of the materials they once were (lacquer,
+ * cedar, gilt), so that what still names them reads slate.
  */
 :root {
-  --ink: #f6ecd4;
-  --faint: #c2b596;
-  --title: #f3dfae;
-  --lacquer: rgb(27 19 14 / 0.95);
-  --lacquer-solid: #1b130e;
-  --well: rgb(0 0 0 / 0.36);
-  --raised: #3a2a1e;
-  --line: #56422f;
-  --edge: #0a0706;
-  --brass: #b8935a;
-  --gilt: #e9cf8e;
-  --accent: #b9412a;
-  --on-accent: #fff6e8;
-  --gold: #efb850;
+  --ink: #f3e8c8;
+  --faint: #b6bcc8;
+  --title: #f8edcb;
+  --slate: #2b3547;
+  --slate-lit: #3a4760;
+  --slate-dark: #252d3c;
+  --slate-ink: #161b26;
+  --slate-line: rgb(239 227 203 / 0.85);
+  --slate-hair: rgb(239 227 203 / 0.22);
+  --lacquer: rgb(43 53 71 / 0.97);
+  --lacquer-solid: #2b3547;
+  --well: rgb(22 27 38 / 0.5);
+  --raised: #3a4760;
+  --line: var(--slate-hair);
+  --edge: var(--slate-ink);
+  --brass: var(--slate-line);
+  --gilt: var(--slate-line);
+  --accent: #b4472a;
+  --on-accent: #fbecd4;
+  --gold: #ffd27a;
   --leaf: #9cc470;
   --warn: var(--gold);
   --good: var(--leaf);
   --paper: #ecdfc2;
-  --paper-ink: #2b2119;
-  --paper-faint: #5f5040;
-  --paper-line: #b9a37a;
-  --paper-warn: #7d4a00;
+  --paper-ink: #1d2433;
+  --paper-soft: #39435a;
+  --paper-faint: #4a5366;
+  --paper-line: rgb(29 36 51 / 0.3);
+  --paper-warn: #8a3a12;
   --paper-danger: #9c2f1c;
   --paper-good: #3a6126;
   --radius: 3px;
 
-  /* Lilita One for what is a name or a title; Nunito for everything read
-   * or counted (its figures are all one width). Both are in public/fonts. */
-  --display: 'Lilita One', 'Nunito', system-ui, sans-serif;
-  --text: 'Nunito', 'Space Grotesk', system-ui, sans-serif;
+  /* Shippori Mincho B1 for what is a name or a title; Fira Sans Condensed
+   * for everything read or counted, and in capitals for a label. Both are
+   * in public/fonts. */
+  --serif: 'Shippori Mincho B1', Georgia, serif;
+  --display: var(--serif);
+  --text: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
   /* Japanese, written with a brush: Yuji Boku holds the seals' words
    * (index.html), and a system Mincho stands in for any other. */
   --brushed:
     'Yuji Boku', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP',
     'Noto Serif CJK JP', serif;
 
-  /* What is drawn rather than set: border images (src/ui/art), each a whole
-   * `border-image` value. They hang over and outside the edge of what wears
-   * them, so they take no room.
-   * - The frame of a panel over the map: a lacquer bar with a gilt fitting
-   *   on each corner.
-   * - The mount of what lies over everything (a window, a dialog, a sheet):
-   *   the same with a band of brocade in it.
-   * - The torn edge of a sheet of washi. */
-  --frame: url('./art/frame.svg') 26 / 26px / 3px stretch;
-  --mount: url('./art/mount.svg') 34 / 34px / 14px round;
-  --deckle: url('./art/deckle.svg') 8 / 8px / 4px round;
-  --speck: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .72 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
-  --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .42' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 -.15'/%3E%3C/filter%3E%3Crect width='200' height='64' filter='url(%23n)'/%3E%3C/svg%3E");
-  /* Seigaiha, the waves, for a strip with nothing small written on it. */
-  --seigaiha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' fill='none' stroke='%23b8935a' stroke-opacity='.2'%3E%3Cg id='w'%3E%3Ccircle cx='12' cy='12' r='11'/%3E%3Ccircle cx='12' cy='12' r='7.5'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3C/g%3E%3Cuse href='%23w' x='-12' y='-6'/%3E%3Cuse href='%23w' x='12' y='-6'/%3E%3C/svg%3E");
+  /* The slate's edge, for what does not take the slate rule whole. */
+  --slate-edge: 3px solid var(--slate-ink);
+  --slate-inset: inset 0 0 0 1.5px var(--slate-line);
+  /* Paper is ruled in ink. */
+  --ruled: 1.5px solid var(--paper-ink);
 
-  /* Lacquer: light from above, dark at the foot, a little dust in it. */
-  --gloss: linear-gradient(
-    rgb(255 226 180 / 0.11),
-    rgb(255 226 180 / 0.02) 30%,
-    transparent 60%,
-    rgb(0 0 0 / 0.24)
-  );
-  /* Cedar, for a thing that is pressed: a lit upper edge, the grain, and
-   * the board. */
-  --board:
-    linear-gradient(rgb(255 224 176 / 0.28) 0 1px, transparent 1px 100%),
-    var(--grain), linear-gradient(#523b29, #35251a);
-  --board-lit:
-    linear-gradient(rgb(255 224 176 / 0.4) 0 1px, transparent 1px 100%),
-    var(--grain), linear-gradient(#5b4330, #3c2a1d);
-  /* The same thing chosen: vermilion lacquer, pressed in. */
-  --sealed:
-    linear-gradient(rgb(0 0 0 / 0.28), transparent 4px),
-    linear-gradient(#b33f28, #93301d);
+  --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  /* What the lacquer and the cedar were, as slate: a panel is flat, a key
+   * lit slate in a hairline, and what is chosen a block of vermilion. */
+  --gloss: linear-gradient(transparent, transparent);
+  --speck: linear-gradient(transparent, transparent);
+  --board: linear-gradient(var(--slate-lit), var(--slate-lit));
+  --board-lit: linear-gradient(#3f4c69, #3f4c69);
+  --sealed: linear-gradient(var(--accent), var(--accent));
 }
 
 /* ——— What the match, the menu and the editor all wear ——— */
 
-/* Washi: what is written to the player, in ink. The tokens are redefined
- * on it, so that what lies on paper (buttons, keys, faint words) is inked
- * too. Notices, a mission's orders, a rival's offer; and the tooltip on
- * every screen, the editor's and the replays' too. */
+/* Washi: what is written to the player, in ink, ruled in ink, its corners
+ * scooped. The tokens are redefined on it, so that what lies on paper
+ * (keys, faint words) is inked too. Notices, a mission's orders, a rival's
+ * offer, the questions the match asks and its end; and the tooltip on every
+ * screen, the editor's and the replays' too. */
 :is(.hud, .menu, .editor)
-  :is(.paper, .news .alert, .news .mission, .news .offer),
+  :is(.paper, .news .alert, .news .mission, .news .offer, dialog.panel),
 .tip {
   --ink: var(--paper-ink);
   --faint: var(--paper-faint);
   --title: var(--paper-ink);
   --warn: var(--paper-warn);
   --good: var(--paper-good);
-  --raised: #dccdaa;
-  --well: rgb(90 60 20 / 0.12);
+  --raised: rgb(29 36 51 / 0.08);
+  --well: rgb(29 36 51 / 0.07);
   --line: var(--paper-line);
-  --board:
-    linear-gradient(rgb(255 255 255 / 0.6) 0 1px, transparent 1px 100%),
-    linear-gradient(#f4ead1, #d9caa5);
-  --board-lit:
-    linear-gradient(rgb(255 255 255 / 0.8) 0 1px, transparent 1px 100%),
-    linear-gradient(#fbf3de, #e3d5b2);
+  --edge: var(--paper-ink);
+  /* A key on paper is the paper itself in an ink rule; under the pointer,
+     a shade darker. What is chosen stays vermilion. */
+  --board: linear-gradient(rgb(255 250 236 / 0.4), rgb(255 250 236 / 0.4));
+  --board-lit: linear-gradient(rgb(29 36 51 / 0.1), rgb(29 36 51 / 0.1));
+  --brass: var(--paper-ink);
+  --gilt: var(--paper-ink);
 
   color: var(--ink);
   background:
@@ -119,20 +112,15 @@
     var(--art-washi, none) center / 100% 100%,
     var(--fibre),
     var(--paper);
-  /* The light and the creases run to the sheet's very edge, where the torn
-   * edge thins out over them; from the padding's edge they would start
-   * again in the border. */
   background-origin: border-box;
-  /* A torn edge, not a ruled one: the border keeps its room and is not
-   * drawn. (`border` resets `border-image`, so it comes first, and a rule
-   * after this one sets widths only.) */
-  border: 1px solid transparent;
-  border-image: var(--deckle);
-  border-radius: 0;
+  border: var(--ruled);
+  border-image: none;
+  border-radius: 9px;
+  corner-shape: scoop;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.45);
+  text-shadow: none;
 
   button {
-    border-color: #6d5a3e;
     text-shadow: none;
   }
 
@@ -159,11 +147,10 @@
   box-shadow: inset 0 0 0 1px rgb(255 246 232 / 0.35);
 }
 
-/* A name or a title: the display face, gilt on lacquer and ink on paper.
- * Lilita One has one weight. */
+/* A name or a title: the serif, pale on slate and ink on paper. */
 :is(.hud, .menu, .editor) :is(h1, h2, .place) {
   font-family: var(--display);
-  font-weight: 400;
+  font-weight: 800;
   letter-spacing: 0.02em;
   color: var(--title);
 }
@@ -212,8 +199,9 @@
   cursor: inherit;
 }
 
-/* A button is a cedar board: lit along its upper edge, lighter under the
- * pointer, and set down a hair while it is held. */
+/* A button is a key: lit slate in a hairline (on paper, the paper in an
+ * ink rule), lighter under the pointer, and set down a hair while it is
+ * held. */
 :is(.hud, .menu, .editor) button {
   display: inline-flex;
   align-items: center;
@@ -223,9 +211,9 @@
   font-weight: 700;
   color: inherit;
   background: var(--board);
-  border: 1px solid var(--edge);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  text-shadow: 0 1px 1px rgb(0 0 0 / 0.55);
+  text-shadow: none;
   cursor: var(--cur-pointer, pointer);
 }
 
@@ -257,7 +245,7 @@
   outline-offset: 1px;
 }
 
-/* Chosen: vermilion lacquer with a gilt edge, pressed in. */
+/* Chosen: a block of vermilion, its edge the pale line (on paper, ink). */
 :is(.hud, .menu, .editor) button[aria-pressed='true'] {
   background: var(--sealed);
   border-color: var(--gilt);
@@ -284,9 +272,7 @@
   font-weight: 800;
   padding: 0 4px;
   background: var(--raised);
-  border: 1px solid var(--edge);
-  box-shadow:
-    inset 0 1px 0 rgb(255 224 176 / 0.25),
-    inset 0 -2px 0 rgb(0 0 0 / 0.35);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25);
   border-radius: var(--radius);
 }
