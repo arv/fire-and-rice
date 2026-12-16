@@ -850,6 +850,15 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
       <Show when={builds()}>
         <BuildFan />
       </Show>
+      {/* The army and the groups: under the top bar, clear of the open build
+          fan. A small screen keeps them on its bottom edge, under the
+          thumb. */}
+      <Show when={!compactScreen()}>
+        <div class="muster">
+          <ArmyPanel hooks={props.hooks} />
+          <Groups hooks={props.hooks} />
+        </div>
+      </Show>
       <div class="bottom">
         <Show when={props.hooks.watch}>
           {watch => <WatchPanel watch={watch()} />}
@@ -859,9 +868,13 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
           {/* On the screen's edge, under the thumb. */}
           <div class="edge">
             <Rail hooks={props.hooks} />
-            <ArmyPanel hooks={props.hooks} />
+            <Show when={compactScreen()}>
+              <ArmyPanel hooks={props.hooks} />
+            </Show>
           </div>
-          <Groups hooks={props.hooks} />
+          <Show when={compactScreen()}>
+            <Groups hooks={props.hooks} />
+          </Show>
         </div>
       </div>
       <Show when={selectedUnits().length > 0 && props.hooks.orders}>

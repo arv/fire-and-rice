@@ -358,15 +358,23 @@ and "The orders" sections of `hud.css`; Erik, 2026-12-15, from the slate mock-up
   selected, a hairline is followed by the abilities: Wall, Volley, Charge. Each
   ability keeps its place, dimmed, where none of its kind is selected. The
   powder left stands in the Volley key's corner. An armed order or a pressed
-  ability is vermilion. The full name and the key are in the tooltip, and a
-  small gold letter sits in the key's corner where there is a mouse.
+  ability is vermilion. The full name and the key are in the tooltip, and where
+  there is a mouse the key's letter is gold in the word itself (Erik,
+  2026-12-16: "the mnemonics should be on the text labels").
 - While an order waits for its click, what the click does is said over the
   slate, on the map with a shadow under it. The old line that always said
   "Right-click to send" is gone.
-- The army's keys on the bottom edge are one slate with a hairline between
-  keys. The groups are small slates, and the group selected is vermilion.
-  A finger's rail is a slate of 44px squares. Where the orders are up, the
-  army and the groups stop short of them and wrap upward instead. On a small
-  screen the orders stand on the same row, against the people selected at
-  the right rather than in the middle, so that they clear the army.
+- The army's keys are one slate with a hairline between keys. The groups
+  are small slates, and the group selected is vermilion. Both stand in a
+  row of their own under the top bar, at the left, where the open build fan
+  does not cover them (Erik, 2026-12-16: on the bottom edge "they get
+  covered by the build menu"). The row keeps its height while it is empty,
+  so the news under it does not move when the first soldier comes. A small
+  screen still has both on its bottom edge, under the thumb, and the open
+  fan covers them there.
+- A finger's rail is a slate of 44px squares on the bottom edge. Where the
+  orders are up, the rail and a placing hint stop short of them and wrap
+  upward instead. On a small screen the orders stand on the same row,
+  against the people selected at the right rather than in the middle, so
+  that they clear the army.
 - The build fan is unchanged: the mock-up's "← Build" key was not built.
