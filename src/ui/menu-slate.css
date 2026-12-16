@@ -276,17 +276,11 @@
     opacity: 0.85;
   }
 
-  /* A tooltip is a slip of the page's own washi, ruled in ink as a field
-     on the page is, with the shadow of a select's list. */
+  /* A tooltip is the match's own (theme.css): its washi, its rule and its
+     type, whatever it stands on here. */
   .tip {
-    --ink: var(--ink-on-paper);
-    --soft: var(--soft-on-paper);
-    --faint: var(--faint-on-paper);
-    color: var(--ink);
-    background: var(--page-paper);
-    border: 1.5px solid var(--ink-on-paper);
-    border-radius: 0;
-    box-shadow: 2px 3px 0 rgb(12 15 22 / 0.4);
+    --text: var(--plain);
+    --ruled: 1.5px solid var(--paper-ink);
   }
 
   .open-games {
