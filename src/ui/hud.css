@@ -561,6 +561,13 @@
   }
 }
 
+/* A mission without policies has no key on the figures: kept unseen, its
+ * room would be a blank end to the slate. The mission is the match's, so
+ * nothing moves while it is played. */
+.hud .topbar .stats > .policy.absent {
+  display: none;
+}
+
 @container topbar-figures (width < 718px) {
   .hud .topbar .stats > .policy {
     justify-content: center;
