@@ -312,7 +312,7 @@ from the slate mock-up). Its sizes are the HUD's own pixels, before
 
 ## What is selected
 
-The panel for a selected building is one slate in every look
+The panel for a selected building is one slate
 (`src/ui/buildingPanel.css`; Erik, 2026-12-15: "Do the selected building
 slate look too"), after the top bar.
 
@@ -330,7 +330,7 @@ slate look too"), after the top bar.
   under the pointer. A market's open side is vermilion.
 - Its inks are the theme's tokens, set again on the panel, so that what it
   holds takes them without rules of its own. The sheet is loaded after the
-  looks' sheets and names the panel as closely as their rules, so that it
+  look's sheet and names the panel as closely as their rules, so that it
   wins by coming later.
 
 ## The people selected and their orders

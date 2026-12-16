@@ -12,14 +12,11 @@
   z-index: 20;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: #140f0c;
   color: var(--ink);
   font-family: var(--text);
-  font-size: 15px;
   line-height: 1.55;
   user-select: text;
   -webkit-user-select: text;
-  scrollbar-color: var(--line) transparent;
   /* The page's side margins: wider where a notch or rounded corner cuts into
      that side, which a phone held sideways has on one side only. */
   --gutter-left: max(16px, env(safe-area-inset-left));
@@ -66,25 +63,16 @@
     gap: 8px 16px;
     padding: calc(10px + env(safe-area-inset-top)) var(--gutter-right) 10px
       var(--gutter-left);
-
-    & .nobori {
-      display: none;
-    }
     & .kicker {
       font-family: var(--display);
-      font-size: 20px;
       letter-spacing: 0.02em;
-      color: var(--title);
       white-space: nowrap;
-      text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
     }
     & .back {
       margin-left: auto;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      color: var(--gold);
-      font-size: 14px;
       font-weight: 700;
       white-space: nowrap;
       &:hover {
@@ -133,7 +121,6 @@
     flex-wrap: wrap;
     gap: 4px 14px;
     padding: 12px var(--gutter-right) 12px var(--gutter-left);
-    font-size: 14px;
     font-weight: 700;
     border-bottom: 1px solid var(--line);
 
@@ -142,15 +129,9 @@
     }
     & a {
       color: var(--faint);
-      &:hover {
-        color: var(--ink);
-      }
       &[aria-current='page'] {
         color: var(--gold);
       }
-    }
-    & .head {
-      color: var(--title);
     }
     /* On a phone the list is a strip of section names; the entries of a
        section are a click away on its own page. */
@@ -160,9 +141,7 @@
 
     @media (min-width: 860px) {
       position: sticky;
-      top: 60px;
       align-self: start;
-      max-height: calc(100dvh - 60px);
       overflow-y: auto;
       flex-direction: column;
       flex-wrap: nowrap;
@@ -189,17 +168,12 @@
         }
       }
       & a:not(.head) {
-        padding: 2px 0 2px 12px;
-        border-left: 2px solid transparent;
-        font-weight: 600;
         &[aria-current='page'] {
           border-left-color: var(--gold);
         }
       }
       & .head {
         font-family: var(--display);
-        font-weight: 400;
-        font-size: 16px;
         letter-spacing: 0.02em;
         margin-bottom: 4px;
       }
@@ -212,18 +186,10 @@
     margin: 0 0 60px;
     padding: 24px var(--gutter-right) 40px var(--gutter-left);
     color: var(--paper-ink);
-    background: var(--fibre), var(--paper);
-    box-shadow:
-      0 0 0 1px var(--edge),
-      0 8px 30px rgb(0 0 0 / 0.55);
     @media (min-width: 860px) {
       margin-top: 20px;
       padding: 32px 40px 48px;
-      border-radius: var(--radius);
     }
-
-    --faint: var(--paper-faint);
-    --line: var(--paper-line);
 
     & h1,
     & h2,
@@ -295,10 +261,8 @@
     & .kicker {
       margin: 0 0 4px;
       font-size: 13px;
-      font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: var(--paper-faint);
     }
     & .term {
       font-family: var(--text);
@@ -476,7 +440,6 @@
       background 0.12s;
     & strong {
       font-family: var(--display);
-      font-weight: 400;
       font-size: 17px;
       letter-spacing: 0.01em;
     }
