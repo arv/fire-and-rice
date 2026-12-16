@@ -440,9 +440,12 @@
     corner-shape: scoop;
     cursor: var(--cur-pointer, pointer);
 
+    /* The panels' keys turn their edge pale under the pointer; here it
+       stays ink. */
     &:hover {
       color: #fbecd4;
       background: var(--vermilion);
+      border-color: var(--ink);
     }
 
     &:focus-visible {
