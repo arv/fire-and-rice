@@ -1497,6 +1497,12 @@
     opacity: 0.8;
   }
 
+  /* Its key's letter, in gold where it stands in the word. */
+  .word > .key {
+    font-weight: inherit;
+    color: var(--slate-gold);
+  }
+
   &:hover {
     color: var(--slate-pale);
     background: var(--slate-lit);
@@ -1525,6 +1531,10 @@
 
   > kbd {
     color: #fbecd4;
+  }
+
+  .word > .key {
+    color: #ffe4a8;
   }
 }
 
@@ -2086,6 +2096,11 @@
      tooltips' caps go in tooltip.css. */
   .hud button:not(.group) > kbd {
     display: none;
+  }
+
+  /* An order's letter keeps its place and loses its gold. */
+  .hud .order-key .word > .key {
+    color: inherit;
   }
 }
 
