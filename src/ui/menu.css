@@ -136,55 +136,39 @@
     color: inherit;
   }
 
-  /* The browser's own select, in the menu's colours. Where it cannot be
-     styled yet, the list that opens is the system's. */
+  /* The browser's own select and the list it opens, laid out here and
+     drawn by the look (menu-slate.css). */
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+
   select {
+    align-items: center;
+    justify-content: space-between;
     cursor: var(--cur-pointer, pointer);
 
     &:disabled {
       cursor: var(--cur-default, default);
     }
+
+    &:open::picker-icon {
+      rotate: 180deg;
+    }
   }
 
-  @supports (appearance: base-select) {
-    select,
-    select::picker(select) {
-      appearance: base-select;
-    }
+  select::picker-icon {
+    font-size: 0.7em;
+  }
 
-    select {
-      align-items: center;
-      justify-content: space-between;
+  select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+  }
 
-      &:not(:disabled):hover {
-        border-color: var(--brass);
-      }
-
-      &:open::picker-icon {
-        rotate: 180deg;
-      }
-    }
-
-    select::picker-icon {
-      color: var(--brass);
-      font-size: 0.7em;
-    }
-
-    select::picker(select) {
-      margin-block: 4px;
-      padding: 4px;
-    }
-
-    option {
-      padding: 6px 8px;
-      border-radius: var(--radius);
-
-      &:hover,
-      &:focus-visible {
-        background: var(--raised);
-        outline: none;
-      }
-    }
+  option {
+    padding: 6px 8px;
+    outline: none;
   }
 
   button:disabled,

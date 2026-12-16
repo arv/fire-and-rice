@@ -46,6 +46,12 @@
     var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#e8d8ab, #dcc896);
   --sheet-lit:
     var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#f1e4bb, #e6d3a3);
+  /* The page's own sheet, and a select's list on it: the same washi, its
+     blotches faded, since on a sheet that large they would be all that is
+     seen. */
+  --page-paper:
+    linear-gradient(rgb(243 233 207 / 0.72)),
+    var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#f1e5c8, #e8d8b2);
   /* A plate is slate, cut with a pale line; what is chosen is vermilion;
      and a title is printed twice, the second time a hair out of register. */
   --plate:
@@ -226,16 +232,43 @@
     outline-color: var(--cream);
   }
 
-  select::picker(select) {
-    color: var(--cream);
-    background: var(--plate);
-    border: 1px solid var(--edge);
-    border-radius: 0;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  /* A select's list: a slate, as its field is a well in one. What is
+     chosen is a block of vermilion; what is under the pointer is lit. */
+  select::picker-icon {
+    color: currentcolor;
+    opacity: 0.7;
   }
 
-  option:checked {
-    color: var(--vermilion);
+  select:not(:disabled):hover {
+    border-color: var(--pale-line);
+  }
+
+  select::picker(select) {
+    --lit: rgb(239 227 203 / 0.14);
+    color: var(--cream);
+    background: #2b3547;
+    border: 2px solid #161b26;
+    border-radius: 0;
+    box-shadow:
+      inset 0 0 0 1px var(--pale-line),
+      0 3px 5px rgb(0 0 0 / 0.5);
+  }
+
+  option {
+    border-radius: 0;
+
+    &:is(:hover, :focus-visible) {
+      background: var(--lit);
+    }
+
+    &:checked {
+      color: var(--on-accent);
+      background: var(--vermilion);
+    }
+
+    &::checkmark {
+      color: inherit;
+    }
   }
 
   small,
@@ -297,12 +330,7 @@
       width: var(--sheet-width);
       border: 32px solid transparent;
       border-image: url('./art/slate/sheet.svg') 32 / var(--frame) / 0 stretch;
-      /* The washi of the cards, its blotches faded: on a sheet this large
-         they would be all that is seen. */
-      background:
-        linear-gradient(rgb(243 233 207 / 0.72)),
-        var(--fibre-washi) 0 0 / 720px 480px,
-        linear-gradient(#f1e5c8, #e8d8b2);
+      background: var(--page-paper);
       background-clip: border-box;
       box-shadow: 4px 0 14px rgb(12 15 22 / 0.35);
 
@@ -604,21 +632,28 @@
         select
       ) {
       color: var(--ink);
-      background: var(--well);
-      border: 1px solid var(--edge);
-      box-shadow: inset 0 1px 2px rgb(29 36 51 / 0.25);
+      background: rgb(29 36 51 / 0.06);
+      border: 1.5px solid var(--ink-on-paper);
+      box-shadow: none;
     }
 
     > .page :is(input, select):focus-visible {
       outline-color: var(--ink);
     }
 
-    /* A select's list is printed on the paper too, so that the inks it
-       takes from the sheet show on it. */
+    /* On the paper a field is ruled in ink, and so is a select's list,
+       which is the page's own washi. */
+    > .page select:not(:disabled):hover {
+      border-color: var(--ink-on-paper);
+      background: rgb(29 36 51 / 0.12);
+    }
+
     > .page select::picker(select) {
+      --lit: rgb(29 36 51 / 0.1);
       color: var(--ink);
-      background: var(--sheet);
-      border: 1px solid var(--edge);
+      background: var(--page-paper);
+      border: 1.5px solid var(--ink-on-paper);
+      box-shadow: 2px 3px 0 rgb(12 15 22 / 0.4);
     }
 
     > .page .open-games {
