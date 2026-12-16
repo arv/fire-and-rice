@@ -467,7 +467,38 @@ export type PlantMode = 'grass' | 'reed' | 'flower' | 'litter';
 
 const PLANT_VARYINGS = /* glsl */ `
 varying float vPlantSeed;
-varying float vPlantLying;`;
+varying float vPlantLying;
+varying float vPlantUp;
+varying float vPlantPatch;`;
+
+/** What grass and reeds share: how far up the plant a vertex is (0 at the
+ * root, 1 at `top` tiles and over), and where the plant stands in the broad
+ * patches of damp and sun-dried growth, 0..1. */
+function standing(top: number): string {
+  return /* glsl */ `
+#ifdef USE_INSTANCING
+vPlantUp = clamp( ( mat3( instanceMatrix ) * position ).y / ${top.toFixed(2)}, 0.0, 1.0 );
+{
+  vec2 p = instanceMatrix[3].xz / 7.0;
+  vec2 i = floor( p );
+  vec2 f = p - i;
+  f = f * f * ( 3.0 - 2.0 * f );
+  vPlantPatch = mix(
+    mix( seasonHash( i ), seasonHash( i + vec2( 1.0, 0.0 ) ), f.x ),
+    mix( seasonHash( i + vec2( 0.0, 1.0 ) ), seasonHash( i + vec2( 1.0, 1.0 ) ), f.x ),
+    f.y );
+}
+#else
+vPlantUp = 1.0;
+vPlantPatch = 0.5;
+#endif`;
+}
+
+/** Grass and reeds take the light as the ground under them does, not blade
+ * by blade: a clump is one soft thing, not a bundle of lit facets. */
+const UP_NORMAL = /* glsl */ `
+#include <beginnormal_vertex>
+objectNormal = vec3( 0.0, 1.0, 0.0 );`;
 
 const PLANT_VERTEX: Record<PlantMode, string> = {
   // Snow buries the grass where it lies on the ground, all but one tuft in
@@ -482,13 +513,13 @@ transformed *= 1.0 - vPlantLying * ( vPlantSeed < 0.125 ? 0.45 : 1.0 );
 #else
 vPlantSeed = 0.5;
 vPlantLying = 0.0;
-#endif`,
+#endif${standing(0.3)}`,
   reed: /* glsl */ `
 #ifdef USE_INSTANCING
 vPlantSeed = seasonHash( instanceMatrix[3].xz );
 #else
 vPlantSeed = 0.5;
-#endif`,
+#endif${standing(0.7)}`,
   // Red above a half says a spring flower, green is the moment it opens.
   flower: /* glsl */ `
 ${SEEDS}
@@ -534,6 +565,10 @@ function tintFragment(uniform: string): string {
   // Each tuft goes its own way, a little.
   float own = clamp( ${uniform}.a * ( 0.75 + vPlantSeed * 0.5 ), 0.0, 1.0 );
   diffuseColor.rgb = mix( c, target, own * leafy );
+  // Damp and deep in one broad patch, sun-dried in the next.
+  diffuseColor.rgb *= mix( vec3( 0.84, 0.94, 0.86 ), vec3( 1.16, 1.08, 0.84 ), vPlantPatch );
+  // Dark at the root, where the clump shades itself, and light at the tips.
+  diffuseColor.rgb *= mix( 0.58, 1.1, vPlantUp );
 }`;
 }
 
@@ -556,6 +591,12 @@ export function seasonalPlants(
         '#include <begin_vertex>',
         `#include <begin_vertex>${PLANT_VERTEX[mode]}`,
       );
+    if (mode === 'grass' || mode === 'reed') {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <beginnormal_vertex>',
+        UP_NORMAL,
+      );
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',

@@ -59,6 +59,7 @@ import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
 import {Lobby} from './Lobby';
 import {OpenGames} from './OpenGames';
+import {SharingLine} from './ReplayNotice.tsx';
 import {SETTINGS_DIALOG, SettingsDialog} from './SettingsDialog.tsx';
 import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import './theme.css';
@@ -559,6 +560,8 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
                   Guide
                 </TipButton>
               </div>
+              {/* Said before the first match is chosen (ReplayNotice.tsx). */}
+              <SharingLine />
             </>
           }
         >

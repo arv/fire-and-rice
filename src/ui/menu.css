@@ -226,6 +226,43 @@
     }
   }
 
+  /* What happens to a finished match (ReplayNotice.tsx), under the start
+     page's ways in and the lobby's: a line of text, its way to the rest a
+     link rather than a key, over the village as the build line is. */
+  .sharing {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--faint);
+    text-wrap: pretty;
+    text-shadow:
+      0 0 3px #000,
+      0 1px 2px #000;
+
+    button {
+      display: inline;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      font: inherit;
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-shadow: inherit;
+      background: none;
+      border: 0;
+      box-shadow: none;
+      filter: none;
+      transform: none;
+      translate: none;
+
+      &:hover {
+        color: var(--gilt);
+        background: none;
+      }
+    }
+  }
+
   /* The hint under the shelves; its line is always there, so a filing
      message replaces it without moving anything. */
   .drop-note {
@@ -617,7 +654,8 @@
   .settings,
   .actions,
   .notice,
-  .error {
+  .error,
+  .sharing {
     width: min(560px, 100%);
     box-sizing: border-box;
   }
@@ -781,6 +819,7 @@
         grid-template:
           'name ways' auto
           'name tools' auto
+          'name sharing' auto
           'build note' 1fr / auto minmax(0, 420px);
         justify-content: start;
         column-gap: 40px;
@@ -797,6 +836,10 @@
 
         .tools {
           grid-area: tools;
+        }
+
+        .sharing {
+          grid-area: sharing;
         }
 
         .drop-note {

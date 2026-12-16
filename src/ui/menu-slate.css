@@ -157,6 +157,27 @@
     padding-block: 0;
   }
 
+  /* The line on what a finished match is sent to (menu.css): no shadow,
+     and its way to the notice a link in the line's own ink rather than a
+     card (a button here carries the card's ink, so it is not asked for). */
+  .sharing {
+    text-shadow: none;
+
+    button {
+      height: auto;
+      color: inherit;
+      background: none;
+      border: 0;
+      border-image: none;
+      box-shadow: none;
+
+      &:hover {
+        color: var(--vermilion);
+        background: none;
+      }
+    }
+  }
+
   button:where(.info) {
     --ink: var(--cream);
     --soft: var(--cream-soft);
@@ -602,6 +623,26 @@
 
     > .page .open-games {
       border-color: var(--line);
+    }
+
+    /* On the paper, the paper's ink, and still no card: the sheet's
+       buttons above are cards. */
+    > .page .sharing {
+      color: var(--soft);
+
+      button {
+        height: auto;
+        color: var(--ink-on-paper);
+        background: none;
+        border: 0;
+        border-image: none;
+        box-shadow: none;
+
+        &:hover {
+          color: var(--vermilion);
+          background: none;
+        }
+      }
     }
 
     > .page .build {

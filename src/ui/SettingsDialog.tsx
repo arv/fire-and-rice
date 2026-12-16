@@ -1,6 +1,8 @@
 /**
  * The settings, opened from the top bar's menu and from the start menu's
- * Settings: the frame counter (shown in a match), the mouse and the sound. A native dialog, opened and closed by the browser; every choice
+ * Settings: the frame counter (shown in a match), the mouse, the sound and
+ * whether finished matches go to the replay shelf. A native dialog, opened
+ * and closed by the browser; every choice
  * takes hold as it is made and is remembered in this browser.
  *
  * A sheet of washi under a painting (art/settings, cut from the design it
@@ -10,6 +12,11 @@ import type {JSX} from 'solid-js';
 import {SoundOptions} from '../audio/SoundOptions.tsx';
 import {syncMouseCapture} from '../input/mouseCapture.ts';
 import {Glyph} from './icons.tsx';
+import {
+  REPLAY_NOTICE,
+  ReplayNotice,
+  ShareReplaysToggle,
+} from './ReplayNotice.tsx';
 import {changeViewSettings, viewSettings} from './viewSettings.ts';
 import './settingsDialog.css';
 
@@ -23,7 +30,18 @@ declare module 'solid-js' {
 
 export const SETTINGS_DIALOG = 'settings-dialog';
 
+/** The settings, and the replay notice beside them: every screen that
+ * offers the one has the other, since the settings link to it. */
 export function SettingsDialog(): JSX.Element {
+  return (
+    <>
+      <Settings />
+      <ReplayNotice />
+    </>
+  );
+}
+
+function Settings(): JSX.Element {
   return (
     <dialog
       id={SETTINGS_DIALOG}
@@ -76,6 +94,22 @@ export function SettingsDialog(): JSX.Element {
         <fieldset>
           <legend>Sound</legend>
           <SoundOptions />
+        </fieldset>
+        <fieldset class="replays">
+          <legend>Replays</legend>
+          <ShareReplaysToggle describedBy="settings-replays-hint" />
+          <p id="settings-replays-hint" class="hint">
+            Each finished match goes to a public shelf and may be used to train
+            the computer players.{' '}
+            <button
+              type="button"
+              class="more"
+              attr:commandfor={REPLAY_NOTICE}
+              attr:command="show-modal"
+            >
+              What is sent
+            </button>
+          </p>
         </fieldset>
       </div>
       <form method="dialog" class="done">

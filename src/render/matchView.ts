@@ -339,6 +339,10 @@ export function createMatchView(
           ground.snow,
           ground.grass,
           world.buildings,
+          {
+            year: landscape.season.uBloom,
+            spring: landscape.season.uSpringBloom,
+          },
         );
   const goods = new GoodsLayer(art.goods(fog));
   const buildingArt = art.buildingLayer(fog);
@@ -834,7 +838,7 @@ export function createMatchView(
       heaps.frame(goods);
       marks.waiting(buildings.waiting);
       landscape.frame(gameMs, frustum, camera.target.x, camera.target.z);
-      grass?.frame(frustum);
+      grass?.frame(frustum, camera.three);
       rain.frame(gameMs, dt);
       // Dark under a typhoon as much as it covers the view (as last drawn).
       weather.setStormInView(rain.stormInView);

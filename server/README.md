@@ -119,8 +119,10 @@ GOOGLE_CLIENT_ID=…apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=…
 ```
 
-Signed-in players' saved games live in the R2 bucket `fire-and-rice-files`
-(`FILES`), which is made by hand once, from the repository root:
+Signed-in players' saved games and replays live in the R2 bucket
+`fire-and-rice-files` (`FILES`), under `u/<userId>/`, and so does the
+anonymous replay shelf, under `shelf/` (below). The bucket is made by hand
+once, from the repository root:
 
 ```sh
 pnpm --dir server exec cf r2 buckets create --name fire-and-rice-files
@@ -133,9 +135,30 @@ localhost:8787`: otherwise the Worker sees its requests as
 Worker on one origin, so sign in on `http://localhost:8787` (a build in
 `../dist`), not on Vite's port.
 
-Not ported yet: the replay shelf (`/api/`, off during the rebuild anyway)
-and the `page_view` line, which the Node server writes when it serves the
-document and which static assets never reach the Worker for.
+### The anonymous replay shelf
+
+`/api/all-replays` and below is the replay shelf, ported from this Node
+server (`src/replayApi.ts`, "Uploaded replays" below) to
+`worker/replayShelf.ts`, with the same routes, answers and limits. The
+recordings are in R2 at `shelf/<id>`, compressed with zstd; the listing and
+the per-address budget are in D1 (`migrations/0006_replay_shelf.sql`); the
+hourly cron trigger cleans up after it. `../docs/login.md`, "The anonymous
+replay shelf", is the design, with each limit as it was and as it is.
+
+Reading the shelf is open for now, as it was on Railway without
+`SERF_REPLAY_KEY`. To shut it, declare `REPLAY_KEY: bindings.secret()` in
+`cloudflare.config.ts` and set it before that deploy (`cf` will not deploy
+while a declared secret is missing), from the repository root:
+
+```sh
+pnpm --dir server exec cf workers secrets update REPLAY_KEY --worker fire-and-rice
+```
+
+and for `cf dev`, as `REPLAY_KEY=…` in `server/.dev.vars`. The page is then
+`/all-replays?key=…`.
+
+Not ported yet: the `page_view` line, which the Node server writes when it
+serves the document and which static assets never reach the Worker for.
 
 ## Deploy (Railway — one service)
 
@@ -164,8 +187,9 @@ budget is only a budget if the address is one this process observed.
 
 ## Uploaded replays
 
-**Off during the rebuild:** the client no longer uploads (see "Left for
-later" in `../docs/rebuild/contracts.md`). The server half is intact.
+This is the Node server's shelf, for the game it serves; the Worker has its
+own (see "The anonymous replay shelf" above), and the two share their rules
+(`src/shelf.ts`) but not their recordings.
 
 Every match a client plays to a decision posts its own recording here,
 silently — see the archive section in the root README for why, and

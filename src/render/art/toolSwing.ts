@@ -6,6 +6,7 @@
  * has a bone to itself, which hangs from the right hand.
  */
 import * as THREE from 'three';
+import {SPEAR_BUTT_UNDER} from '../../../tools/art/designs/units/ashigaru.ts';
 import {CAST_NET} from '../../../tools/art/lib/castNet.ts';
 import {closeFist, fistAxes, fistCentre} from '../../../tools/art/lib/unit.ts';
 import type {Rig} from './rig.ts';
@@ -50,11 +51,15 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     // The tip of the blade.
     head: [0, -0.33, 0],
   },
-  // The right hand near the butt, the left a pace up the shaft.
+  // The right hand near the butt, the left a pace up the shaft: measured
+  // from the butt, which the ashigaru's design draws out under the pivot.
   SM_Wep_Spear_02: {
     toHead: [0, 1, 0],
     edge: [0, 0, 1],
-    holds: {r: [0, -0.65, 0], l: [0, -0.31, 0]},
+    holds: {
+      r: [0, 0.55 - SPEAR_BUTT_UNDER, 0],
+      l: [0, 1.094 - SPEAR_BUTT_UNDER, 0],
+    },
   },
   // The right hand at the lock, the left under the fore-end. Its "edge" is
   // its top, where the barrel lies.
