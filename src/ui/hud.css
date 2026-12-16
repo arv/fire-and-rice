@@ -32,6 +32,7 @@
   display: grid;
   grid-template:
     'top top' auto
+    'muster side' auto
     'news side' minmax(0, 1fr)
     'bottom side' auto
     / minmax(0, 1fr) auto;
@@ -1398,7 +1399,7 @@
 
 /* ——— The orders ———
  * A slate at the foot of the screen, in its middle (Hud.tsx, Orders): each
- * key its sign over its word, its letter in its corner where a mouse is.
+ * key its sign over its word, its letter marked in the word where a mouse is.
  * Over the map, out of the grid, so that it moves nothing as it comes and
  * goes; what an armed order waits for is said over it. */
 .hud .order-dock {
@@ -1497,6 +1498,16 @@
     opacity: 0.8;
   }
 
+  /* Its key's letter, where it stands in the word: gold where there is a
+     mouse, and so a keyboard. */
+  .word > .key {
+    font-weight: inherit;
+
+    @media (any-pointer: fine) {
+      color: var(--slate-gold);
+    }
+  }
+
   &:hover {
     color: var(--slate-pale);
     background: var(--slate-lit);
@@ -1526,11 +1537,17 @@
   > kbd {
     color: #fbecd4;
   }
+
+  @media (any-pointer: fine) {
+    .word > .key {
+      color: #ffe4a8;
+    }
+  }
 }
 
 /* The orders' width and middle. At their widest they are 510px; where the
  * bottom row cannot give them that beside the people selected (272px, at
- * the right) and 200px for the army at the left, they wrap to fewer keys a
+ * the right) and 200px for what stands at the left, they wrap to fewer keys a
  * line. Their middle is the screen's, unless the people selected would
  * then be under them. */
 .hud {
@@ -1546,13 +1563,13 @@
   );
 }
 
-/* What stands on the bottom edge at its left, the army and a finger's
- * rail, the groups and a building in hand over it, stop short of the
- * orders and the hint over them: they wrap upward instead. A small screen
- * sets its orders against the people selected (below). */
+/* What stands on the bottom edge at its left, a finger's rail and a
+ * building in hand over it, stop short of the orders and the hint over
+ * them: they wrap upward instead. A small screen sets its orders against
+ * the people selected (below). */
 .hud:not([data-compact]):has(> .order-dock)
   .bottom-middle
-  > :is(.edge, .groups, .placing) {
+  > :is(.edge, .placing) {
   max-width: calc(
     var(--orders-mid) - var(--orders-w) / 2 - 2 * var(--gap) -
       var(--bottom-start, 0px) - var(--safe-left, 0px)
@@ -1567,9 +1584,22 @@
   text-align: right;
 }
 
-/* The army: one slate of keys on the bottom edge, a hairline between
- * them. */
-.hud .bottom-middle .army {
+/* The army and the groups, in a row of their own under the top bar, where
+ * the open build fan does not reach. The row keeps its height with nothing
+ * in it, so that the news under it stays put as the first soldier comes.
+ * (A small screen has them on its bottom edge: Hud.tsx.) */
+.hud .muster {
+  grid-area: muster;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+  min-width: 0;
+  min-height: 36px;
+}
+
+/* The army: one slate of keys, a hairline between them. */
+.hud .army {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1827,7 +1857,7 @@
   }
 }
 
-/* ——— Bottom: placing hint, army, groups ——— */
+/* ——— Bottom: placing hint, a finger's rail ——— */
 .hud .bottom {
   grid-area: bottom;
   display: flex;
@@ -1837,8 +1867,8 @@
   min-width: 0;
 }
 
-/* From the top bar down, with its lines at its foot: a placing hint or the
- * army's bar that comes or goes moves nothing, not even this box. Only a
+/* From the top bar down, with its lines at its foot: a placing hint or a
+ * finger's rail that comes or goes moves nothing, not even this box. Only a
  * small screen, whose rows are its own, keeps it to its row. (It takes no
  * pointer: #ui gives none, and its buttons opt in.) */
 .hud:not([data-compact]) .bottom {
@@ -1846,8 +1876,9 @@
   align-content: flex-start;
 }
 
-/* On the bottom edge, beside the build fan's seal: the army's bar lowest, and what
- * comes and goes (a placing hint, the groups) above it. The row wraps in
+/* On the bottom edge, beside the build fan's seal: a finger's rail (and on
+ * a small screen the army's bar) lowest, and what comes and goes (a placing
+ * hint, a small screen's groups) above it. The row wraps in
  * reverse, so its cross axis runs upward and `flex-start` is the bottom. */
 .hud .bottom-middle {
   align-self: flex-start;
@@ -1919,7 +1950,7 @@
 
 /* The groups: each a small slate, its number in gold; the one selected is
  * vermilion. */
-.hud .bottom-middle .groups {
+.hud .groups {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -2131,6 +2162,12 @@
   /* The screen's width and height, in this scale's own pixels. */
   --screen-w: calc(100vw / var(--scale));
   --screen-h: calc(100dvh / var(--scale));
+  /* No row for the army under the top bar: it is on the bottom edge. */
+  grid-template:
+    'top top' auto
+    'news side' minmax(0, 1fr)
+    'bottom side' auto
+    / minmax(0, 1fr) auto;
   --gap: 6px;
 
   /* The bar: what it tells closes up and is pushed along with a finger

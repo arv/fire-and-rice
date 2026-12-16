@@ -43,6 +43,7 @@ import {Minimap} from './Minimap';
 import {MissionBriefing, MissionPanel} from './MissionPanel';
 import {coarsePointer, compactScreen} from './screen';
 import {SettingsDialog} from './SettingsDialog.tsx';
+import {splitAtKey} from './splitAtKey';
 import {useMe} from './standing';
 import {StatisticsWindow} from './Statistics';
 import {
@@ -184,8 +185,7 @@ function AbilityButton(props: {
       onClick={use}
     >
       <Glyph name={props.ability.glyph} />
-      <span class="word">{props.ability.short}</span>
-      <kbd>{props.ability.key}</kbd>
+      <KeyedWord word={props.ability.short} shortcut={props.ability.key} />
       {/* The powder carried, in the key's corner. */}
       <Show when={volley() && props.row}>
         <span class="ammo" aria-hidden="true">
@@ -361,6 +361,33 @@ function KeysForArmed(): JSX.Element {
  * first, then each selected kind's own. While an order waits for its click,
  * what the click does is said over the slate.
  */
+/** An order's name with its key's letter marked where it stands in the
+ * word, as the build fan marks a building's; beside the word as a cap if
+ * the word has no such letter. */
+function KeyedWord(props: {word: string; shortcut: string}): JSX.Element {
+  const parts = (): ReturnType<typeof splitAtKey> =>
+    splitAtKey(props.word, props.shortcut);
+  return (
+    <Show
+      when={parts()}
+      fallback={
+        <>
+          <span class="word">{props.word}</span>
+          <kbd>{props.shortcut}</kbd>
+        </>
+      }
+    >
+      {cut => (
+        <span class="word">
+          {cut()[0]}
+          <b class="key">{cut()[1]}</b>
+          {cut()[2]}
+        </span>
+      )}
+    </Show>
+  );
+}
+
 function Orders(props: {orders: NonNullable<HudHooks['orders']>}): JSX.Element {
   const hint = (): string | undefined =>
     orderMode() === 'volley'
@@ -401,8 +428,10 @@ function Orders(props: {orders: NonNullable<HudHooks['orders']>}): JSX.Element {
                 }
               >
                 <Glyph name={order.glyph} />
-                <span class="word">{order.short}</span>
-                <kbd>{ORDER_KEYS[order.mode]}</kbd>
+                <KeyedWord
+                  word={order.short}
+                  shortcut={ORDER_KEYS[order.mode]}
+                />
               </TipButton>
             )}
           </For>
@@ -414,8 +443,7 @@ function Orders(props: {orders: NonNullable<HudHooks['orders']>}): JSX.Element {
               onClick={() => props.orders.hold()}
             >
               <Glyph name="hold" />
-              <span class="word">Hold</span>
-              <kbd>{HOLD_KEY}</kbd>
+              <KeyedWord word="Hold" shortcut={HOLD_KEY} />
             </TipButton>
           </Show>
           <TipButton
@@ -425,8 +453,7 @@ function Orders(props: {orders: NonNullable<HudHooks['orders']>}): JSX.Element {
             onClick={() => props.orders.stop()}
           >
             <Glyph name="stop" />
-            <span class="word">Stop</span>
-            <kbd>{STOP_KEY}</kbd>
+            <KeyedWord word="Stop" shortcut={STOP_KEY} />
           </TipButton>
         </div>
         {/* With soldiers selected, every kind's ability keeps its place,
@@ -823,6 +850,15 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
       <Show when={builds()}>
         <BuildFan />
       </Show>
+      {/* The army and the groups: under the top bar, clear of the open build
+          fan. A small screen keeps them on its bottom edge, under the
+          thumb. */}
+      <Show when={!compactScreen()}>
+        <div class="muster">
+          <ArmyPanel hooks={props.hooks} />
+          <Groups hooks={props.hooks} />
+        </div>
+      </Show>
       <div class="bottom">
         <Show when={props.hooks.watch}>
           {watch => <WatchPanel watch={watch()} />}
@@ -832,9 +868,13 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
           {/* On the screen's edge, under the thumb. */}
           <div class="edge">
             <Rail hooks={props.hooks} />
-            <ArmyPanel hooks={props.hooks} />
+            <Show when={compactScreen()}>
+              <ArmyPanel hooks={props.hooks} />
+            </Show>
           </div>
-          <Groups hooks={props.hooks} />
+          <Show when={compactScreen()}>
+            <Groups hooks={props.hooks} />
+          </Show>
         </div>
       </div>
       <Show when={selectedUnits().length > 0 && props.hooks.orders}>
