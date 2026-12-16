@@ -73,7 +73,7 @@ function Settings(): JSX.Element {
             Show frames a second
           </label>
         </fieldset>
-        <fieldset>
+        <fieldset class="mouse">
           <legend>Mouse</legend>
           <label>
             <input
