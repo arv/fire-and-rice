@@ -1,5 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {TICK_MS} from '../sim/defs/time';
+import {changeViewSettings} from '../ui/viewSettings';
 import {
   MIN_ABANDONED_TICKS,
   apiOrigin,
@@ -126,6 +127,32 @@ describe('uploading a finished match', () => {
     ).toContain('text/plain');
     expect(init?.body).toBe('{"format":"serf-replay"}');
     expect(init?.credentials).toBe('omit');
+  });
+
+  it('sends nothing once the player has turned sharing off', async () => {
+    // The opt-out the start menu and the replay notice point at: the
+    // setting is read at the moment of sending, so it holds for a match
+    // already under way and for one quit from the screen's teardown.
+    stubFetch(() => jsonResponse({id: 'x'}));
+    changeViewSettings({shareReplays: false});
+    try {
+      for (const ending of ['decided', 'abandoned'] as const) {
+        await uploadReplay('{"format":"serf-replay"}', {
+          source: 'solo',
+          ending,
+          origin: 'http://localhost:8787',
+        });
+      }
+      expect(calls).toEqual([]);
+    } finally {
+      changeViewSettings({shareReplays: true});
+    }
+    await uploadReplay('{"format":"serf-replay"}', {
+      source: 'solo',
+      ending: 'decided',
+      origin: 'http://localhost:8787',
+    });
+    expect(calls).toHaveLength(1);
   });
 
   it('sends nothing when there is no recording to send', async () => {

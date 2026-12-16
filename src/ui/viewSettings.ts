@@ -1,5 +1,6 @@
-/** The player's picture settings, remembered in this browser, and for a
- * signed-in player in their account (net/sync.ts). */
+/** The player's settings for the picture, the mouse and the replay shelf,
+ * remembered in this browser, and for a signed-in player in their account
+ * (net/sync.ts). */
 import {createSignal} from 'solid-js';
 import {onSettingPulled, readSetting, writeSetting} from '../net/syncStore.ts';
 import {SETTING_KEYS} from '../protocol/sync.ts';
@@ -20,6 +21,10 @@ export interface ViewSettings {
   /** Lock the mouse to the game in full screen, and draw its cursor
    * (input/mouseCapture.ts). */
   captureMouse: boolean;
+  /** Send each finished match's replay to the public replay shelf
+   * (app/replayUpload.ts). On unless the player turns it off: the start
+   * menu and the replay notice (ReplayNotice.tsx) say what it sends. */
+  shareReplays: boolean;
 }
 
 export const SETTINGS_KEY = SETTING_KEYS.view;
@@ -28,10 +33,20 @@ export const DEFAULT_SETTINGS: ViewSettings = {
   showFps: false,
   look: 'float',
   captureMouse: true,
+  shareReplays: true,
 };
 
-/** What was stored, with anything missing or wrong left at its default. */
-export function parseSettings(stored: string | null): ViewSettings {
+/**
+ * What was stored, with anything missing or wrong left at its default,
+ * except whether replays are shared, which is left as `current` has it
+ * (the settings in force). An older build writes the settings without that
+ * field, and read with the default it would turn sharing back on for a
+ * player who turned it off.
+ */
+export function parseSettings(
+  stored: string | null,
+  current: ViewSettings = DEFAULT_SETTINGS,
+): ViewSettings {
   let held: Partial<Record<keyof ViewSettings, unknown>> = {};
   try {
     const read: unknown = JSON.parse(stored ?? '{}');
@@ -39,7 +54,7 @@ export function parseSettings(stored: string | null): ViewSettings {
   } catch {
     // Not ours, or cut short: the defaults serve.
   }
-  const {showFps, look, captureMouse} = held;
+  const {showFps, look, captureMouse, shareReplays} = held;
   return {
     showFps: typeof showFps === 'boolean' ? showFps : DEFAULT_SETTINGS.showFps,
     look: LOOKS.find(known => known === look) ?? DEFAULT_SETTINGS.look,
@@ -47,13 +62,17 @@ export function parseSettings(stored: string | null): ViewSettings {
       typeof captureMouse === 'boolean'
         ? captureMouse
         : DEFAULT_SETTINGS.captureMouse,
+    shareReplays:
+      typeof shareReplays === 'boolean' ? shareReplays : current.shareReplays,
   };
 }
 
 const [settings, setSignal] = createSignal<ViewSettings>(
   parseSettings(readSetting(SETTINGS_KEY)),
 );
-onSettingPulled(SETTINGS_KEY, value => setSignal(parseSettings(value)));
+onSettingPulled(SETTINGS_KEY, value =>
+  setSignal(parseSettings(value, settings())),
+);
 
 export const viewSettings = settings;
 

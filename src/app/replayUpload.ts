@@ -1,9 +1,13 @@
 /**
  * Handing a match up to the server, and reading the shelf back.
  *
- * The upload is silent and it is allowed to fail. Nobody asked for it, so
- * nobody is told about it: no toast, no spinner, no line on the end card,
- * and every error below is swallowed where it happens. A player with no
+ * The upload is quiet and it is allowed to fail. It is not secret: the
+ * start menu says that finished matches go to a public shelf and may train
+ * the computer players, and the replay notice (ui/ReplayNotice.tsx) says
+ * what is sent, how long it is kept and who can read it. The settings can
+ * turn it off (ViewSettings.shareReplays), and then nothing is sent. What
+ * it does not do is interrupt: no toast, no spinner, no line on the end
+ * card, and every error below is swallowed where it happens. A player with no
  * network, a relay that is down, a server built without the route — all of
  * them play exactly the game they would have played anyway. That is the
  * whole contract, and it is why every function here resolves rather than
@@ -27,6 +31,7 @@
 
 import {relayUrl} from '../net/lobbyClient';
 import {TICK_MS} from '../sim/defs/time';
+import {viewSettings} from '../ui/viewSettings';
 
 /** What the client calls a recording's origin when it files one. Solo and
  * networked matches produce identical documents — a one-human room looks
@@ -118,7 +123,13 @@ function withKey(url: string, key: string | null): string {
 }
 
 /**
- * File a finished match's recording, and never say a word about it.
+ * File a finished match's recording, unless the player has turned sharing
+ * off, and never interrupt to say so.
+ *
+ * The setting is read here, at the moment of sending, and not by the
+ * callers: an abandoned match uploads from the screen's teardown, so a
+ * player who turns sharing off in the match's own settings and then quits
+ * is heard.
  *
  * Text rather than JSON on the content-type: a `text/plain` POST is a
  * CORS-simple request, so the dev setup (vite on one port, the relay on
@@ -144,7 +155,7 @@ export async function uploadReplay(
   // Empty is what the worker answers when it has no recording to hand out
   // (it is playing one back) and what the server answers while a room's
   // outcome is undecided. Neither is a replay, and neither is an error.
-  if (data === '') return;
+  if (data === '' || !viewSettings().shareReplays) return;
   try {
     const query = `?source=${opts.source}&ending=${opts.ending}`;
     await fetch(`${opts.origin}/api/all-replays${query}`, {
