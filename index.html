@@ -27,9 +27,11 @@
          game has to look the same with the network switched off, and a
          cross-origin-isolated page has no business depending on someone
          else's CDN for its typeface.
-         Nunito is what the menu and the match are read in, and Lilita One
-         what their names and titles are set in (src/ui/theme.css): both are
-         preloaded, since the start screen waits for them. Space Grotesk is
+         Fira Sans Condensed is what the match is read in, and Shippori
+         Mincho B1 what every name and title is set in (src/ui/theme.css):
+         both are preloaded, since the start screen and the loading screen
+         wait for them. Nunito and Lilita One are no longer set by any
+         screen. Space Grotesk is
          only a fallback now, and loads if something asks for it. Yuji Boku
          is the brush the seals' Japanese is written with: cut down to the
          characters its unicode-range names, and loaded when one is shown. -->
@@ -37,14 +39,14 @@
       rel="preload"
       as="font"
       type="font/woff2"
-      href="/fonts/nunito-latin.woff2"
+      href="/fonts/fira-sans-condensed-600-latin.woff2"
       crossorigin
     />
     <link
       rel="preload"
       as="font"
       type="font/woff2"
-      href="/fonts/lilita-one-latin.woff2"
+      href="/fonts/shippori-mincho-b1-800-latin.woff2"
       crossorigin
     />
     <style>
@@ -427,8 +429,8 @@
         margin: 0;
         height: 100%;
         overflow: hidden;
-        background: #140f0c;
-        font-family: 'Nunito', 'Space Grotesk', system-ui, sans-serif;
+        background: #161b26;
+        font-family: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
         /* This is a game, not a document: a drag is the camera or a
            marquee and a long-press is a command, and none of it should
            paint blue highlight across the HUD. The -webkit- twin is for
@@ -546,8 +548,8 @@
         z-index: 20;
         display: grid;
         place-items: center;
-        background: #140f0c;
-        color: #eddfb6;
+        background: #252d3c;
+        color: #f3e8c8;
         opacity: 0;
         visibility: hidden;
         pointer-events: none;
@@ -585,7 +587,8 @@
       }
       #loading .word {
         margin: 0;
-        font-family: 'Lilita One', 'Nunito', system-ui, sans-serif;
+        font-family: 'Shippori Mincho B1', Georgia, serif;
+        font-weight: 800;
         font-size: 19px;
         line-height: 28px;
         letter-spacing: 0.04em;

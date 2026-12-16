@@ -80,10 +80,12 @@
 /* Washi: what is written to the player, in ink, ruled in ink, its corners
  * scooped. The tokens are redefined on it, so that what lies on paper
  * (keys, faint words) is inked too. Notices, a mission's orders, a rival's
- * offer, the questions the match asks and its end; and the tooltip on every
- * screen, the editor's and the replays' too. */
+ * offer, the questions the match asks and its end (not the statistics
+ * over it, which are the Statistics window's slate); and the tooltip on
+ * every screen, the editor's and the replays' too. */
 :is(.hud, .menu, .editor)
-  :is(.paper, .news .alert, .news .mission, .news .offer, dialog.panel),
+  :is(.paper, .news .alert, .news .mission, .news .offer),
+.hud dialog.panel:not(.report),
 .tip {
   --ink: var(--paper-ink);
   --faint: var(--paper-faint);
