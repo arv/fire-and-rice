@@ -51,7 +51,10 @@
    * in public/fonts. */
   --serif: 'Shippori Mincho B1', Georgia, serif;
   --display: var(--serif);
-  --text: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+  /* The match's type, by a name of its own: the menu, whose text is a
+     serif, sets its tooltip in it too. */
+  --plain: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+  --text: var(--plain);
   /* Japanese, written with a brush: Yuji Boku holds the seals' words
    * (index.html), and a system Mincho stands in for any other. */
   --brushed:
