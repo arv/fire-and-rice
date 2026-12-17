@@ -11,10 +11,8 @@
  * so the tokens clients are already retrying with are honored by the new
  * process.
  *
- * The file must live somewhere that outlives the container image: on
- * Railway that is a volume, whose mount path arrives as
- * RAILWAY_VOLUME_MOUNT_PATH. Local dev falls back to server/.data, and
- * SERF_STATE_DIR overrides both (the tests point it at a scratch dir).
+ * The file must live somewhere that outlives the process: SERF_STATE_DIR,
+ * else server/.data (the tests point SERF_STATE_DIR at a scratch dir).
  *
  * The snapshot is not deleted after a restore. A deploy that crash-loops
  * then restores the same pre-deploy state on every attempt instead of
@@ -50,7 +48,6 @@ const SNAPSHOT_FILE = 'rooms.json';
 export function stateDir(): string {
   return (
     process.env.SERF_STATE_DIR ??
-    process.env.RAILWAY_VOLUME_MOUNT_PATH ??
     join(fileURLToPath(import.meta.url), '../../.data')
   );
 }

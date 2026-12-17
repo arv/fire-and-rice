@@ -24,8 +24,8 @@
  * a failed recording: it is the commoner event, and the one that says
  * where the game loses someone.
  *
- * The other half is the shelf: server/worker/replayShelf.ts (on Railway,
- * server/src/replayApi.ts) lists what has been uploaded, and
+ * The other half is the shelf: server/worker/replayShelf.ts (on the Node
+ * server, server/src/replayApi.ts) lists what has been uploaded, and
  * areas/replays puts it on a page at /all-replays.
  */
 

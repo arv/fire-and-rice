@@ -86,7 +86,7 @@ commit is no longer `main`'s tip when it gets to deploy stands down, so `main`
 never goes back to an older build. It needs two
 repository secrets: `CLOUDFLARE_API_TOKEN`, a token made from the "Edit
 Cloudflare Workers" template and limited to the account, and
-`CLOUDFLARE_ACCOUNT_ID`. Railway is still deployed by hand.
+`CLOUDFLARE_ACCOUNT_ID`.
 
 The Worker is configured in `cloudflare.config.ts` and driven with Cloudflare's
 `cf` CLI (`pnpm --dir server exec cf auth login` once per machine before the
@@ -145,7 +145,7 @@ the per-address budget are in D1 (`migrations/0006_replay_shelf.sql`); the
 hourly cron trigger cleans up after it. `../docs/login.md`, "The anonymous
 replay shelf", is the design, with each limit as it was and as it is.
 
-Reading the shelf is open for now, as it was on Railway without
+Reading the shelf is open for now, as the Node server's is without
 `SERF_REPLAY_KEY`. To shut it, declare `REPLAY_KEY: bindings.secret()` in
 `cloudflare.config.ts` and set it before that deploy (`cf` will not deploy
 while a declared secret is missing), from the repository root:
@@ -160,28 +160,26 @@ and for `cf dev`, as `REPLAY_KEY=…` in `server/.dev.vars`. The page is then
 Not ported yet: the `page_view` line, which the Node server writes when it
 serves the document and which static assets never reach the Worker for.
 
-## Deploy (Railway — one service)
+## Hosting the Node server
 
-Deploy the repo root as a single service:
+The game is hosted on Cloudflare (above), but the Node server can still serve
+a build on any host:
 
-- Build command: `pnpm install && pnpm --dir server install && pnpm build`
+- Build: `pnpm install && pnpm --dir server install && pnpm build`
   (server deps first: `pnpm build` typechecks this package too, and that
   needs its `@types/node` and `ws` present)
-- Start command: `node server/src/index.ts` (Node ≥ 23 strips the shared
+- Start: `node server/src/index.ts` (Node ≥ 23 strips the shared
   TypeScript natively — no server build step)
-- Railway provides `PORT`; `/health` answers 200.
-- Attach a **volume** so running matches survive deploys. Railway exposes
-  its mount path as `RAILWAY_VOLUME_MOUNT_PATH`, which the server picks up
-  by itself (see `src/persist.ts`). Without one the snapshot lands inside
-  the image's filesystem, which the next deploy discards — every push is
-  back to killing every match.
+- `PORT` sets the port; `/health` answers 200.
+- Set **`SERF_STATE_DIR`** to storage that outlives a deploy so running
+  matches survive one (see `src/persist.ts`). Without it the snapshot lands
+  in `server/.data/`, which a fresh image does not have.
 
 WebSockets are not subject to COEP/CORP, so no extra headers or services
 are needed.
 
-Behind any other proxy, set **`SERF_TRUST_PROXY=1`** so the forwarded
-headers are credited (Railway is recognised by its own variables, so it
-needs nothing). Exposed directly, leave it alone: an uncredited
+Behind a proxy, set **`SERF_TRUST_PROXY=1`** so the forwarded
+headers are credited. Exposed directly, leave it alone: an uncredited
 `X-Forwarded-For` is a string the caller chose, and the per-address upload
 budget is only a budget if the address is one this process observed.
 
@@ -257,7 +255,7 @@ shelf is open to anyone who knows the path. The page that reads it is
 
 Beyond the human-readable `[serf] ...` lines, the server writes one JSON
 object per line for the events an operator wants to count or look up
-(`src/log.ts`). Railway's log explorer parses these: `level` and
+(`src/log.ts`). Log explorers that read JSON lines parse these: `level` and
 `message` are the line, every other key is a filterable attribute — so
 `@event:match_start` lists every multiplayer game that began, and
 `@ip:203.0.113.7` is everything one address did.
@@ -287,32 +285,20 @@ front to have written it**, and it is the one address that proxy itself
 recorded: the peer it accepted the request from. Behind most proxies that
 is the rightmost `X-Forwarded-For` entry, the one worth believing because
 a client can prepend to that header but cannot append after the proxy.
-On Railway it is the entry before that: the edge discards the incoming
-chain and writes its peer followed by its own node, so the rightmost
-entry is the edge, not the visitor, which is what this used to log for
-everyone. When that peer is a Cloudflare address the request came through
+When that peer is a Cloudflare address the request came through
 Cloudflare, and the visitor is read from `CF-Connecting-IP`; on any other
 request that header is the caller's own and is ignored. `X-Real-IP` is
-read only when no chain arrived at all, and never on Railway, whose edge
-always sends one; then the socket peer. Run with nothing in front, none of that holds:
+read only when no chain arrived at all; then the socket peer. Run with nothing in front, none of that holds:
 the header is whatever the caller typed, so it is logged but not believed,
 and `ip` is the socket peer. Which case this is is decided by
-**`SERF_TRUST_PROXY`** (`1` to believe forwarded headers, `0` not to); left
-unset, a Railway deployment is credited by its own `RAILWAY_*` variables
-and anything else is not. It is not only a logging question: the upload
+**`SERF_TRUST_PROXY`** (`1` to believe forwarded headers, `0` or unset not to). It is not only a logging question: the upload
 budget is per address, so a forwarded header taken on trust from a
 directly exposed server is a fresh budget for the asking. `difficulty` is read as the sim reads it when the match
 was actually built from, not off the lobby's config: the config screens
 shape only, so a client may name a tier or a playbook that does not
 exist, and the line says what is being played. `matchesStarted` counts
 since the process booted and resets with every deploy — the log lines are
-the durable record, within Railway's retention window for your plan.
-
-Railway's own **HTTP logs** (Observability → the service's HTTP Logs, for
-a service with a public domain) record every request the edge proxied,
-including the WebSocket upgrade, with the client address and user agent —
-that is the raw per-request traffic view; the lines above are the
-game-level one.
+the durable record, for as long as the host keeps its logs.
 
 ## Capacity
 
@@ -367,8 +353,7 @@ next process restores them before it starts listening, so the rejoin
 tokens clients are retrying with stay good across the gap. The clock is
 rebased on restore: the downtime reads as a pause, not as minutes of
 unattended simulation. The snapshot needs storage that outlives the image
-— a Railway volume (`RAILWAY_VOLUME_MOUNT_PATH`, automatic) or
-`SERF_STATE_DIR`; local dev falls back to `server/.data/`. Lobby rooms are
+— `SERF_STATE_DIR`; local dev falls back to `server/.data/`. Lobby rooms are
 not persisted: their occupants never learned a token, so no one could
 claim a restored lobby seat.
 

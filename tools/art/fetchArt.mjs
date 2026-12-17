@@ -1,5 +1,5 @@
 // Fetches the game's art into synty/ where there is no clone of it: a CI
-// runner, Railway's builder. The art is licensed and lives in a private
+// runner. The art is licensed and lives in a private
 // repository (docs/rebuild/asset-licence.md); synty.lock.json names that
 // repository and the commit of it this checkout is built with.
 //

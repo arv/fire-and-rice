@@ -593,8 +593,8 @@ on. Set it before the deploy that declares it: `cf` refuses to deploy a
 Worker whose declared secret is missing. Uploading cannot be shut, since
 every copy of the game would have to carry the key.
 
-The shelf on Railway is not moved: its recordings stay on Railway's
-volume, and the Node server keeps its own shelf for the game it serves.
+The recordings on Railway's shelf were not moved to R2. The Node server
+keeps its own shelf for the game it serves.
 
 **Replays need no limit of their own** (measured for step 4). A replay is
 the match's command log, and from a save, the save's world too, so it

@@ -14,8 +14,8 @@
 Serf Valley is built on one idea: the simulation is a pure, deterministic
 `World` that never touches the DOM, three.js, or a socket. Whoever owns the
 World ticks it at 20 Hz and publishes what a seat may see. In single player
-that owner is a Web Worker in the tab; in multiplayer it is a Node process on
-Railway. The renderer cannot tell which one it is drawing from; the HUD
+that owner is a Web Worker in the tab; in multiplayer it is a room Durable
+Object on Cloudflare (`server/worker/`), or the Node process of `pnpm server`. The renderer cannot tell which one it is drawing from; the HUD
 knows only enough to show a connection state and open the chat line.
 
 | | |
@@ -144,7 +144,7 @@ flowchart TB
   end
   wire <-->|"?mp=new · ?mp=CODE"| mp
 
-  subgraph srv["server/src · Node ≥ 23 · one process, one port · Railway"]
+  subgraph srv["server/src · Node ≥ 23 · one process, one port"]
     direction LR
     rooms["rooms.ts · World<br/>ticks 20 Hz on the server clock<br/>AiSeats in-process"]
     sync["sync.ts<br/>per-seat fog filter via sim/visibility<br/>encodeState"]

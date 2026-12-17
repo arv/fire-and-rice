@@ -181,7 +181,7 @@ jobs:
   # one. Deploys run one at a time, and a waiting one gives way to a newer
   # push's. Runs can finish out of order, so a deploy whose commit is no
   # longer main's tip stands down: the newer commit's own run ships it, and
-  # main never goes back to an older build. Railway is still deployed by hand.
+  # main never goes back to an older build.
   # Needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets.
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

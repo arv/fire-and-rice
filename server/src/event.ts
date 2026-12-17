@@ -5,8 +5,7 @@
  * Structured event log for the things an operator wants to count and look
  * up later: who connected, from where, which rooms were made, and every
  * multiplayer match that started. One JSON object per line on stdout, which
- * is what Railway's log explorer parses (and Cloudflare's Workers logs
- * index the same way) — `level` and `message` are the
+ * is what Cloudflare's Workers logs index — `level` and `message` are the
  * keys it recognizes, and every other key becomes a filterable attribute
  * (`@event:match_start`, `@ip:1.2.3.4`). Plain text keeps working for the
  * lines that are only ever read by a human (`[serf] ...`), so those stay
