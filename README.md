@@ -44,8 +44,15 @@ pnpm server
 `pnpm build` typechecks, checks the art in `synty/built`, and
 builds `dist/`. `pnpm server` then serves that build and the multiplayer
 rooms at `http://localhost:8787/`. The server's own notes are in
-[server/README.md](server/README.md); `tools/deploy/sengoku.mjs` puts a build
-on Railway.
+[server/README.md](server/README.md).
+
+## Where it runs
+
+The game is live at <https://fireandrice.app>, on Cloudflare: a Worker with
+Durable Objects for the lobby and the matches, D1 for accounts and R2 for
+saves and replays (`server/worker/`). CI deploys every push to `main` whose
+jobs all pass (`tools/deploy/cloudflare.mjs`, the `deploy` job in
+`.github/workflows/ci.yml`).
 
 ## Check
 
@@ -91,9 +98,8 @@ git clone https://github.com/arv/fire-and-rice-art synty
 ```
 
 `synty.lock.json` names the commit of it that this checkout is built with. CI
-and Railway have no clone: they fetch that commit with `pnpm art`, which
-reads a token for the art repository from `ART_TOKEN` (an Actions secret, and
-a Railway variable).
+has no clone: it fetches that commit with `pnpm art`, which reads a token for
+the art repository from `ART_TOKEN` (an Actions secret).
 
 **The art a build carries is committed there** in `synty/built`, one file per
 part, named by the hash of its bytes, so a machine with no Chrome can build.
