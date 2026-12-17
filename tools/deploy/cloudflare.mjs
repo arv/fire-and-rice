@@ -2,7 +2,7 @@
 // (server/cloudflare.config.ts), serving `dist` as static assets, with the
 // multiplayer relay in its lobby and room Durable Objects.
 //
-// As with Railway (sengoku.mjs), the game is built here, not by Cloudflare:
+// The game is built here, not by Cloudflare:
 // making the art needs a Chrome with a canvas. cf uploads `dist` as it is
 // and bundles the Worker from the server's sources.
 //

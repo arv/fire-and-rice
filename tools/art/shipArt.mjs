@@ -12,7 +12,7 @@
 //
 // With nothing asked, it reads the folder and makes nothing: every part there
 // once, under the name of its bytes. That is all a builder with no Chrome
-// (Railway's) can know, and all a build needs.
+// can know, and all a build needs.
 //
 // `--remake` is how it is known that the committed art is the art of these
 // sources: it makes the art again, leaving synty/built alone, and says whether
@@ -72,7 +72,7 @@ if (!make) {
     if (head !== commit) {
       console.warn(
         `Mind: ${clone} is at ${head.slice(0, 12)}, and synty.lock.json ` +
-          `names ${commit.slice(0, 12)}, which is what CI and Railway build with.`,
+          `names ${commit.slice(0, 12)}, which is what CI builds with.`,
       );
     }
   }

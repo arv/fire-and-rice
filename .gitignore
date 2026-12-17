@@ -6,7 +6,7 @@ node_modules
 node_modules/
 dist/
 
-# local room persistence (the deploy uses a Railway volume instead)
+# the Node server's room persistence (SERF_STATE_DIR moves it)
 server/.data/
 
 # cf dev's local secrets (the Google client secret, for one)
@@ -42,7 +42,7 @@ tools/aiLab/scratch/
 
 # The game's art: licensed, and kept in a private repository of its own
 # (synty.lock.json, docs/rebuild/asset-licence.md). A developer clones that
-# here; CI and Railway fetch it (tools/art/fetchArt.mjs).
+# here; CI fetches it (tools/art/fetchArt.mjs).
 /synty/
 
 # Synty pack exports: the FBX and Unreal sources stay out of both.

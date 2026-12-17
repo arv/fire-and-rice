@@ -40,7 +40,7 @@ export function workerClient(request: Request): WorkerClient {
   const cf = request.cf;
   const client: WorkerClient = {
     // Cloudflare writes it, and nothing reaches a Worker except through
-    // Cloudflare: here, unlike behind Railway, it is simply the address.
+    // Cloudflare: here it is simply the address.
     ip: request.headers.get('cf-connecting-ip') ?? 'unknown',
     ua: request.headers.get('user-agent') ?? '',
   };

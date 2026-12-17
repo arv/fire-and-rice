@@ -34,7 +34,7 @@ function builtAt(): number {
 }
 
 function gitCommit(): string {
-  const fromEnv = process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA;
+  const fromEnv = process.env.GITHUB_SHA;
   if (fromEnv) return fromEnv.slice(0, 7);
   try {
     return execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
@@ -48,15 +48,12 @@ function gitCommit(): string {
 
 // The branch decides more than a footer: it is what makes a build the
 // stable one or the staging one (build/appIdentity.ts), so it takes the
-// same route as the commit — the host's word first (Railway names the
-// branch it deploys; Actions names a pull request's head, else the ref),
+// same route as the commit — CI's word first (Actions names a pull
+// request's head, else the ref),
 // then the checkout. A detached HEAD has no branch name — `rev-parse`
 // answers 'HEAD' — and reads as unknown like a missing checkout does.
 function gitBranch(): string {
-  const fromEnv =
-    process.env.RAILWAY_GIT_BRANCH ||
-    process.env.GITHUB_HEAD_REF ||
-    process.env.GITHUB_REF_NAME;
+  const fromEnv = process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME;
   if (fromEnv) return fromEnv;
   try {
     const name = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {

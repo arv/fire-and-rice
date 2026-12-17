@@ -87,45 +87,15 @@ describe('clientIp', () => {
     });
   });
 
-  it('credits a Railway deployment without being told to', () => {
-    // The one arrangement this repo documents deploying to puts an edge
-    // proxy in front, and a setting that has to be remembered on the day
-    // of the deploy is a setting that silently buckets the whole internet
-    // under one address when it is not. Railway stamps its own variables
-    // into the environment, so the deployment says so itself.
+  it('believes no forwarded header unless told to', () => {
     delete process.env.SERF_TRUST_PROXY;
-    const priorRailway = process.env.RAILWAY_VOLUME_MOUNT_PATH;
-    process.env.RAILWAY_VOLUME_MOUNT_PATH = '/data';
-    try {
-      expect(clientIp(request({'x-forwarded-for': '203.0.113.7'}))).toBe(
-        '203.0.113.7',
-      );
-    } finally {
-      if (priorRailway === undefined)
-        delete process.env.RAILWAY_VOLUME_MOUNT_PATH;
-      else process.env.RAILWAY_VOLUME_MOUNT_PATH = priorRailway;
-    }
-  });
-
-  it('lets the setting overrule the deployment either way', () => {
-    // An explicit answer is always the answer: a Railway service put
-    // behind nothing, or a self-hosted one behind a proxy of its own.
-    const priorRailway = process.env.RAILWAY_VOLUME_MOUNT_PATH;
-    process.env.RAILWAY_VOLUME_MOUNT_PATH = '/data';
-    try {
-      trustProxy(false);
-      expect(clientIp(request({'x-forwarded-for': '203.0.113.7'}))).toBe(
-        '10.0.0.9',
-      );
-      process.env.SERF_TRUST_PROXY = 'false';
-      expect(clientIp(request({'x-forwarded-for': '203.0.113.7'}))).toBe(
-        '10.0.0.9',
-      );
-    } finally {
-      if (priorRailway === undefined)
-        delete process.env.RAILWAY_VOLUME_MOUNT_PATH;
-      else process.env.RAILWAY_VOLUME_MOUNT_PATH = priorRailway;
-    }
+    expect(clientIp(request({'x-forwarded-for': '203.0.113.7'}))).toBe(
+      '10.0.0.9',
+    );
+    process.env.SERF_TRUST_PROXY = 'false';
+    expect(clientIp(request({'x-forwarded-for': '203.0.113.7'}))).toBe(
+      '10.0.0.9',
+    );
   });
 
   it('takes the rightmost X-Forwarded-For entry — the proxy-appended one', () => {
@@ -158,45 +128,9 @@ describe('clientIp', () => {
     ).toBe('1.1.1.1');
   });
 
-  /** Run `body` as a Railway deployment, which is told apart by its
-   * stamped variables and writes a chain of its own shape. */
-  function onRailway(body: () => void): void {
-    const priorRailway = process.env.RAILWAY_VOLUME_MOUNT_PATH;
-    process.env.RAILWAY_VOLUME_MOUNT_PATH = '/data';
-    try {
-      body();
-    } finally {
-      if (priorRailway === undefined)
-        delete process.env.RAILWAY_VOLUME_MOUNT_PATH;
-      else process.env.RAILWAY_VOLUME_MOUNT_PATH = priorRailway;
-    }
-  }
-
-  it('reads the peer Railway recorded, not the edge node it signs off with', () => {
-    // As measured: the edge discards the incoming chain and writes the
-    // peer it accepted, then its own node. Reached directly, the peer is
-    // the player.
-    onRailway(() => {
-      expect(
-        clientIp(request({'x-forwarded-for': '78.71.7.20, 79.127.151.4'})),
-      ).toBe('78.71.7.20');
-    });
-  });
-
   it('reads the visitor Cloudflare named, when Cloudflare was the peer', () => {
-    // Production as measured: Cloudflare, then the edge's own node. The
-    // player is in neither forwarded entry.
-    onRailway(() => {
-      expect(
-        clientIp(
-          request({
-            'x-forwarded-for': '104.23.253.96, 152.233.47.65',
-            'cf-connecting-ip': '84.233.199.152',
-          }),
-        ),
-      ).toBe('84.233.199.152');
-    });
-    // Behind a proxy that appends one entry, Cloudflare is the last.
+    // The proxy appended Cloudflare's address, so Cloudflare's header names
+    // the visitor.
     expect(
       clientIp(
         request({
@@ -225,27 +159,6 @@ describe('clientIp', () => {
     });
     expect(clientIp(typed)).toBe('203.0.113.7');
     expect(cameThroughCloudflare(typed)).toBe(false);
-    // Nor on Railway, where a caller reaching the origin directly is the
-    // recorded peer whatever else it sent.
-    onRailway(() => {
-      const direct = request({
-        'x-forwarded-for': '203.0.113.7, 79.127.151.4',
-        'x-real-ip': '104.16.0.2',
-        'cf-connecting-ip': '198.51.100.4',
-      });
-      expect(clientIp(direct)).toBe('203.0.113.7');
-      expect(cameThroughCloudflare(direct)).toBe(false);
-      // A chain shorter than the edge's own two entries was not written
-      // by the edge, so a Cloudflare address in it vouches for nothing.
-      const short = request({
-        'x-forwarded-for': '104.16.0.1',
-        'cf-connecting-ip': '198.51.100.4',
-      });
-      expect(cameThroughCloudflare(short)).toBe(false);
-      expect(clientIp(short)).toBe('104.16.0.1');
-      // And with no chain at all, X-Real-IP is not the edge's either.
-      expect(clientIp(request({'x-real-ip': '198.51.100.4'}))).toBe('10.0.0.9');
-    });
   });
 
   it('reports forwardedFor only for a chain of more than one hop', () => {

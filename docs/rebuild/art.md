@@ -718,7 +718,7 @@ trees at the edge, which are probably the time they were drawn at (`shots.mjs`, 
 ### In a production build
 
 `pnpm build` carries the art (`build/shipArtPlugin.ts`): four files committed
-in the art repository's `built`, so that a builder with no Chrome (Railway's)
+in the art repository's `built`, so that a builder with no Chrome (CI)
 can fetch them (`pnpm art`) and build what is checked out. A build has no loose pieces, so the art holds every stage of a
 paddy and joins the upgrades on. Without the files the build fails.
 

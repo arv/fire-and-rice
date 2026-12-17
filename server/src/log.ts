@@ -7,7 +7,7 @@ import type {ClientFields} from './event.ts';
  * headers, and so whether they are evidence or just something the caller
  * typed.
  *
- * Behind Railway's edge they are evidence: the proxy appends the peer it
+ * Behind a proxy they are evidence: the proxy appends the peer it
  * actually accepted, and a client cannot append after it. Run directly —
  * `node server/src/index.ts` on a public port, which the README documents
  * as a way to run this — nothing appends anything, and X-Forwarded-For is
@@ -15,23 +15,17 @@ import type {ClientFields} from './event.ts';
  * request a fresh identity for the asking, which costs the per-address
  * upload budget (replayUploads.ts) the whole of what it is for.
  *
- * So the headers are disbelieved unless something says otherwise.
- * SERF_TRUST_PROXY says so for any deployment that puts a proxy in front;
- * a Railway one says so by stamping its own variables into the
- * environment, so the arrangement this repo documents deploying to keeps
- * working without a new setting to forget on the day it is deployed.
+ * So the headers are disbelieved unless SERF_TRUST_PROXY says a proxy is
+ * in front.
  */
 function trustsProxyHeaders(): boolean {
   const flag = process.env.SERF_TRUST_PROXY;
-  if (flag !== undefined && flag !== '')
-    return flag !== '0' && flag.toLowerCase() !== 'false';
-  return onRailway();
-}
-
-/** Whether this process is one Railway started, by the variables it
- * stamps into every deployment's environment. */
-function onRailway(): boolean {
-  return Object.keys(process.env).some(k => k.startsWith('RAILWAY_'));
+  return (
+    flag !== undefined &&
+    flag !== '' &&
+    flag !== '0' &&
+    flag.toLowerCase() !== 'false'
+  );
 }
 
 /**
@@ -78,20 +72,12 @@ function isCloudflare(ip: string | undefined): boolean {
 
 /**
  * The address the trusted proxy itself saw the request arrive from: the
- * one hop in the forwarded chain that the caller had no hand in.
- *
- * On Railway that is the second entry from the end. Its edge discards
- * whatever X-Forwarded-For arrived and writes two of its own: the peer it
- * accepted, then its own node. Measured, not read off a page: a request
- * sent with a made-up X-Forwarded-For was logged with the sender's real
- * address followed by the edge's, and the made-up entry nowhere.
- *
- * Behind any other proxy (SERF_TRUST_PROXY) it is the last entry, the one
- * that proxy appended. Everything to its left is the caller's own writing.
+ * one hop in the forwarded chain that the caller had no hand in, the last
+ * entry, which that proxy appended. Everything to its left is the
+ * caller's own writing.
  */
 function proxyPeer(req: IncomingMessage): string | undefined {
   const chain = forwardedChain(req);
-  if (onRailway() && chain.length >= 2) return chain[chain.length - 2];
   return chain[chain.length - 1];
 }
 
@@ -103,11 +89,7 @@ function proxyPeer(req: IncomingMessage): string | undefined {
  * and never with no proxy to have recorded anything.
  */
 export function cameThroughCloudflare(req: IncomingMessage): boolean {
-  if (!trustsProxyHeaders()) return false;
-  // A Railway chain shorter than the two entries its edge always writes
-  // did not come through that edge, so nothing in it is the edge's word.
-  if (onRailway() && forwardedChain(req).length < 2) return false;
-  return isCloudflare(proxyPeer(req));
+  return trustsProxyHeaders() && isCloudflare(proxyPeer(req));
 }
 
 /** One header as a single trimmed value, or undefined when it is absent,
@@ -126,10 +108,7 @@ function headerValue(req: IncomingMessage, name: string): string | undefined {
  * Behind a proxy we believe, the peer is that proxy and the client rides
  * in a header. The one entry worth believing is the peer the proxy itself
  * recorded (proxyPeer). Getting the position wrong is quiet: every line
- * still carries an address, just not the player's. On Railway the last
- * entry is the edge's OWN node, which is how every production line came
- * to name a CDN in Czechia whoever was playing, one player's game came to
- * be filed under a village they had never heard of, and every player came
+ * still carries an address, just not the player's, and every player comes
  * to share one upload budget.
  *
  * When that peer is Cloudflare, the visitor is one hop further out, in
@@ -139,8 +118,7 @@ function headerValue(req: IncomingMessage, name: string): string | undefined {
  *
  * X-Real-IP is only the fallback for a configured proxy that sent no chain
  * at all: nothing appends to it, so one that arrives carrying a value is
- * indistinguishable from one the proxy wrote. Never on Railway, whose
- * edge always sends a chain.
+ * indistinguishable from one the proxy wrote.
  */
 export function clientIp(req: IncomingMessage): string {
   if (trustsProxyHeaders()) {
@@ -148,10 +126,8 @@ export function clientIp(req: IncomingMessage): string {
     const visitor = headerValue(req, 'cf-connecting-ip');
     if (visitor !== undefined && cameThroughCloudflare(req)) return visitor;
     if (peer) return peer;
-    // Not on Railway: its edge always sends a chain, so a request with
-    // none did not come through it and the header is the caller's own.
     const real = headerValue(req, 'x-real-ip');
-    if (real !== undefined && !onRailway()) return real;
+    if (real !== undefined) return real;
   }
   return req.socket.remoteAddress ?? 'unknown';
 }

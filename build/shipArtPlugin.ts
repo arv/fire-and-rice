@@ -47,7 +47,7 @@ export function partName(part: Part, bytes: Uint8Array): string {
 
 /** Where the files a build carries are kept: with the art they are made
  * from, and committed like it in the art's repository (Erik, 2026-12-04), so
- * that a builder with no Chrome to make them, such as Railway's, can fetch
+ * that a builder with no Chrome to make them, such as CI, can fetch
  * them and build what is checked out (tools/art/fetchArt.mjs). */
 export function builtFolder(root: string): string {
   return join(artHome(root), 'built');
