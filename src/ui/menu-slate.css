@@ -710,10 +710,18 @@
        is still read. */
     @media (width < 820px), (height <= 540px) {
       /* The keys' corner of the page: from the screen's edges to the far
-         side of the keys (three at most, 44px a finger's, 8px apart), and
-         the soft edge past that. */
+         side of the keys (44px a finger's, 8px apart: the settings and full
+         screen, and the account once there is one), and the soft edge past
+         that. */
       --keys-in: calc(var(--rim) + var(--frame) - 4px);
-      --keys-right: calc(max(var(--keys-in), var(--safe-right)) + 148px);
+      --keys-wide: 96px;
+      --keys-right: calc(
+        max(var(--keys-in), var(--safe-right)) + var(--keys-wide)
+      );
+
+      &:has(> .corner > .account) {
+        --keys-wide: 148px;
+      }
       --keys-top: calc(max(var(--keys-in), var(--safe-bottom)) + 44px);
       --keys-soft: 20px;
 
