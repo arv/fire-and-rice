@@ -705,15 +705,46 @@
     }
 
     /* Where the sheet is the whole page, the glyphs are on the paper, in
-       its lower right corner inside the frame, and what scrolls fades out
-       above them (menu.css). */
+       its lower right corner inside the frame. What scrolls under them
+       fades out there and nowhere else: beside them, on the same line, it
+       is still read. */
     @media (width < 820px), (height <= 540px) {
-      --fade-edge-bottom: calc(
-        max(calc(var(--rim) + var(--frame) - 4px), var(--safe-bottom)) + 44px
+      /* The keys' corner of the page: from the screen's edges to the far
+         side of the keys (44px a finger's, 8px apart: the settings and full
+         screen, and the account once there is one), and the soft edge past
+         that. */
+      --keys-in: calc(var(--rim) + var(--frame) - 4px);
+      --keys-wide: 96px;
+      --keys-right: calc(
+        max(var(--keys-in), var(--safe-right)) + var(--keys-wide)
       );
 
+      &:has(> .corner > .account) {
+        --keys-wide: 148px;
+      }
+      --keys-top: calc(max(var(--keys-in), var(--safe-bottom)) + 44px);
+      --keys-soft: 20px;
+
+      > .page {
+        mask-image:
+          var(--edges),
+          linear-gradient(
+            to left,
+            transparent var(--keys-right),
+            #000 calc(var(--keys-right) + var(--keys-soft))
+          ),
+          linear-gradient(
+            to top,
+            transparent var(--keys-top),
+            #000 calc(var(--keys-top) + var(--keys-soft))
+          );
+        /* The edges, over whatever is clear of the keys on either side. */
+        mask-composite: intersect, add;
+        scroll-padding-bottom: calc(var(--keys-top) + var(--keys-soft));
+      }
+
       .corner {
-        --corner: calc(var(--rim) + var(--frame) - 4px);
+        --corner: var(--keys-in);
         top: auto;
         bottom: max(var(--corner), var(--safe-bottom));
 

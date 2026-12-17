@@ -34,10 +34,8 @@
 
 @keyframes menu-fade-bottom {
   from {
-    --bottom-gone: var(--fade-edge-bottom, var(--fade-edge));
-    --bottom-whole: calc(
-      var(--fade-edge-bottom, var(--fade-edge)) + var(--fade)
-    );
+    --bottom-gone: var(--fade-edge);
+    --bottom-whole: calc(var(--fade-edge) + var(--fade));
   }
 }
 
@@ -78,15 +76,16 @@
       max(32px, var(--safe-bottom)) max(16px, var(--safe-left));
     box-sizing: border-box;
     scrollbar-color: var(--line) transparent;
-    mask-image: linear-gradient(
+    /* A look that lays something over the page adds to it (menu-slate.css). */
+    --edges: linear-gradient(
       transparent var(--top-gone),
       #000 var(--top-whole),
       #000 calc(100% - var(--bottom-whole)),
       transparent calc(100% - var(--bottom-gone))
     );
+    mask-image: var(--edges);
     /* What is reached by the keyboard is brought in clear of the fades. */
-    scroll-padding-block: calc(var(--fade-edge) + var(--fade))
-      calc(var(--fade-edge-bottom, var(--fade-edge)) + var(--fade));
+    scroll-padding-block: calc(var(--fade-edge) + var(--fade));
 
     /* Without a scroll to run along, these would run once in no time and
        leave the top faded for good: a browser that has none keeps no fade. */
@@ -766,11 +765,6 @@
 @media (height <= 540px) {
   .menu {
     --scale: 0.8;
-    /* The corner's keys stand over the bottom of what scrolls: it is gone
-       by their top, 44px at most, and fades out above them. */
-    --fade-edge-bottom: calc(
-      max(var(--corner, 16px), var(--safe-bottom)) + 44px
-    );
 
     > .page {
       gap: 12px;
@@ -811,9 +805,6 @@
           'build note' 1fr / auto minmax(0, 420px);
         justify-content: start;
         column-gap: 40px;
-        /* A fade over the corner's keys would cross the name too, which
-           stands clear of them. */
-        --fade-edge-bottom: var(--fade-edge);
 
         header {
           grid-area: name;
