@@ -62,10 +62,12 @@ import {
   setStats,
   setViolations,
   violations,
+  setVariety,
   setWeather,
   speed,
   standstill,
 } from '../ui/store';
+import {varietyAlert} from '../ui/varietyView';
 import {seatLabel} from '../ui/vassalView';
 import {artFailed, showFatal} from './fatalScreen';
 import {stampName} from './fileStore';
@@ -651,6 +653,11 @@ export async function runMatch(
           if (won && key && !replay) markMissionComplete(key);
         }
         if (msg.weather) setWeather(msg.weather);
+        if (msg.variety) {
+          setVariety(msg.variety);
+          const card = varietyAlert(msg.variety, homeSpot());
+          if (card) postAlert(card);
+        }
         // Almost always empty both times: a new empty array is a change to
         // everything that reads it, and this runs four times a second.
         if (msg.invariantViolations.length > 0 || violations().length > 0) {
