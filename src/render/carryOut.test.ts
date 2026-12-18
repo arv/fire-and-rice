@@ -276,7 +276,7 @@ describe('CarryOut', () => {
     );
     expect(givesOf(B.smithy, 1)).toEqual([Good.shovel]);
     const matchlock = takesOf(B.smithy, 8);
-    expect(matchlock.filter(g => g === Good.pigIron)).toHaveLength(2);
+    expect(matchlock.filter(g => g === Good.pigIron)).toHaveLength(1);
     expect(matchlock.filter(g => g === Good.charcoal)).toHaveLength(1);
     expect(givesOf(B.stable)).toEqual([]);
     // A plantation's load is a good of its crop; a tea house only takes in.

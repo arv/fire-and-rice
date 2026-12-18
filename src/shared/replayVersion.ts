@@ -192,7 +192,9 @@
  * falls due, the prestige leader wins, then the stronger army. A replay
  * that has one would run on past it in an older build.
  *
+ * 150: a matchlock takes 1 pig iron, not 2 (Erik, 2026-12-18).
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 149;
+export const REPLAY_VERSION = 150;

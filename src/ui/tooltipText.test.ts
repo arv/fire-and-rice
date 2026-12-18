@@ -50,7 +50,7 @@ describe('tooltip words', () => {
 
   it('give the smithy’s matchlock its own recipe, not the tools’', () => {
     expect(buildingWords(B.smithy)).toBe(
-      'Tool, spear or armour: charcoal ×1, pig iron ×1, 30 s. Matchlock (tier III): charcoal ×1, pig iron ×2, 45 s. Set how many of each to keep.',
+      'Tool, spear or armour: charcoal ×1, pig iron ×1, 30 s. Matchlock (tier III): charcoal ×1, pig iron ×1, 45 s. Set how many of each to keep.',
     );
   });
 
