@@ -22,6 +22,7 @@ import {
 } from '../../src/protocol/lobby.ts';
 import {decodeState, encodePong} from '../../src/protocol/state.ts';
 import {sanitizeCommands} from '../../src/sim/commands.ts';
+import {budgetAddress} from './address.ts';
 import {logEvent, type ClientFields} from './event.ts';
 import {
   MAX_COMMANDS_PER_FRAME,
@@ -129,6 +130,15 @@ const LIST_MIN_GAP_MS = 1000;
  * an error costs the seat its socket, which is too much for talking. */
 const CHAT_MIN_GAP_MS = 250;
 
+/** How many matches one address may begin in START_WINDOW_MS. Each is a
+ * world ticking for at least EMPTY_ROOM_TTL_MS, in an object of its own on
+ * Cloudflare, so a client starting tables in a loop costs real money. A
+ * table needs one start, so this is many matches; a house or a LAN party
+ * behind one address has room to play. Counted per address rather than
+ * per socket: a socket is free to open. */
+export const START_LIMIT = 10;
+export const START_WINDOW_MS = 10 * 60_000;
+
 /** A signed-in socket kept past its session, or past ACCOUNT_SOCKET_MAX_MS. */
 function overdue({account, openedMs}: Conn, nowMs: number): boolean {
   return (
@@ -198,6 +208,10 @@ export class Relay {
   readonly #conns = new WeakMap<SeatSocket, Conn>();
   /** The connections not yet closed. */
   readonly #open = new Set<Conn>();
+  /** When each address (budgetAddress) began its matches, oldest first,
+   * within the last START_WINDOW_MS. The map is kept in the order of each
+   * address's latest start, so the stale ones are always at its front. */
+  readonly #starts = new Map<string, number[]>();
 
   constructor(table: RoomTable, host: RelayHost) {
     this.table = table;
@@ -241,7 +255,7 @@ export class Relay {
         throw new Error('frame too large');
       }
       if (typeof data === 'string') {
-        this.#lobby(conn, JSON.parse(data) as ClientLobbyMsg);
+        this.#lobby(conn, JSON.parse(data) as ClientLobbyMsg, nowMs);
       } else {
         this.#binary(conn, data);
       }
@@ -391,7 +405,7 @@ export class Relay {
     return {room, seat};
   }
 
-  #lobby(conn: Conn, msg: ClientLobbyMsg): void {
+  #lobby(conn: Conn, msg: ClientLobbyMsg, nowMs: number): void {
     const {ws} = conn;
     if (!this.#host.lobby) {
       switch (msg.t) {
@@ -513,7 +527,11 @@ export class Relay {
           throw new Error('only the host starts the match');
         if (room.state !== 'lobby') throw new Error('already started');
         if (this.#starting.has(room)) break;
-        this.#start(conn, room);
+        if (!this.#claimStart(conn, nowMs))
+          throw new Error(
+            'Too many matches started from here lately. Try again in a few minutes.',
+          );
+        this.#start(conn, room, nowMs);
         break;
       }
       case 'rejoin': {
@@ -653,8 +671,44 @@ export class Relay {
     }
   }
 
+  /** Count a match start against the address of the host's socket. False,
+   * and nothing counted, when its window is full. */
+  #claimStart(conn: Conn, nowMs: number): boolean {
+    const since = nowMs - START_WINDOW_MS;
+    // The addresses whose window has passed go, from the front, so the map
+    // holds only those that started something lately, at a cost of what
+    // went rather than of every address there is.
+    for (const [address, times] of this.#starts) {
+      if (times.at(-1)! > since) break;
+      this.#starts.delete(address);
+    }
+    const address = budgetAddress(conn.client.ip);
+    const times = (this.#starts.get(address) ?? []).filter(t => t > since);
+    if (times.length >= START_LIMIT) {
+      logEvent('start_refused', `start refused: ${address} at its limit`, {
+        conn: conn.id,
+        ip: conn.client.ip,
+        room: conn.room?.code ?? null,
+      });
+      return false;
+    }
+    times.push(nowMs);
+    // To the back: this address started last.
+    this.#starts.delete(address);
+    this.#starts.set(address, times);
+    return true;
+  }
+
+  /** A start counted at `startedMs` that began no match: the address has
+   * it back. */
+  #unclaimStart(conn: Conn, startedMs: number): void {
+    const times = this.#starts.get(budgetAddress(conn.client.ip));
+    const at = times?.lastIndexOf(startedMs) ?? -1;
+    if (at >= 0) times!.splice(at, 1);
+  }
+
   /** Begin the host's match, and tell every seat where to sit down. */
-  #start(conn: Conn, room: Room): void {
+  #start(conn: Conn, room: Room, startedMs: number): void {
     this.#starting.add(room);
     // The lobby's sockets, in seat order, as they stand at the word go.
     const conns = room.seats.map(s => s.ws);
@@ -698,6 +752,7 @@ export class Relay {
     };
     const fail = (err: unknown): void => {
       this.#starting.delete(room);
+      this.#unclaimStart(conn, startedMs);
       console.error(`[serf] room ${room.code} failed to start:`, err);
       if (conn.seat?.ws === conn.ws) {
         sendJson(conn.ws, {
@@ -711,6 +766,7 @@ export class Relay {
       begun = this.#host.begin(room, this.#connsOf(conns));
     } catch (err) {
       this.#starting.delete(room);
+      this.#unclaimStart(conn, startedMs);
       throw err;
     }
     if (begun instanceof Promise) begun.then(settle, fail);

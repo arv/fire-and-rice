@@ -85,6 +85,11 @@ export interface Seat {
   token: string;
   ws: SeatSocket | null;
   lastSeq: number;
+  /** Unit orders this seat may still give (see ORDER_RATE), as of
+   * `budgetTick`. Unset is a full budget: a seat, or a restored room,
+   * starts with one. */
+  budget?: number;
+  budgetTick?: number;
   connected: boolean;
   /** The page behind this socket reports itself hidden (a backgrounded
    * phone). The seat keeps its chair and its socket — this is a battery
@@ -206,10 +211,35 @@ export function matchWorldConfig(room: Room): WorldConfig {
 }
 
 /**
+ * Unit orders a seat may give per second, and at once. An order costs one,
+ * and one more for each unit it names: the units are what a tick pays for
+ * (each one ordered to walk is a path search), and an order naming none is
+ * nearly free. A whole army of the most units one order can name
+ * (MAX_ORDER_UNITS) goes at once, and a few more right after; a client in
+ * a loop gets this much a second and no more, where it once got hundreds
+ * of searches a tick. The budget is per seat, so no seat's orders can
+ * crowd out another's.
+ */
+export const ORDER_RATE = 1024;
+export const ORDER_BURST = 2048;
+
+/** The order as the tick will take it: each unit it names once, and only
+ * the seat's own, which are all a handler acts on (ownership never
+ * changes). What a client names besides costs nothing and is kept in no
+ * replay. */
+function ownOrder(world: World, playerId: number, cmd: SimCommand): SimCommand {
+  if (!('unitIds' in cmd)) return cmd;
+  const unitIds = [...new Set(cmd.unitIds)].filter(
+    id => world.units.get(id)?.owner === playerId,
+  );
+  return {...cmd, unitIds};
+}
+
+/**
  * Queue a client's orders for the next tick. `seq` only guards against
  * duplicates on a reconnect — ordering within a tick is by seat, and the
  * playerId is stamped here from the authenticated seat, never trusted from
- * the wire.
+ * the wire. Orders past the seat's budget are dropped.
  */
 export function queueCommands(
   room: Room,
@@ -217,24 +247,26 @@ export function queueCommands(
   seq: number,
   commands: SimCommand[],
 ): void {
+  const world = room.world;
+  if (!world) return;
   if (seq <= seat.lastSeq) return; // already applied (reconnect replay)
   if (isDecided(room)) return; // nothing will ever apply them
   seat.lastSeq = seq;
-  for (const cmd of commands) {
-    // Everything queued is applied in one tick, on the thread every other
-    // room ticks on. A backlog this deep is nobody playing, so the overflow
-    // is dropped rather than allowed to stall the process.
-    if (room.queued.length >= MAX_QUEUED) break;
+  // Refilled by the match's own clock, so a paused or restored match
+  // gives no more than it plays.
+  const refill =
+    ((world.tick - (seat.budgetTick ?? 0)) * ORDER_RATE * TICK_MS) / 1000;
+  let budget = Math.min(ORDER_BURST, (seat.budget ?? ORDER_BURST) + refill);
+  for (const raw of commands) {
+    const cmd = ownOrder(world, seat.playerId, raw);
+    const cost = 1 + ('unitIds' in cmd ? cmd.unitIds.length : 0);
+    if (cost > budget) break;
+    budget -= cost;
     room.queued.push({playerId: seat.playerId, cmd});
   }
+  seat.budget = budget;
+  seat.budgetTick = world.tick;
 }
-
-/**
- * Orders a room may hold between ticks. Four seats clicking as fast as
- * hands allow is a handful; this is only reached by a client submitting
- * frames in a loop.
- */
-const MAX_QUEUED = 256;
 
 /**
  * How long a pump may take before it is worth complaining about. A room
