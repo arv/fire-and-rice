@@ -21,7 +21,10 @@ import {
   type AiProfile,
 } from '../defs/ai.ts';
 import * as Match from '../ids/matchStateEnum.ts';
+import {NO_ID} from '../ids/types.ts';
+import {omensOf} from '../systems/variety.ts';
 import type {PlayerState, World} from '../world.ts';
+import {adaptProfile, surveyHome} from './adapt.ts';
 import {takeCensus} from './census.ts';
 import {newMemory, type AiContext} from './context.ts';
 import {runEconomy} from './economy.ts';
@@ -31,6 +34,9 @@ import {AiSight} from './sight.ts';
 export interface BrainOptions {
   /** In place of the difficulty's own profile. */
   profile?: AiProfile;
+  /** Fit the profile to the ground and the omens (adapt.ts). Default true;
+   * never in a mission, whose rivals are set as authored. */
+  adapt?: boolean;
   /** Hears what holds the brain up and what it sets out to do. */
   note?: (tick: number, text: string) => void;
 }
@@ -40,11 +46,30 @@ export function computerBrain(
   options: BrainOptions = {},
 ): AiBrain {
   const playerId = player.id;
-  const profile = options.profile ?? aiProfile(player.difficulty);
+  const base = options.profile ?? aiProfile(player.difficulty);
   const memory = newMemory();
   let sight: AiSight | undefined;
+  // Fitted on the first think, when the world is first seen.
+  let profile: AiProfile | undefined;
+  const fit = (world: World): AiProfile => {
+    if (
+      options.adapt === false ||
+      world.missionId !== NO_ID ||
+      !world.starts[playerId]
+    ) {
+      return base;
+    }
+    const ground = surveyHome(world.map, world.starts[playerId]);
+    const fitted = adaptProfile(base, ground, omensOf(world));
+    for (const why of fitted.why) options.note?.(world.tick, why);
+    return fitted.profile;
+  };
 
-  const context = (world: World, eyes: AiSight): AiContext => ({
+  const context = (
+    world: World,
+    eyes: AiSight,
+    profile: AiProfile,
+  ): AiContext => ({
     world,
     owner: playerId,
     profile,
@@ -56,6 +81,7 @@ export function computerBrain(
 
   const decide = (world: World): SimCommand[] => {
     if (world.outcome.state === Match.over) return [];
+    profile ??= fit(world);
     const at = world.tick + playerId * AI_SEAT_OFFSET;
     const slot = at % AI_BEAT_TICKS;
     if (!sight) {
@@ -65,13 +91,13 @@ export function computerBrain(
       sight.look(world);
     }
     if (AI_MILITARY_SLOTS.includes(slot)) {
-      return runMilitary(context(world, sight));
+      return runMilitary(context(world, sight, profile));
     }
     if (
       slot === AI_ECONOMY_SLOT &&
       Math.floor(at / AI_BEAT_TICKS) % profile.economyBeats === 0
     ) {
-      return runEconomy(context(world, sight));
+      return runEconomy(context(world, sight, profile));
     }
     return [];
   };

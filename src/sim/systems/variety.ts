@@ -9,6 +9,7 @@ import {
   homeLayoutId,
   MAX_DRAWN_OMENS,
   omenDef,
+  type OmenDef,
   omenId,
   OMENS,
   omensAgree,
@@ -90,7 +91,8 @@ export function varietyOf(world: World): Variety {
   return getSlice(world, varietySlice);
 }
 
-function omensOf(world: World) {
+/** The omens this match is under. */
+export function omensOf(world: World): OmenDef[] {
   return varietyOf(world).omens.flatMap(id => omenDef(id) ?? []);
 }
 
