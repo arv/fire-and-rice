@@ -175,6 +175,7 @@ describe('the difficulty profiles', () => {
       siege: false,
       policyOdds: {warriorClass: 0.5, freeMarkets: 0.5},
       stipendShare: 1,
+      deadlineEndgameTicks: minutes(8),
     });
     // 31 for every seat, and 7 more for one policy or another.
     expect(buildOrder).toHaveLength(38);

@@ -122,6 +122,12 @@ export interface AiProfile {
    * come to more than this share of the rice its paddies grow (Infinity:
    * it arms whom it can, and lets what it cannot pay be owed). */
   stipendShare: number;
+  /** In a match with a time limit, the last stretch before it in which the
+   * seat plays to it: leading in prestige, it attacks nobody; trailing, it
+   * goes after the leader with every soldier, at even odds. With a limit it
+   * also raises its tea before the rest of the third tier. 0: it pays the
+   * limit no mind (sim/ai/deadline.ts). */
+  deadlineEndgameTicks: number;
 }
 
 /** A warrior class pays its soldiers a stipend in rice: more paddies and a
@@ -243,6 +249,8 @@ function normal(): AiProfile {
     siege: false,
     policyOdds: {warriorClass: 0.5, freeMarkets: 0.5},
     stipendShare: 1,
+    // A guess: one year, the time a last push takes to march and fight.
+    deadlineEndgameTicks: minutes(8),
   };
 }
 
@@ -298,6 +306,8 @@ function easy(): AiProfile {
     // The simple choices, and always the same: no stipend to plan for, and
     // no market it would need.
     policyOdds: {warriorClass: 0, freeMarkets: 0},
+    // Nor does it play to a time limit.
+    deadlineEndgameTicks: 0,
   };
 }
 
@@ -385,6 +395,10 @@ export function aiProfile(difficulty: DifficultyId | 0): AiProfile {
 }
 
 /* Where things stand, in tiles. */
+/** A seat behind on prestige in the last stretch before a time limit
+ * attacks the leader at this share of the defenders' strength: even odds,
+ * where it would usually want attackRatio. A guess. */
+export const AI_PUSH_RATIO = 1;
 /** A soldier this near one of its buildings is at home. */
 export const AI_HOME_RADIUS = 18;
 /* An enemy soldier is a threat this near a headquarters or a military

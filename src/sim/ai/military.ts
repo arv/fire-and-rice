@@ -30,6 +30,7 @@ import {
   AI_LOOK_AROUND,
   AI_OUTPOST_RADIUS,
   AI_OUTPOST_STAND,
+  AI_PUSH_RATIO,
   AI_RALLY_DISTANCE,
   AI_RAID_GAP_TICKS,
   AI_RALLY_RADIUS,
@@ -65,7 +66,12 @@ import * as K from '../ids/commandKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as Season from '../ids/seasonIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
-import type {BuildingTypeId, EntityId, UnitTypeId} from '../ids/types.ts';
+import type {
+  BuildingTypeId,
+  EntityId,
+  Owner,
+  UnitTypeId,
+} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {inPlayArea} from '../map.ts';
@@ -84,6 +90,7 @@ import {weatherOf} from '../systems/weather.ts';
 import {type Building, isLaden, type Unit} from '../world.ts';
 import {atDoors, centreOf, inStore, isManned} from './census.ts';
 import {frontPoint, homeOf, isVassal, type AiContext} from './context.ts';
+import {endgameOf} from './deadline.ts';
 import {
   FARM_GUARD,
   farmPosts,
@@ -423,6 +430,13 @@ function keyOf(ctx: AiContext, b: {x: number; y: number}): number {
   return tileIdx(b.x, b.y, ctx.world.map.size);
 }
 
+/** How a last push before the time limit bends the choice of target: only
+ * this seat's buildings, at this share of the usual odds. */
+interface Push {
+  owner: Owner;
+  ratio: number;
+}
+
 /** The weakest exposed building it can take with the strength at hand, or
  * null. Watchtowers are raided keeping a guard at home. */
 function chooseTarget(
@@ -430,6 +444,7 @@ function chooseTarget(
   strength: number,
   guard: number,
   from: Point,
+  push?: Push,
 ): Aim | null {
   const {ctx} = field;
   if (isVassal(ctx)) return null;
@@ -437,6 +452,7 @@ function chooseTarget(
   let best: Aim | null = null;
   let bestCost = Infinity;
   for (const target of known) {
+    if (push && target.owner !== push.owner) continue;
     const met = ctx.memory.repulsed.get(keyOf(ctx, target));
     const defence = Math.max(
       defenceOf(field, target, known),
@@ -446,7 +462,7 @@ function chooseTarget(
     // halved too.
     const weak = isWeakened(ctx, target.owner);
     const need = Math.max(
-      ctx.profile.attackRatio * defence,
+      (push?.ratio ?? ctx.profile.attackRatio) * defence,
       minimumFor(ctx, target.type) * (weak ? 0.5 : 1),
     );
     const raid = target.type === B.watchtower;
@@ -795,9 +811,18 @@ function attack(field: Field): SimCommand[] | null {
     able = able.filter(u => u.kind !== U.musketeer);
   }
   if (able.length === 0) return null;
+  // The last stretch before a time limit: a leader keeps what it has, and
+  // a seat behind has nothing left to keep soldiers back for.
+  const end = endgameOf(world, ctx.owner, profile);
+  if (end.stand === 'ahead') return null;
+  const push =
+    end.stand === 'behind'
+      ? {owner: end.leader, ratio: AI_PUSH_RATIO}
+      : undefined;
+  const guard = push ? 0 : profile.homeGuard;
   const strength = total(able);
   const home = homeOf(ctx);
-  const aim = chooseTarget(field, strength, profile.homeGuard, home);
+  const aim = chooseTarget(field, strength, guard, home, push);
   if (!aim) return null;
   if (
     aim.raid &&
@@ -813,7 +838,7 @@ function attack(field: Field): SimCommand[] | null {
   // A raid takes what it needs and some over; an assault takes all but the
   // guard.
   const force: Unit[] = [];
-  const wanted = aim.raid ? aim.need * 1.25 : strength - profile.homeGuard;
+  const wanted = aim.raid ? aim.need * 1.25 : strength - guard;
   let taken = 0;
   for (const u of order) {
     if (taken >= wanted) break;

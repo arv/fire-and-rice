@@ -24,6 +24,7 @@ import * as Match from '../ids/matchStateEnum.ts';
 import type {PlayerState, World} from '../world.ts';
 import {takeCensus} from './census.ts';
 import {newMemory, type AiContext} from './context.ts';
+import {deadlinePlan} from './deadline.ts';
 import {runEconomy} from './economy.ts';
 import {runMilitary} from './military.ts';
 import {AiSight} from './sight.ts';
@@ -40,14 +41,20 @@ export function computerBrain(
   options: BrainOptions = {},
 ): AiBrain {
   const playerId = player.id;
-  const profile = options.profile ?? aiProfile(player.difficulty);
+  const given = options.profile ?? aiProfile(player.difficulty);
+  /** The plan as the match's time limit shapes it, settled at the first
+   * think: the limit never changes. */
+  let profile: AiProfile | undefined;
   const memory = newMemory();
   let sight: AiSight | undefined;
 
   const context = (world: World, eyes: AiSight): AiContext => ({
     world,
     owner: playerId,
-    profile,
+    profile: (profile ??= {
+      ...given,
+      buildOrder: deadlinePlan(world, given),
+    }),
     sight: eyes,
     census: takeCensus(world, playerId),
     memory,
@@ -69,7 +76,7 @@ export function computerBrain(
     }
     if (
       slot === AI_ECONOMY_SLOT &&
-      Math.floor(at / AI_BEAT_TICKS) % profile.economyBeats === 0
+      Math.floor(at / AI_BEAT_TICKS) % given.economyBeats === 0
     ) {
       return runEconomy(context(world, sight));
     }
