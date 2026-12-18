@@ -184,7 +184,11 @@
  * as sake already did not; the prestige is earned all the same (Erik,
  * 2026-12-14).
  *
+ * 148: computer seats at Normal and Hard raise two tea gardens and a tea
+ * house from the third tier, so their ceremonies earn prestige; a tea
+ * garden's site must be hillside, as the sim requires.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 147;
+export const REPLAY_VERSION = 148;
