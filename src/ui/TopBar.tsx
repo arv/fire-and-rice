@@ -18,7 +18,7 @@ import * as Tier from '../sim/ids/tierIdEnum.ts';
 import {TIER_NAMES} from './buildLock';
 import {DistributionButton} from './Distribution';
 import {SURRENDER_DIALOG, useEnd} from './EndScreen';
-import {stillPlaying} from './endView';
+import {stillPlaying, timeLimitOf} from './endView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {PolicyButton, PolicySheet} from './Policies';
@@ -240,7 +240,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             label="Prestige"
             about={prestigeWords(
               outcome()?.conquestOnly ?? false,
-              outcome()?.deadline ?? -1,
+              timeLimitOf(outcome()),
             )}
             value={me()?.prestige ?? 0}
             digits={3}

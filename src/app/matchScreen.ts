@@ -37,7 +37,12 @@ import {
 } from '../ui/alertView';
 import {TIER_NAMES} from '../ui/buildLock';
 import {markMissionComplete} from '../ui/campaign';
-import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
+import {
+  countdownNews,
+  lapseNews,
+  stillPlaying,
+  timeLimitOf,
+} from '../ui/endView';
 import {mountHud} from '../ui/mount';
 import {
   mission,
@@ -451,7 +456,14 @@ export async function runMatch(
       });
       if (card) postAlert(card);
       if (event.kind === EventKind.prestigeCountdown) {
-        setNotice(countdownNews(event.leader, myPlayerId()));
+        setNotice(
+          countdownNews(
+            event.leader,
+            myPlayerId(),
+            event.endTick,
+            timeLimitOf(outcome()),
+          ),
+        );
       } else if (
         event.kind === EventKind.playerDefeated &&
         event.loser !== myPlayerId()

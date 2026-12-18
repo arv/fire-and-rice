@@ -11,6 +11,7 @@ import {
   lapseNews,
   lostByRule,
   stillPlaying,
+  timeLimitOf,
 } from './endView';
 
 const seat = (id: number, more: Partial<PlayerSnap> = {}): PlayerSnap =>
@@ -144,6 +145,24 @@ describe('the time limit', () => {
     const late = {...limited, countdownBy: 1, countdownEnd: 47 * 60 * 20};
     expect(deadlineLine(late, 44 * 60 * 20)).toBe('Most prestige wins in 1:00');
     expect(deadlineLine({...limited, state: Match.over}, 0)).toBeNull();
+  });
+
+  it('reads no time limit from an outcome that has no such field', () => {
+    const {deadline: _, byDeadline: __, ...older} = playing;
+    expect(deadlineLine(older as OutcomeSnap, 0)).toBeNull();
+    expect(timeLimitOf(older as OutcomeSnap)).toBe(NO_ID);
+    expect(timeLimitOf(limited)).toBe(45 * 60 * 20);
+  });
+
+  it('tells a countdown that time will run out first', () => {
+    const limit = 45 * 60 * 20;
+    expect(countdownNews(0, 0, 47 * 60 * 20, limit)).toBe(
+      'You reached 200 prestige. Time runs out first: keep the most prestige until then to win.',
+    );
+    expect(countdownNews(1, 0, 47 * 60 * 20, limit)).toBe(
+      'Player 2 reached 200 prestige. Time runs out first: the most prestige then wins.',
+    );
+    expect(countdownNews(0, 0, 44 * 60 * 20, limit)).toBe(countdownNews(0, 0));
   });
 
   it('says on the end screen that time ran out, and who led', () => {
