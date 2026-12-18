@@ -53,6 +53,17 @@ describe('sanitizeLobbyConfig', () => {
     expect('size' in sanitizeLobbyConfig(sized, {size: null})).toBe(false);
   });
 
+  it('takes only an offered time limit, and null for none', () => {
+    const limited = sanitizeLobbyConfig(base, {deadline: 45});
+    expect(limited.deadline).toBe(45);
+    for (const bad of [7, -30, 45.5, '45', true]) {
+      expect(sanitizeLobbyConfig(limited, {deadline: bad}).deadline).toBe(45);
+    }
+    expect('deadline' in sanitizeLobbyConfig(limited, {deadline: null})).toBe(
+      false,
+    );
+  });
+
   it('keeps the base where the patch is silent', () => {
     expect(sanitizeLobbyConfig(base, {ai: 1})).toEqual({...base, ai: 1});
     expect(sanitizeLobbyConfig(base, {})).toEqual(base);
