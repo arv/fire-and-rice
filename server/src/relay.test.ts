@@ -453,6 +453,32 @@ describe('starting matches', () => {
     expect(begun()).toBe(START_LIMIT + 1);
   });
 
+  it('counts no start whose match could not be begun', async () => {
+    let tries = 0;
+    let fails = true;
+    const relay = new Relay(new RoomTable(), {
+      lobby: true,
+      begin: () => {
+        tries++;
+        if (fails) return Promise.reject(new Error('room object down'));
+        return {route: 'a'.repeat(64), seats: [{kind: 'human'}]};
+      },
+    });
+    const ws = socket();
+    const conn = relay.open(ws, {ip: '203.0.113.7', ua: 'test'}, undefined, 0);
+    relay.message(conn, JSON.stringify({t: 'create', open: false}), 0);
+    for (let i = 0; i < 2 * START_LIMIT; i++) {
+      relay.message(conn, JSON.stringify({t: 'start'}), i);
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    expect(tries).toBe(2 * START_LIMIT);
+    fails = false;
+    relay.message(conn, JSON.stringify({t: 'start'}), 2 * START_LIMIT);
+    expect(tries).toBe(2 * START_LIMIT + 1);
+    expect(ws.said.at(-1)).toMatchObject({t: 'begin'});
+  });
+
   it('begins again once the oldest start is a window old', () => {
     const {start, begun} = countingLobby();
     for (let i = 0; i < START_LIMIT; i++) start('203.0.113.7', i);

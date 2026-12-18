@@ -209,7 +209,8 @@ export class Relay {
   /** The connections not yet closed. */
   readonly #open = new Set<Conn>();
   /** When each address (budgetAddress) began its matches, oldest first,
-   * within the last START_WINDOW_MS. */
+   * within the last START_WINDOW_MS. The map is kept in the order of each
+   * address's latest start, so the stale ones are always at its front. */
   readonly #starts = new Map<string, number[]>();
 
   constructor(table: RoomTable, host: RelayHost) {
@@ -530,7 +531,7 @@ export class Relay {
           throw new Error(
             'Too many matches started from here lately. Try again in a few minutes.',
           );
-        this.#start(conn, room);
+        this.#start(conn, room, nowMs);
         break;
       }
       case 'rejoin': {
@@ -674,10 +675,12 @@ export class Relay {
    * and nothing counted, when its window is full. */
   #claimStart(conn: Conn, nowMs: number): boolean {
     const since = nowMs - START_WINDOW_MS;
-    // The addresses whose window has passed go, so the map holds only
-    // those that started something lately.
+    // The addresses whose window has passed go, from the front, so the map
+    // holds only those that started something lately, at a cost of what
+    // went rather than of every address there is.
     for (const [address, times] of this.#starts) {
-      if (times.at(-1)! <= since) this.#starts.delete(address);
+      if (times.at(-1)! > since) break;
+      this.#starts.delete(address);
     }
     const address = budgetAddress(conn.client.ip);
     const times = (this.#starts.get(address) ?? []).filter(t => t > since);
@@ -690,12 +693,22 @@ export class Relay {
       return false;
     }
     times.push(nowMs);
+    // To the back: this address started last.
+    this.#starts.delete(address);
     this.#starts.set(address, times);
     return true;
   }
 
+  /** A start counted at `startedMs` that began no match: the address has
+   * it back. */
+  #unclaimStart(conn: Conn, startedMs: number): void {
+    const times = this.#starts.get(budgetAddress(conn.client.ip));
+    const at = times?.lastIndexOf(startedMs) ?? -1;
+    if (at >= 0) times!.splice(at, 1);
+  }
+
   /** Begin the host's match, and tell every seat where to sit down. */
-  #start(conn: Conn, room: Room): void {
+  #start(conn: Conn, room: Room, startedMs: number): void {
     this.#starting.add(room);
     // The lobby's sockets, in seat order, as they stand at the word go.
     const conns = room.seats.map(s => s.ws);
@@ -739,6 +752,7 @@ export class Relay {
     };
     const fail = (err: unknown): void => {
       this.#starting.delete(room);
+      this.#unclaimStart(conn, startedMs);
       console.error(`[serf] room ${room.code} failed to start:`, err);
       if (conn.seat?.ws === conn.ws) {
         sendJson(conn.ws, {
@@ -752,6 +766,7 @@ export class Relay {
       begun = this.#host.begin(room, this.#connsOf(conns));
     } catch (err) {
       this.#starting.delete(room);
+      this.#unclaimStart(conn, startedMs);
       throw err;
     }
     if (begun instanceof Promise) begun.then(settle, fail);
