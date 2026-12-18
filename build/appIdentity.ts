@@ -90,8 +90,14 @@ export function identityFor(channel: Channel): Identity {
       // Installed, it is held sideways, which the game is laid out for.
       // iOS reads no orientation from a manifest.
       orientation: 'landscape',
-      background_color: '#223526',
-      theme_color: '#223526',
+      // Both are the icon's own colours (identity/stable/icon.svg). The
+      // splash an installed app opens on is the icon over
+      // background_color, so that is the icon's field and the two meet
+      // without an edge. theme_color tints the system bars over the running
+      // game, which is dark, so it is the crow's ink and not the field;
+      // index.html's theme-color meta says the same for a browser tab.
+      background_color: '#efe3cc',
+      theme_color: '#15110f',
       icons: [
         manifestIcon('icon-192.png'),
         manifestIcon('icon-512.png'),
