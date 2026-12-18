@@ -32,6 +32,7 @@ import {
   parseDifficultyId,
 } from '../sim/defs/difficulty';
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
+import {DEADLINE_CHOICES} from '../sim/defs/prestige';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import {Crest, seatCss} from './Crest';
 import {ReplayNotice, SharingLine} from './ReplayNotice.tsx';
@@ -240,6 +241,35 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
               {size => (
                 <option value={size} selected={view().config.size === size}>
                   {size} tiles
+                </option>
+              )}
+            </For>
+          </select>
+        </div>
+        <div class="field">
+          <Info
+            tip={{
+              text: 'When time runs out, the most prestige wins; on a tie, the stronger army.',
+              note: hostOnly(),
+            }}
+          >
+            Time limit
+          </Info>
+          <select
+            aria-label="Time limit"
+            disabled={!isHost()}
+            onChange={e => {
+              const limit = Number(e.currentTarget.value);
+              props.hooks.onConfig({deadline: limit > 0 ? limit : null});
+            }}
+          >
+            <option value="0" selected={view().config.deadline === undefined}>
+              None
+            </option>
+            <For each={DEADLINE_CHOICES}>
+              {n => (
+                <option value={n} selected={view().config.deadline === n}>
+                  {n} minutes
                 </option>
               )}
             </For>

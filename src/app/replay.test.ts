@@ -79,6 +79,20 @@ describe('replay format', () => {
     ).toBeNull(); // players missing
   });
 
+  it('keeps only an offered time limit', () => {
+    const limited = (deadlineMinutes: unknown) =>
+      parseReplay(
+        JSON.stringify({
+          ...sample(),
+          config: {...sample().config, deadlineMinutes},
+        }),
+      )!.config.deadlineMinutes;
+    expect(limited(45)).toBe(45);
+    for (const odd of [7, 0.5, 1e13, -45, '45']) {
+      expect(limited(odd)).toBeUndefined();
+    }
+  });
+
   it('refuses a recording that claims to run for ever', () => {
     // endTick is where playback stops, and it is a number in a file that
     // may have been written by anyone: since the shelf takes uploads from

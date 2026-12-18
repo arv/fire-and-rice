@@ -188,7 +188,11 @@
  * house from the third tier, so their ceremonies earn prestige; a tea
  * garden's site must be hillside, as the sim requires.
  *
+ * 149: a match may have a time limit (WorldConfig.deadlineMinutes): when it
+ * falls due, the prestige leader wins, then the stronger army. A replay
+ * that has one would run on past it in an older build.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 148;
+export const REPLAY_VERSION = 149;

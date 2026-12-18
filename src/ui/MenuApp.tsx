@@ -52,6 +52,7 @@ import {
   parseMissionId,
   type CampaignDef,
 } from '../sim/defs/missions';
+import {DEADLINE_CHOICES} from '../sim/defs/prestige';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import {accountControl} from './Account';
 import {campaignRows, completedMissions} from './campaign';
@@ -358,6 +359,8 @@ function setRoomInUrl(code: string | null): void {
 /** A new game's settings, kept while the player looks at other screens. */
 const [ai, setAi] = createSignal('1');
 const [strength, setStrength] = createSignal('normal');
+/** Minutes, or '' for no time limit. */
+const [timeLimit, setTimeLimit] = createSignal('');
 
 function NewGame(props: {open(url: string): void}): JSX.Element {
   return (
@@ -366,7 +369,9 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
       onSubmit={e => {
         e.preventDefault();
         const level = ai() !== '0' ? `&difficulty=${strength()}` : '';
-        props.open(`?seed=${randomSeed()}&ai=${ai()}${level}`);
+        const limit =
+          ai() !== '0' && timeLimit() !== '' ? `&deadline=${timeLimit()}` : '';
+        props.open(`?seed=${randomSeed()}&ai=${ai()}${level}${limit}`);
       }}
     >
       <div class="field">
@@ -392,6 +397,21 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
         >
           <For each={DIFFICULTY_DEFS}>
             {def => <option value={def.key}>{def.name}</option>}
+          </For>
+        </select>
+      </div>
+      <div class="field">
+        <Info tip="When time runs out, the most prestige wins; on a tie, the stronger army.">
+          Time limit
+        </Info>
+        <select
+          aria-label="Time limit"
+          value={timeLimit()}
+          onChange={e => setTimeLimit(e.currentTarget.value)}
+        >
+          <option value="">None</option>
+          <For each={DEADLINE_CHOICES}>
+            {n => <option value={String(n)}>{n} minutes</option>}
           </For>
         </select>
       </div>

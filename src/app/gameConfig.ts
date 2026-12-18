@@ -2,6 +2,7 @@ import {DEFAULT_SEED, MAX_SEATS} from '../protocol/lobby';
 import type {WorldConfig} from '../sim/create';
 import {difficultyDef, parseDifficultyId} from '../sim/defs/difficulty';
 import {missionDef, parseMissionId} from '../sim/defs/missions';
+import {DEADLINE_CHOICES} from '../sim/defs/prestige';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import type {DifficultyId} from '../sim/ids/types';
 
@@ -43,6 +44,7 @@ export function configFromUrl(search: string): GameConfig {
     };
   }
   const mapSize = number(params, 'size');
+  const deadline = number(params, 'deadline');
   // ?ai=N is N computer opponents (you are seat 0); ?players=N is the dev
   // testbed of N human seats, the others sitting still.
   const ai = Math.max(0, Math.min(MAX_SEATS - 1, number(params, 'ai') ?? 0));
@@ -68,6 +70,10 @@ export function configFromUrl(search: string): GameConfig {
     ...(mapSize !== undefined ? {mapSize} : {}),
     // ?victory=conquest; anything else is conquest and prestige.
     ...(params.get('victory') === 'conquest' ? {conquestOnly: true} : {}),
+    // ?deadline=45, one of the offered time limits; anything else is none.
+    ...(deadline !== undefined && DEADLINE_CHOICES.includes(deadline)
+      ? {deadlineMinutes: deadline}
+      : {}),
     myPlayerId: 0,
     adminEnabled: true, // single player keeps the sandbox switches
   };

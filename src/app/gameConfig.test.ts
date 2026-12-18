@@ -39,6 +39,18 @@ describe('configFromUrl', () => {
     ).toBeUndefined();
   });
 
+  it('takes only an offered time limit', () => {
+    expect(configFromUrl('?ai=1&deadline=45').deadlineMinutes).toBe(45);
+    for (const raw of ['', '7', '-30', 'soon', '45.5']) {
+      expect(
+        configFromUrl(`?ai=1&deadline=${raw}`).deadlineMinutes,
+      ).toBeUndefined();
+    }
+    expect(configFromUrl('?mission=valley&deadline=45').deadlineMinutes).toBe(
+      undefined,
+    );
+  });
+
   it('ignores a mission nobody has heard of', () => {
     for (const name of ['nonesuch', 'constructor', '']) {
       expect(configFromUrl(`?mission=${name}`).mission).toBeUndefined();

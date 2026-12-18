@@ -51,13 +51,14 @@ function advance(room: Room, ticks: number): void {
   }
 }
 
-function match(humans: number, conquestOnly = false) {
+function match(humans: number, conquestOnly = false, deadline?: number) {
   const room = table.createRoom('closed', {
     ai: 0,
     seed: 7,
     size: DEFAULT_MAP_SIZE,
     difficulty: 'normal',
     conquestOnly,
+    ...(deadline !== undefined ? {deadline} : {}),
   });
   const seats: {seat: Seat; frames: Uint8Array[]}[] = [];
   for (let i = 0; i < humans; i++) {
@@ -140,6 +141,17 @@ describe('the end of a networked match', () => {
       tickWorld(again, due?.tick === again.tick ? due.commands : []);
     }
     expect(hashWorld(again)).toBe(hashWorld(room.world!));
+  });
+
+  it('keeps the time limit in its replay', () => {
+    const {room, seats} = match(2, false, 45);
+    queueCommands(room, seats[1]!.seat, 1, [{kind: CommandKind.surrender}]);
+    advance(room, 1);
+    const replay = parseReplay(replayFor(room, seats[0]!.seat)!)!;
+    expect(replay.config.deadlineMinutes).toBe(45);
+    expect(createWorld(replay.config).outcome.deadline).toBe(
+      room.world!.outcome.deadline,
+    );
   });
 
   it('sends the whole history to a seat that comes back to it', () => {
