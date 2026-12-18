@@ -45,6 +45,7 @@ import {garrisonOf, isMilitary} from './garrisons.ts';
 import {noteReaped} from './harvestTally.ts';
 import {consume, produce} from './logisticsLedger.ts';
 import {reapedRice} from './submission.ts';
+import {paddyYieldOf} from './variety.ts';
 
 function paddies(world: World): Building[] {
   return [...world.buildings.values()].filter(
@@ -123,7 +124,9 @@ function loadsSown(world: World, b: Building): number {
     warriorPolicy === PolicyId.warriorFarmers
       ? 1 + farmerBonus(b, posts(world, b.owner), warriorPolicy)
       : 1;
-  return Math.round(PADDY_LOADS * survey * weir * farmers);
+  return Math.round(
+    PADDY_LOADS * survey * weir * farmers * paddyYieldOf(world),
+  );
 }
 
 /** A typhoon arrives over (x, y). What stands under it loses a share, less

@@ -10,6 +10,7 @@ import {
   nodeFits,
   terrainDef,
 } from './defs/terrain.ts';
+import {HOME_LAYOUTS} from './defs/variety.ts';
 import {doorTile, FACE_SOUTH, placementProblem} from './footprint.ts';
 import * as B from './ids/buildingTypeIdEnum.ts';
 import * as Node from './ids/nodeIdEnum.ts';
@@ -20,9 +21,16 @@ import {generateMap, startLayout} from './mapGen.ts';
 
 const SEEDS = [1, 2, 3, 5, 8, 13, 17, 21, 34, 55, 89, 144];
 
-function make(seats: number, seed: number, play = MAP_SIZE_BY_SEATS[seats]!) {
-  return generateMap(new Rng(seed), play, seats);
+function make(
+  seats: number,
+  seed: number,
+  play = MAP_SIZE_BY_SEATS[seats]!,
+  home = HOME_LAYOUTS[0]!,
+) {
+  return generateMap(new Rng(seed), play, seats, {home});
 }
+
+const LAYOUTS = HOME_LAYOUTS.map(h => [h.key, h] as const);
 
 /** Walking steps (four ways) from a seat's door to every tile, -1 if none. */
 function walk(map: GameMap, start: StartSpot): Int32Array {
@@ -130,9 +138,13 @@ describe('generated maps', () => {
     }
   });
 
-  it.each([2, 4])('are identical turned, for %i seats', seats => {
+  it.each(
+    LAYOUTS.flatMap(([key, home]) =>
+      [2, 4].map(seats => [key, seats, home] as const),
+    ),
+  )('are identical turned, in the %s, for %i seats', (_, seats, home) => {
     for (const seed of SEEDS) {
-      const {map} = make(seats, seed);
+      const {map} = make(seats, seed, undefined, home);
       const {size} = map;
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
@@ -283,9 +295,13 @@ describe('generated maps', () => {
     expect(trees / flat).toBeLessThan(0.12);
   });
 
-  describe.each([2, 3, 4])('for %i seats', seats => {
+  describe.each(
+    LAYOUTS.flatMap(([key, home]) =>
+      [2, 3, 4].map(seats => [key, seats, home] as const),
+    ),
+  )('in the %s, for %i seats', (_, seats, home) => {
     it.each(SEEDS)('seed %i gives every seat what it needs', seed => {
-      const {map, starts} = make(seats, seed);
+      const {map, starts} = make(seats, seed, undefined, home);
       const walks = starts.map(s => walk(map, s));
       starts.forEach((start, seat) => {
         const at = `seat ${seat}`;

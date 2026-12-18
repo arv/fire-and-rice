@@ -184,7 +184,11 @@
  * as sake already did not; the prestige is earned all the same (Erik,
  * 2026-12-14).
  *
+ * 148: a match may name a home layout and omens (sim/defs/variety.ts), and
+ * its replay carries them. A match that names neither plays as before, but
+ * an older build would play a new replay that names them as a plain valley.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 147;
+export const REPLAY_VERSION = 148;

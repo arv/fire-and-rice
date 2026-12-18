@@ -4,6 +4,7 @@ import {difficultyDef, parseDifficultyId} from '../sim/defs/difficulty';
 import {missionDef, parseMissionId} from '../sim/defs/missions';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import type {DifficultyId} from '../sim/ids/types';
+import {screenVariety} from '../sim/systems/variety.ts';
 
 /** What a client needs to boot a game: the world's recipe and which seat it
  * plays. */
@@ -68,6 +69,13 @@ export function configFromUrl(search: string): GameConfig {
     ...(mapSize !== undefined ? {mapSize} : {}),
     // ?victory=conquest; anything else is conquest and prestige.
     ...(params.get('victory') === 'conquest' ? {conquestOnly: true} : {}),
+    // ?home=marsh or random; ?omens=storms,lean or random.
+    ...screenVariety(
+      params.get('home'),
+      params.get('omens') === 'random'
+        ? 'random'
+        : (params.get('omens')?.split(',') ?? []),
+    ),
     myPlayerId: 0,
     adminEnabled: true, // single player keeps the sandbox switches
   };
