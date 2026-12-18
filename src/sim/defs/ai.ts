@@ -140,6 +140,14 @@ const SAMURAI_LINE: readonly AiPlanStep[] = [
   under(Policy.warriorClass, province(B.castleTown, 1)),
 ];
 
+/** Prestige from the third tier: tea gardens on the hillside, and a tea
+ * house whose ceremonies earn it (hand-off section 11). Without them a seat's
+ * only prestige is the minute a castle is held. */
+const TEA_LINE: readonly AiPlanStep[] = [
+  province(B.teaPlantation, 2),
+  province(B.teaHouse, 1),
+];
+
 const NORMAL_BUILD_ORDER: readonly AiPlanStep[] = [
   village(B.woodcutter, 1),
   village(B.ricePaddy, 1),
@@ -179,6 +187,7 @@ const NORMAL_BUILD_ORDER: readonly AiPlanStep[] = [
   // Guilds sell what is crafted for more, and never for less: a market to
   // sell the sake.
   under(Policy.guilds, domain(B.market, 1)),
+  ...TEA_LINE,
   ...SAMURAI_LINE,
 ];
 
@@ -322,6 +331,7 @@ const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
   province(B.quarry, 3, true),
   province(B.powderMill, 1),
   province(B.harbour, 1),
+  ...TEA_LINE,
   ...SAMURAI_LINE,
 ];
 
