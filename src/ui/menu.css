@@ -448,6 +448,17 @@
       display: grid;
       grid-template-columns: 150px minmax(0, 1fr);
       white-space: nowrap;
+
+      /* A phone has no room for a label beside its choice: "An empty
+         granary" would run over the select's arrow. The label goes above. */
+      @media (width < 480px) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+
+        > .info {
+          justify-self: start;
+        }
+      }
     }
 
     /* How the chosen computer strength plays. Room for the longest is always

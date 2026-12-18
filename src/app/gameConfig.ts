@@ -2,6 +2,7 @@ import {DEFAULT_SEED, MAX_SEATS} from '../protocol/lobby';
 import type {WorldConfig} from '../sim/create';
 import {difficultyDef, parseDifficultyId} from '../sim/defs/difficulty';
 import {missionDef, parseMissionId} from '../sim/defs/missions';
+import {HOME_LAYOUTS} from '../sim/defs/variety.ts';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import type {DifficultyId} from '../sim/ids/types';
 import {screenVariety} from '../sim/systems/variety.ts';
@@ -17,6 +18,32 @@ export interface GameConfig extends WorldConfig {
 export function missionUrl(id: number, difficulty?: DifficultyId): string {
   const tier = difficulty ? `&difficulty=${difficultyDef(difficulty).key}` : '';
   return `?mission=${missionDef(id)?.key ?? ''}${tier}`;
+}
+
+/** What the single-player menu asks for (ui/MenuApp.tsx). */
+export interface SoloChoice {
+  seed: number;
+  /** Computer opponents, after the player's seat. */
+  ai: number;
+  difficulty?: DifficultyId;
+  /** A home layout's key, or "random"; the valley is said by leaving it
+   * out. */
+  home?: string;
+  /** Omens' keys, or "random"; none is said by leaving them out. */
+  omens?: readonly string[] | 'random';
+}
+
+/** The URL that launches a single-player match; configFromUrl reads it
+ * back. */
+export function soloUrl(c: SoloChoice): string {
+  const params = new URLSearchParams({seed: String(c.seed), ai: String(c.ai)});
+  if (c.ai > 0 && c.difficulty) {
+    params.set('difficulty', difficultyDef(c.difficulty).key);
+  }
+  const {home, omens} = screenVariety(c.home, c.omens);
+  if (home && home !== HOME_LAYOUTS[0]!.key) params.set('home', home);
+  if (omens) params.set('omens', omens === 'random' ? omens : omens.join(','));
+  return `?${params.toString()}`;
 }
 
 function number(params: URLSearchParams, name: string): number | undefined {
