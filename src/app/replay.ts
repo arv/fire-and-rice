@@ -169,6 +169,11 @@ function sanitizeConfig(raw: unknown): ReplayData['config'] | null {
     ...(typeof c.conquestOnly === 'boolean'
       ? {conquestOnly: c.conquestOnly}
       : {}),
+    ...(typeof c.deadlineMinutes === 'number' &&
+    Number.isFinite(c.deadlineMinutes) &&
+    c.deadlineMinutes > 0
+      ? {deadlineMinutes: c.deadlineMinutes}
+      : {}),
     ...(difficulty ? {difficulty} : {}),
     ...(typeof myPlayerId === 'number' &&
     Number.isInteger(myPlayerId) &&

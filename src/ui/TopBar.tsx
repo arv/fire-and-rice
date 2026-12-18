@@ -238,7 +238,10 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           </Stat>
           <Stat
             label="Prestige"
-            about={prestigeWords(outcome()?.conquestOnly ?? false)}
+            about={prestigeWords(
+              outcome()?.conquestOnly ?? false,
+              outcome()?.deadline ?? -1,
+            )}
             value={me()?.prestige ?? 0}
             digits={3}
           >

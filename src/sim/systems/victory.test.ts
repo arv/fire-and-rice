@@ -337,6 +337,115 @@ describe('the countdown', () => {
   });
 });
 
+describe('the deadline', () => {
+  /** Two seats whose match falls due in `ticks`: it is judged on the tick
+   * after, as a countdown's end is. */
+  function due(ticks: number): World {
+    const {world} = match(2);
+    world.outcome.deadline = world.tick + ticks;
+    return world;
+  }
+
+  it('is taken from the match setting, in minutes from the start', () => {
+    const players = [{kind: PlayerKind.human}, {kind: PlayerKind.ai}];
+    expect(createWorld({seed: 1, players}).outcome.deadline).toBe(NO_ID);
+    expect(
+      createWorld({seed: 1, players, deadlineMinutes: 45}).outcome.deadline,
+    ).toBe(minutes(45));
+  });
+
+  it('is no setting of a match that prestige cannot win', () => {
+    const players = [{kind: PlayerKind.human}, {kind: PlayerKind.ai}];
+    const world = createWorld({
+      seed: 1,
+      players,
+      conquestOnly: true,
+      deadlineMinutes: 45,
+    });
+    expect(world.outcome.deadline).toBe(NO_ID);
+  });
+
+  it('gives the match to the prestige leader when it falls due', () => {
+    const world = due(10);
+    world.players[0]!.prestige = 30;
+    world.players[1]!.prestige = 10;
+    run(world, 10);
+    expect(over(world)).toBe(false);
+    run(world, 1);
+    expect(world.outcome).toMatchObject({
+      state: Match.over,
+      winner: 0,
+      byDeadline: true,
+      countdownBy: NO_ID,
+    });
+    expect(eventsOf(world, Event.matchOver)).toMatchObject([{winner: 0}]);
+  });
+
+  it('breaks a tie on prestige by the stronger army', () => {
+    const world = due(10);
+    world.players[0]!.prestige = 30;
+    world.players[1]!.prestige = 30;
+    spawnUnit(world, UnitTypeId.ashigaru, 1, O + 40.5, O + 40.5);
+    run(world, 11);
+    expect(world.outcome).toMatchObject({winner: 1, byDeadline: true});
+  });
+
+  it('ends with no winner when prestige and armies are both even', () => {
+    const world = due(10);
+    world.players[0]!.prestige = 30;
+    world.players[1]!.prestige = 30;
+    run(world, 11);
+    expect(world.outcome).toMatchObject({
+      state: Match.over,
+      winner: NO_ID,
+      byDeadline: true,
+    });
+  });
+
+  it('passes over a vassal, whatever its prestige', () => {
+    const {world} = match(3);
+    world.outcome.deadline = world.tick + 10;
+    world.players[0]!.prestige = 10;
+    world.players[1]!.prestige = 5;
+    world.players[2]!.prestige = 99;
+    world.players[2]!.lord = 1;
+    run(world, 11);
+    expect(world.outcome).toMatchObject({winner: 0, byDeadline: true});
+  });
+
+  it('gives a running countdown no say: the lead at the deadline wins', () => {
+    const world = due(10);
+    castle(world, 0);
+    world.players[0]!.prestige = PRESTIGE_GOAL;
+    run(world, 1);
+    expect(world.outcome.countdownBy).toBe(0);
+    world.players[1]!.prestige = PRESTIGE_GOAL + 50;
+    run(world, 10);
+    expect(world.outcome).toMatchObject({
+      winner: 1,
+      byDeadline: true,
+      countdownBy: NO_ID,
+    });
+  });
+
+  it('is not what won when conquest ends the match first', () => {
+    const world = due(1);
+    world.players[1]!.prestige = 50;
+    tickWorld(world, [{playerId: 1, cmd: {kind: K.surrender}}]);
+    expect(world.outcome).toMatchObject({winner: 0, byDeadline: false});
+  });
+
+  it('goes on the same from a save', () => {
+    const world = due(500);
+    world.players[1]!.prestige = 3;
+    run(world, 100);
+    const loaded = deserializeWorld(serializeWorld(world));
+    for (const w of [world, loaded]) run(w, 401);
+    expect(hashWorld(loaded)).toBe(hashWorld(world));
+    expect(loaded.outcome).toMatchObject({winner: 1, byDeadline: true});
+  });
+});
+
 describe('the computer seats', () => {
   it('go quiet when eliminated, and after the end', () => {
     const world = createWorld({

@@ -11,6 +11,11 @@ export const PRESTIGE_PER_CASTLE_MINUTE = 1;
 export const PRESTIGE_GOAL = 200;
 export const PRESTIGE_COUNTDOWN_TICKS = minutes(5);
 
+/** The time limits a new match may be given, in minutes (the match setting
+ * WorldConfig.deadlineMinutes). The match is 30 to 60 minutes long
+ * (docs/rebuild/plan.md). */
+export const DEADLINE_CHOICES: readonly number[] = [30, 45, 60];
+
 /** An AI offers submission when its army and yearly rice are both under
  * this share of yours for this many seasons running. */
 export const SUBMISSION_RATIO = 1 / 3;

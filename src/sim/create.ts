@@ -14,6 +14,7 @@ import {
   type MissionDef,
   type MissionSetup,
 } from './defs/missions.ts';
+import {minutes} from './defs/time.ts';
 import {doorTile, FACE_SOUTH, placementProblem} from './footprint.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
 import * as Match from './ids/matchStateEnum.ts';
@@ -39,6 +40,10 @@ export interface WorldConfig {
   /** The match setting "conquest only". Default false: conquest and
    * prestige. */
   conquestOnly?: boolean;
+  /** The match setting "time limit": at this many minutes the seat in the
+   * running with the most prestige wins. None by default, and none in a
+   * match that prestige cannot win or in a mission. */
+  deadlineMinutes?: number;
   /** Admin commands are honoured. Default true; networked games say false. */
   adminEnabled?: boolean;
   /** Playable side in tiles, for generated maps. */
@@ -52,6 +57,15 @@ export interface WorldConfig {
 export function resolveMapSize(mapSize: number | undefined): number {
   const size = (mapSize ?? DEFAULT_MAP_SIZE) | 0;
   return Math.min(MAX_MAP_SIZE, Math.max(MIN_MAP_SIZE, size)) & ~1;
+}
+
+/** The tick a match's time limit falls due, or -1 for none. */
+function deadlineOf(config: WorldConfig, isMission: boolean): number {
+  const limit = config.deadlineMinutes;
+  if (isMission || config.conquestOnly || limit === undefined || limit <= 0) {
+    return NO_ID;
+  }
+  return minutes(limit);
 }
 
 /** A world with this map and these seats and nothing on it: no buildings,
@@ -95,6 +109,8 @@ export function emptyWorld(
       conquestOnly: config.conquestOnly ?? false,
       countdownBy: NO_ID,
       countdownEnd: NO_ID,
+      deadline: deadlineOf(config, mission !== undefined),
+      byDeadline: false,
     },
     admin: {enabled: config.adminEnabled ?? true, instantBuild: false},
     missionId: mission ? config.mission! : NO_ID,

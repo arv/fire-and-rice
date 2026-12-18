@@ -301,6 +301,11 @@ export const WORLD_CORE = record({
     countdownBy: int(),
     /** The tick the countdown ends, or -1. */
     countdownEnd: int(),
+    /** The match setting: the tick at which the prestige leader wins, or
+     * -1 for none. */
+    deadline: added(int(-1), -1),
+    /** The deadline is what decided the match. */
+    byDeadline: added(bool(), false),
   }),
   /** Sandbox switches; `enabled` is false in networked matches. */
   admin: record({enabled: bool(), instantBuild: bool()}),

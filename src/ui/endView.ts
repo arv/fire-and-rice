@@ -38,6 +38,17 @@ export function countdownLine(
     : `${seatLabel(countdownBy, me)} wins by prestige in ${left}`;
 }
 
+/** The time limit in a line while no countdown runs, or null. */
+export function deadlineLine(
+  outcome: OutcomeSnap | null,
+  tick: number,
+): string | null {
+  if (!outcome || outcome.state === Match.over) return null;
+  if (outcome.deadline === NO_ID || outcome.countdownBy !== NO_ID) return null;
+  const left = clock(outcome.deadline - tick + TICKS_PER_SECOND - 1);
+  return `Most prestige wins in ${left}`;
+}
+
 /** What to tell the player as a countdown starts. */
 export function countdownNews(leader: Owner, me: Owner): string {
   return leader === me
@@ -122,6 +133,16 @@ function howLost(me: PlayerSnap): string {
     : 'You lost your last headquarters and castle.';
 }
 
+/** How the time limit decided the match. */
+function deadlineReason(winner: Owner, me: PlayerSnap): string {
+  if (winner === NO_ID) {
+    return 'Time ran out with the lead shared, in prestige and in arms.';
+  }
+  if (winner === me.id) return 'Time ran out with you in the lead.';
+  if (!me.alive) return howLost(me);
+  return `Time ran out with ${seatLabel(winner, me.id)} in the lead.`;
+}
+
 function reasonOver(
   outcome: OutcomeSnap,
   me: PlayerSnap,
@@ -135,6 +156,7 @@ function reasonOver(
   if (checklist && winner === NO_ID && !me.alive) return howLost(me);
   // Lost by the mission's own rule, with the seat still standing.
   if (checklist && winner === NO_ID && lostBy) return `${lostBy}.`;
+  if (outcome.byDeadline) return deadlineReason(winner, me);
   if (winner === NO_ID) {
     return me.surrendered ? 'You surrendered.' : 'Nobody is left standing.';
   }

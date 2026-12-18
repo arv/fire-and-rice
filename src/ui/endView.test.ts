@@ -6,6 +6,7 @@ import {
   clock,
   countdownLine,
   countdownNews,
+  deadlineLine,
   endView,
   lapseNews,
   lostByRule,
@@ -29,6 +30,8 @@ const playing: OutcomeSnap = {
   conquestOnly: false,
   countdownBy: NO_ID,
   countdownEnd: NO_ID,
+  deadline: NO_ID,
+  byDeadline: false,
 };
 const won = (winner: number, countdownBy = NO_ID): OutcomeSnap => ({
   ...playing,
@@ -123,6 +126,41 @@ describe('the end screen', () => {
       'Hinoki falls',
     );
     expect(lostByRule(undefined, [seat(0)])).toBeUndefined();
+  });
+});
+
+describe('the time limit', () => {
+  const limited = {...playing, deadline: 45 * 60 * 20};
+
+  it('counts down to it while no prestige countdown runs', () => {
+    expect(deadlineLine(playing, 0)).toBeNull();
+    expect(deadlineLine(limited, 44 * 60 * 20)).toBe(
+      'Most prestige wins in 1:00',
+    );
+    const counting = {...limited, countdownBy: 1, countdownEnd: 20 * 600};
+    expect(deadlineLine(counting, 0)).toBeNull();
+    expect(deadlineLine({...limited, state: Match.over}, 0)).toBeNull();
+  });
+
+  it('says on the end screen that time ran out, and who led', () => {
+    const ended = (winner: number): OutcomeSnap => ({
+      ...won(winner),
+      deadline: 45 * 60 * 20,
+      byDeadline: true,
+    });
+    const players = [seat(0), seat(1)];
+    expect(endView(ended(0), players, 0, 0)!).toMatchObject({
+      title: 'Victory',
+      reason: 'Time ran out with you in the lead.',
+    });
+    expect(endView(ended(1), players, 0, 0)!).toMatchObject({
+      title: 'Defeat',
+      reason: 'Time ran out with Player 2 in the lead.',
+    });
+    expect(endView(ended(NO_ID), players, 0, 0)!).toMatchObject({
+      title: 'No winner',
+      reason: 'Time ran out with the lead shared, in prestige and in arms.',
+    });
   });
 });
 
