@@ -3,9 +3,9 @@
   Source of the staging icons beside this file: the stable icon with an
   amber STAGING band along the bottom, so the two installs tell apart on a
   home screen at a glance — a label nobody can read at 48px still reads as
-  "the one with the stripe". The band sits under the castle's base, inside
-  the circle a maskable icon is cropped to, so the mask takes only its
-  corners.
+  "the one with the stripe". The band lies over the tips of the crow's lower
+  wing, inside the circle a maskable icon is cropped to, so the mask takes
+  only its corners.
 
   Baked by `pnpm icons` (../render.ts). The band is composited over
   ../stable/icon.svg rather than over a baked PNG of it, so a 180px staging
@@ -16,7 +16,7 @@
   size. Opened in a browser on its own there is no --edge, and it falls
   back to the largest square the viewport holds — square because the icon
   is, so a window that is not takes letterboxing rather than a stretched
-  castle. Everything inside is sized against that box in cqw rather than
+  crow. Everything inside is sized against that box in cqw rather than
   against the window in vw: the renderer draws a 180px icon in a 512px
   window, and vw would set the band's type for the window.
 -->
