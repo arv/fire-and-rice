@@ -757,8 +757,8 @@ function News(props: {hooks: HudHooks}): JSX.Element {
   const countdown = createMemo(() =>
     countdownLine(outcome(), myPlayerId(), simTick()),
   );
-  // A running countdown is the more urgent line; the time limit shows
-  // whenever none does.
+  // Whichever ends the match first: the time limit's line is null while a
+  // countdown runs that will end before it.
   const deadline = createMemo(() => deadlineLine(outcome(), simTick()));
   return (
     <div class="news" aria-live="polite">
@@ -782,9 +782,9 @@ function News(props: {hooks: HudHooks}): JSX.Element {
           aria-live="off"
           aria-hidden={countdown() || deadline() ? undefined : 'true'}
         >
-          <Info tip={countdown() ? COUNTDOWN_WORDS : DEADLINE_WORDS}>
+          <Info tip={deadline() ? DEADLINE_WORDS : COUNTDOWN_WORDS}>
             <Glyph name="prestige" />
-            {countdown() ?? deadline() ?? 'You win by prestige in 0:00'}
+            {deadline() ?? countdown() ?? 'You win by prestige in 0:00'}
           </Info>
         </div>
       </Show>

@@ -38,14 +38,17 @@ export function countdownLine(
     : `${seatLabel(countdownBy, me)} wins by prestige in ${left}`;
 }
 
-/** The time limit in a line while no countdown runs, or null. */
+/** The time limit in a line, or null: none while a countdown runs that
+ * will end before it. */
 export function deadlineLine(
   outcome: OutcomeSnap | null,
   tick: number,
 ): string | null {
   if (!outcome || outcome.state === Match.over) return null;
-  if (outcome.deadline === NO_ID || outcome.countdownBy !== NO_ID) return null;
-  const left = clock(outcome.deadline - tick + TICKS_PER_SECOND - 1);
+  const {deadline, countdownBy, countdownEnd} = outcome;
+  if (deadline === NO_ID) return null;
+  if (countdownBy !== NO_ID && countdownEnd <= deadline) return null;
+  const left = clock(deadline - tick + TICKS_PER_SECOND - 1);
   return `Most prestige wins in ${left}`;
 }
 

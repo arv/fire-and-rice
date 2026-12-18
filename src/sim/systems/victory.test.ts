@@ -20,7 +20,7 @@ import * as Event from '../ids/eventKindEnum.ts';
 import * as Match from '../ids/matchStateEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
 import {NO_ID} from '../ids/types.ts';
-import type {Owner} from '../ids/types.ts';
+import type {Owner, UnitTypeId as UnitKind} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {blankMap, playMin} from '../map.ts';
 import {deserializeWorld, serializeWorld} from '../save.ts';
@@ -400,6 +400,56 @@ describe('the deadline', () => {
       winner: NO_ID,
       byDeadline: true,
     });
+  });
+
+  it('ties equal armies, whatever order their soldiers came in', () => {
+    const world = due(10);
+    world.players[0]!.prestige = 30;
+    world.players[1]!.prestige = 30;
+    const A = UnitTypeId.ashigaru;
+    const S = UnitTypeId.samurai;
+    const M = UnitTypeId.musketeer;
+    // The same six soldiers, two of them listed the other way round: summed
+    // as they come, the two armies differ in the last bit.
+    const army: [UnitKind, number][][] = [
+      [
+        [A, 1],
+        [S, 2],
+        [M, 3],
+        [A, 2],
+        [S, 4],
+        [A, 0],
+      ],
+      [
+        [A, 1],
+        [S, 2],
+        [A, 2],
+        [M, 3],
+        [S, 4],
+        [A, 0],
+      ],
+    ];
+    army.forEach((soldiers, owner) =>
+      soldiers.forEach(([kind, rank], i) => {
+        const u = spawnUnit(
+          world,
+          kind,
+          owner,
+          O + 30.5 + i,
+          O + 30.5 + 4 * owner,
+        );
+        u.rank = rank;
+      }),
+    );
+    run(world, 11);
+    expect(world.outcome).toMatchObject({winner: NO_ID, byDeadline: true});
+  });
+
+  it('is no setting of a match of one seat', () => {
+    const players = [{kind: PlayerKind.human}];
+    expect(
+      createWorld({seed: 1, players, deadlineMinutes: 45}).outcome.deadline,
+    ).toBe(NO_ID);
   });
 
   it('passes over a vassal, whatever its prestige', () => {

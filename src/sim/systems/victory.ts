@@ -112,7 +112,11 @@ function deadlineWinner(world: World): Owner {
   const standing = world.players.filter(p => !countsAsDefeated(p));
   const most = Math.max(...standing.map(p => p.prestige));
   const leaders = standing.filter(p => p.prestige === most);
-  const strength = new Map(leaders.map(p => [p.id, armyStrength(world, p.id)]));
+  // In whole hundredths: a sum of fractions comes out a hair different in
+  // another order, and equal armies must tie.
+  const strength = new Map(
+    leaders.map(p => [p.id, Math.round(armyStrength(world, p.id) * 100)]),
+  );
   const strongest = Math.max(...strength.values());
   const best = leaders.filter(p => strength.get(p.id) === strongest);
   return best.length === 1 ? best[0]!.id : NO_ID;

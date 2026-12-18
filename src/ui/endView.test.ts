@@ -132,13 +132,17 @@ describe('the end screen', () => {
 describe('the time limit', () => {
   const limited = {...playing, deadline: 45 * 60 * 20};
 
-  it('counts down to it while no prestige countdown runs', () => {
+  it('counts down to it unless a prestige countdown ends first', () => {
     expect(deadlineLine(playing, 0)).toBeNull();
     expect(deadlineLine(limited, 44 * 60 * 20)).toBe(
       'Most prestige wins in 1:00',
     );
+    // A countdown that ends first is the line that matters...
     const counting = {...limited, countdownBy: 1, countdownEnd: 20 * 600};
     expect(deadlineLine(counting, 0)).toBeNull();
+    // ...and one that would end after the time limit never will.
+    const late = {...limited, countdownBy: 1, countdownEnd: 47 * 60 * 20};
+    expect(deadlineLine(late, 44 * 60 * 20)).toBe('Most prestige wins in 1:00');
     expect(deadlineLine({...limited, state: Match.over}, 0)).toBeNull();
   });
 

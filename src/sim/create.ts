@@ -59,10 +59,17 @@ export function resolveMapSize(mapSize: number | undefined): number {
   return Math.min(MAX_MAP_SIZE, Math.max(MIN_MAP_SIZE, size)) & ~1;
 }
 
-/** The tick a match's time limit falls due, or -1 for none. */
+/** The tick a match's time limit falls due, or -1 for none. A match of one
+ * seat has nobody to lead, and ends only when that seat is out. */
 function deadlineOf(config: WorldConfig, isMission: boolean): number {
   const limit = config.deadlineMinutes;
-  if (isMission || config.conquestOnly || limit === undefined || limit <= 0) {
+  if (
+    isMission ||
+    config.conquestOnly ||
+    config.players.length < 2 ||
+    limit === undefined ||
+    limit <= 0
+  ) {
     return NO_ID;
   }
   return minutes(limit);

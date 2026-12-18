@@ -6,6 +6,7 @@ import {sanitizeCommand} from '../sim/commands.ts';
 import type {WorldConfig} from '../sim/create.ts';
 import {DIFFICULTY_IDS} from '../sim/defs/difficulty.ts';
 import {missionDef} from '../sim/defs/missions.ts';
+import {DEADLINE_CHOICES} from '../sim/defs/prestige.ts';
 import {TICKS_PER_SECOND} from '../sim/defs/time.ts';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import type {DifficultyId} from '../sim/ids/types.ts';
@@ -170,8 +171,7 @@ function sanitizeConfig(raw: unknown): ReplayData['config'] | null {
       ? {conquestOnly: c.conquestOnly}
       : {}),
     ...(typeof c.deadlineMinutes === 'number' &&
-    Number.isFinite(c.deadlineMinutes) &&
-    c.deadlineMinutes > 0
+    DEADLINE_CHOICES.includes(c.deadlineMinutes)
       ? {deadlineMinutes: c.deadlineMinutes}
       : {}),
     ...(difficulty ? {difficulty} : {}),

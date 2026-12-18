@@ -369,7 +369,8 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
       onSubmit={e => {
         e.preventDefault();
         const level = ai() !== '0' ? `&difficulty=${strength()}` : '';
-        const limit = timeLimit() !== '' ? `&deadline=${timeLimit()}` : '';
+        const limit =
+          ai() !== '0' && timeLimit() !== '' ? `&deadline=${timeLimit()}` : '';
         props.open(`?seed=${randomSeed()}&ai=${ai()}${level}${limit}`);
       }}
     >
