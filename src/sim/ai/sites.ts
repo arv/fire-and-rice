@@ -464,6 +464,9 @@ function fits(ctx: AiContext, type: BuildingTypeId, f: Footprint): boolean {
       if (site === SiteRule.wetFlat && terrain !== Terrain.wetFlat) {
         return false;
       }
+      if (site === SiteRule.hillside && terrain !== Terrain.hillside) {
+        return false;
+      }
       if (!wetAllowed && terrain === Terrain.wetFlat) return false;
     }
   }

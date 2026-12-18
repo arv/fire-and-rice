@@ -176,9 +176,9 @@ describe('the difficulty profiles', () => {
       policyOdds: {warriorClass: 0.5, freeMarkets: 0.5},
       stipendShare: 1,
     });
-    // 29 for every seat, and 7 more for one policy or another.
-    expect(buildOrder).toHaveLength(36);
-    expect(buildOrder.filter(s => s.policy === undefined)).toHaveLength(29);
+    // 31 for every seat, and 7 more for one policy or another.
+    expect(buildOrder).toHaveLength(38);
+    expect(buildOrder.filter(s => s.policy === undefined)).toHaveLength(31);
     expect(
       buildOrder.map(s => [s.building, s.count, s.from]).slice(0, 12),
     ).toEqual([
@@ -196,6 +196,17 @@ describe('the difficulty profiles', () => {
       [B.forester, 1, 2],
     ]);
     expect(buildOrder.some(s => s.sulfur)).toBe(false);
+    // Prestige from the third tier: tea for ceremonies.
+    expect(
+      buildOrder
+        .filter(
+          s => s.building === B.teaPlantation || s.building === B.teaHouse,
+        )
+        .map(s => [s.building, s.count, s.from]),
+    ).toEqual([
+      [B.teaPlantation, 2, 3],
+      [B.teaHouse, 1, 3],
+    ]);
   });
 
   it('give Easy a slow, short town and a late first attack', () => {
