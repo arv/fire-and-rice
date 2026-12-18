@@ -27,6 +27,9 @@ export type LogEvent =
   | 'rejoin'
   /** A multiplayer match began. Count these to count games. */
   | 'match_start'
+  /** A host's start was refused: their address began START_LIMIT matches
+   * within the window (relay.ts). */
+  | 'start_refused'
   /** One was decided. */
   | 'match_end'
   /** A client handed up a finished match's recording — filed, or refused.

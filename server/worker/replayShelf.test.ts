@@ -9,6 +9,7 @@ import {
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
 import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
+import {budgetAddress} from '../src/address.ts';
 import {
   MAX_STORED_BYTES,
   MAX_STORED_REPLAYS,
@@ -19,7 +20,6 @@ import {
 } from '../src/shelf.ts';
 import {
   STORE_GRACE_MS,
-  budgetAddress,
   cleanShelf,
   placeOf,
   pruneShelf,

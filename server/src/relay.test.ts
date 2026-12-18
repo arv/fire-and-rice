@@ -5,6 +5,8 @@ import {
   ACCOUNT_SOCKET_MAX_MS,
   MAX_CLIENT_FRAME,
   Relay,
+  START_LIMIT,
+  START_WINDOW_MS,
   type Begun,
   type ConnAccount,
   type RelaySocket,
@@ -390,5 +392,73 @@ describe('a signed-in socket', () => {
     expect(ws.closed).toBe(true);
     expect(conn.room).toBeUndefined();
     expect(relay.table.size).toBe(0);
+  });
+});
+
+describe('starting matches', () => {
+  /** A lobby that counts the matches it begins, each handed elsewhere. */
+  function countingLobby() {
+    let begun = 0;
+    const relay = new Relay(new RoomTable(), {
+      lobby: true,
+      begin: () => {
+        begun++;
+        return {route: 'a'.repeat(64), seats: [{kind: 'human'}]};
+      },
+    });
+    /** One table made and started, from `ip`, at `now`, on a fresh socket
+     * or on `ws`. */
+    const start = (ip: string, now: number, ws = socket()) => {
+      const conn = relay.open(ws, {ip, ua: 'test'}, undefined, now);
+      relay.message(conn, JSON.stringify({t: 'create', open: false}), now);
+      relay.message(conn, JSON.stringify({t: 'start'}), now);
+      return ws;
+    };
+    return {relay, start, begun: () => begun};
+  }
+
+  it(`begins at most ${START_LIMIT} from one address in ${START_WINDOW_MS / 60_000} minutes, however many sockets`, () => {
+    const {start, begun} = countingLobby();
+    for (let i = 0; i < START_LIMIT; i++) start('203.0.113.7', i);
+    expect(begun()).toBe(START_LIMIT);
+    const ws = start('203.0.113.7', START_LIMIT);
+    expect(begun()).toBe(START_LIMIT);
+    expect(ws.said.at(-1)).toMatchObject({
+      t: 'error',
+      message: expect.stringMatching(/too many matches/i),
+    });
+  });
+
+  it('begins at most the limit from one socket that keeps making tables', () => {
+    const {relay, begun} = countingLobby();
+    const ws = socket();
+    const conn = relay.open(ws, {ip: '203.0.113.7', ua: 'test'}, undefined, 0);
+    for (let i = 0; i < 3 * START_LIMIT; i++) {
+      relay.message(conn, JSON.stringify({t: 'create', open: false}), i);
+      relay.message(conn, JSON.stringify({t: 'start'}), i);
+    }
+    expect(begun()).toBe(START_LIMIT);
+  });
+
+  it('counts an IPv6 /64 as one address', () => {
+    const {start, begun} = countingLobby();
+    for (let i = 0; i <= START_LIMIT; i++) start(`2001:db8:0:a::${i + 1}`, i);
+    expect(begun()).toBe(START_LIMIT);
+  });
+
+  it('counts each address on its own', () => {
+    const {start, begun} = countingLobby();
+    for (let i = 0; i < START_LIMIT; i++) start('203.0.113.7', i);
+    start('198.51.100.1', START_LIMIT);
+    expect(begun()).toBe(START_LIMIT + 1);
+  });
+
+  it('begins again once the oldest start is a window old', () => {
+    const {start, begun} = countingLobby();
+    for (let i = 0; i < START_LIMIT; i++) start('203.0.113.7', i);
+    start('203.0.113.7', START_WINDOW_MS - 1);
+    expect(begun()).toBe(START_LIMIT);
+    start('203.0.113.7', START_WINDOW_MS);
+    expect(begun()).toBe(START_LIMIT + 1);
   });
 });
