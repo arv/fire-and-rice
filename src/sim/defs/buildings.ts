@@ -369,7 +369,8 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
       smithing({[Good.spear]: 1}),
       smithing({[Good.armour]: 1}),
       convert(
-        {[Good.pigIron]: 2, [Good.charcoal]: 1},
+        // One pig iron, as a spear takes (Erik, 2026-12-18; it was 2).
+        {[Good.pigIron]: 1, [Good.charcoal]: 1},
         {[Good.matchlock]: 1},
         seconds(45),
         Tier.province,
