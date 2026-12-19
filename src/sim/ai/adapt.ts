@@ -1,68 +1,39 @@
 /**
- * A computer seat fits its plan to the match: to the ground round its home
- * and to the omens of the years (defs/variety.ts). It decides once, from
- * what it sees on the first tick, as a player would on looking round.
- *
- * It reads the ground by its kind (wet flats, forest), never by the trees
- * and rocks on it, which are used up: a brain made again mid-match (a
- * server that restored it) comes to the same plan.
+ * A computer seat fits its plan to the match: to its home layout and to the
+ * omens of the years (defs/variety.ts). It reads the layout as declared, the
+ * way a player reads it in the menu, not by counting tiles: a count is
+ * different round every start, so it would split the seats of one match
+ * and stray over any line drawn between the layouts.
  *
  * In the classic valley under no omen the plan is the profile's own.
  */
 import {
-  AI_DEEP_WOODS,
-  AI_DRY_GROUND,
   AI_FAT_YEARS_ARMY,
   AI_FAT_YEARS_FORT_SOONER,
-  AI_SURVEY_RADIUS,
-  AI_THIN_WOODS,
-  AI_WET_GROUND,
   type AiPlanStep,
   type AiProfile,
 } from '../defs/ai.ts';
-import {buildingDef} from '../defs/buildings.ts';
-import type {OmenDef} from '../defs/variety.ts';
+import {homeLayout, type HomeLayout, type OmenDef} from '../defs/variety.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
-import * as Terrain from '../ids/terrainIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
 import type {BuildingTypeId} from '../ids/types.ts';
-import type {GameMap, StartSpot} from '../map.ts';
+import {omensOf, varietyOf} from '../systems/variety.ts';
+import type {World} from '../world.ts';
 
-/** Tiles of each kind of ground within AI_SURVEY_RADIUS of a start. */
-export interface HomeGround {
-  wet: number;
-  forest: number;
-}
-
-/** Measured from the headquarters' middle tile, which a map's turns carry
- * to the other seats' (its corner they do not). */
-export function surveyHome(map: GameMap, start: StartSpot): HomeGround {
-  const r = AI_SURVEY_RADIUS;
-  const middle = buildingDef(B.headquarters).size >> 1;
-  const ground = {wet: 0, forest: 0};
-  for (let dy = -r; dy <= r; dy++) {
-    for (let dx = -r; dx <= r; dx++) {
-      if (dx * dx + dy * dy > r * r) continue;
-      const x = start.x + middle + dx;
-      const y = start.y + middle + dy;
-      if (x < 0 || y < 0 || x >= map.size || y >= map.size) continue;
-      const t = map.terrain[y * map.size + x];
-      if (t === Terrain.wetFlat) ground.wet++;
-      else if (t === Terrain.forest) ground.forest++;
-    }
-  }
-  return ground;
-}
-
-/** A plan fitted to the ground and the omens, and why, a line a change. */
+/** A plan fitted to the match, and why, a line a change. */
 export interface Fitted {
   profile: AiProfile;
   why: string[];
 }
 
+/** The plan every computer seat plays this match by. */
+export function fitToMatch(base: AiProfile, world: World): Fitted {
+  return adaptProfile(base, homeLayout(varietyOf(world).home), omensOf(world));
+}
+
 export function adaptProfile(
   base: AiProfile,
-  ground: HomeGround,
+  home: HomeLayout,
   omens: readonly OmenDef[],
 ): Fitted {
   const why: string[] = [];
@@ -79,10 +50,10 @@ export function adaptProfile(
   // (tools/ai/variety.ts --versus, 2026-12-18).
   let paddies = 0;
   let fisheries = 0;
-  if (ground.wet >= AI_WET_GROUND) {
+  if (home.lie.farmland === 'wet') {
     paddies++;
     why.push('wet ground: a paddy more');
-  } else if (ground.wet <= AI_DRY_GROUND) {
+  } else if (home.lie.farmland === 'dry') {
     paddies--;
     fisheries++;
     why.push('dry ground: a paddy fewer, a fishery more');
@@ -122,14 +93,14 @@ export function adaptProfile(
   // where the woods are thin (the shovels a town starts with are the
   // forester's and the iron-sand digger's, and without the digger there is
   // no smithy), and none until the iron is going where they are deep.
-  if (ground.forest <= AI_THIN_WOODS) {
+  if (home.lie.woods === 'thin') {
     order = after(
       order,
       s => s.building === B.forester && s.count === 2,
       s => s.building === B.smithy,
     );
     why.push('thin woods: a second forester once the smithy stands');
-  } else if (ground.forest >= AI_DEEP_WOODS) {
+  } else if (home.lie.woods === 'deep') {
     order = after(
       order,
       s => s.building === B.forester && s.count === 1,

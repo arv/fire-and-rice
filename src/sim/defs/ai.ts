@@ -516,20 +516,6 @@ export const AI_STIPEND_MINUTES = 1;
  * `low`, which is kept to raise its soldiers' ranks. */
 export const AI_SAKE_BAND: Readonly<AiStockBand> = {full: 12, low: 6};
 
-/* The lie of the land (sim/ai/adapt.ts). A seat looks over the ground
- * within this many tiles of its start, a ring its headquarters sees from
- * the first tick... */
-export const AI_SURVEY_RADIUS = 16;
-/** ...and reads it by these counts of tiles, set between the homes of
- * defs/variety.ts as generated (the classic valley has 62 to 97 wet tiles
- * and 119 to 174 of forest in nine starts of ten): wet ground enough to
- * farm more paddies near home, or too little to farm as many... */
-export const AI_WET_GROUND = 100;
-export const AI_DRY_GROUND = 58;
-/** ...and woods deep enough that the trees will not run out soon, or so thin
- * that a forester is wanted at once. */
-export const AI_DEEP_WOODS = 190;
-export const AI_THIN_WOODS = 80;
 /** How much sooner it raises its fort when the years are fat. */
 export const AI_FAT_YEARS_FORT_SOONER = minutes(1);
 /** Soldiers more it keeps when the years are fat. */

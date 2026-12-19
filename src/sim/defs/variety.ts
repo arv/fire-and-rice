@@ -17,6 +17,9 @@ export interface HomeLayout {
   name: string;
   /** One line for the menu and the match's opening news. */
   about: string;
+  /** The ground near home as a player sums it up: what a computer seat
+   * plans by (sim/ai/adapt.ts). Unsaid is neither. */
+  lie: {farmland?: 'wet' | 'dry'; woods?: 'thin' | 'deep'};
   woods: readonly HomeWood[];
   /** The pond, and the wet meadow round it where the first paddies go. */
   pond: Gen.HomeSpot & {meadow: number};
@@ -34,6 +37,7 @@ export const HOME_LAYOUTS: readonly HomeLayout[] = [
     key: 'valley',
     name: 'Valley',
     about: 'Wood, water, stone and iron, each a short walk away.',
+    lie: {},
     woods: Gen.HOME_WOODS,
     pond: Gen.HOME_POND,
     pondFish: Gen.HOME_POND_FISH,
@@ -46,6 +50,7 @@ export const HOME_LAYOUTS: readonly HomeLayout[] = [
     key: 'marsh',
     name: 'Reed marsh',
     about: 'Wide wet meadows for paddies; only scattered trees near home.',
+    lie: {farmland: 'wet', woods: 'thin'},
     woods: [{forward: 15, side: -12, radius: 5, trees: 55}],
     pond: {forward: 1, side: 14, radius: 5, meadow: 12},
     pondFish: 7,
@@ -58,6 +63,7 @@ export const HOME_LAYOUTS: readonly HomeLayout[] = [
     key: 'upland',
     name: 'Hill country',
     about: 'Stone and sulfur at the door, but little wet ground to farm.',
+    lie: {farmland: 'dry'},
     woods: [
       {forward: -2, side: -13, radius: 5, trees: 60},
       {forward: 12, side: 8, radius: 5, trees: 50},
@@ -73,6 +79,7 @@ export const HOME_LAYOUTS: readonly HomeLayout[] = [
     key: 'forest',
     name: 'Deep forest',
     about: 'Timber all round; the stone and the hill lie far out.',
+    lie: {woods: 'deep'},
     woods: [
       {forward: -1, side: -12, radius: 7, trees: 90},
       {forward: 10, side: 7, radius: 6, trees: 70},

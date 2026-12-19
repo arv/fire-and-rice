@@ -22,9 +22,8 @@ import {
 } from '../defs/ai.ts';
 import * as Match from '../ids/matchStateEnum.ts';
 import {NO_ID} from '../ids/types.ts';
-import {omensOf} from '../systems/variety.ts';
 import type {PlayerState, World} from '../world.ts';
-import {adaptProfile, surveyHome} from './adapt.ts';
+import {fitToMatch} from './adapt.ts';
 import {takeCensus} from './census.ts';
 import {newMemory, type AiContext} from './context.ts';
 import {runEconomy} from './economy.ts';
@@ -52,15 +51,10 @@ export function computerBrain(
   // Fitted on the first think, when the world is first seen.
   let profile: AiProfile | undefined;
   const fit = (world: World): AiProfile => {
-    if (
-      options.adapt === false ||
-      world.missionId !== NO_ID ||
-      !world.starts[playerId]
-    ) {
+    if (options.adapt === false || world.missionId !== NO_ID) {
       return base;
     }
-    const ground = surveyHome(world.map, world.starts[playerId]);
-    const fitted = adaptProfile(base, ground, omensOf(world));
+    const fitted = fitToMatch(base, world);
     for (const why of fitted.why) options.note?.(world.tick, why);
     return fitted.profile;
   };
