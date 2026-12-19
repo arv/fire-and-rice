@@ -24,6 +24,13 @@ describe('the paddy’s panel', () => {
     expect(fieldLine({...growing, cropLoads: 6}, SEASON_TICKS)).toBe(
       'Typhoon: 6 of 12 rice and straw left for autumn',
     );
+    // Lean years sow 9 of 12: no typhoon took them.
+    expect(fieldLine({...growing, cropLoads: 9}, SEASON_TICKS, 0.75)).toMatch(
+      /^Growing: 9 rice/,
+    );
+    expect(fieldLine({...growing, cropLoads: 6}, SEASON_TICKS, 0.75)).toBe(
+      'Typhoon: 6 of 9 rice and straw left for autumn',
+    );
     expect(fieldLine({...paddy, crop: Crop.ripe, cropLoads: 3}, 0)).toBe(
       'Harvest: 3 rice and 3 straw to reap',
     );

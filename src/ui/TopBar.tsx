@@ -37,6 +37,7 @@ import {
   simTick,
   speed,
   standstill,
+  variety,
   weather,
 } from './store';
 import {Vassals} from './Submission';
@@ -51,6 +52,7 @@ import {
   TIER_WORDS,
   TYPHOON_WORDS,
 } from './tooltipText';
+import {varietyLabel, varietyLines} from './varietyView';
 import {fpsShown} from './viewSettings.ts';
 
 const SEASON_GLYPHS: readonly GlyphName[] = [
@@ -116,6 +118,28 @@ function Stat(props: {
       </span>
       <span class="sr-only">{props.label}</span>
     </Info>
+  );
+}
+
+/** The match's omens, and its home ground when it is not the valley, for
+ * as long as the match lasts (varietyView.ts). */
+function Omens(): JSX.Element {
+  const label = createMemo(() => varietyLabel(variety()));
+  return (
+    <Show when={label()}>
+      <Info
+        class="omens"
+        tip={{
+          title: variety().omens.length > 0 ? 'Omens' : 'Home ground',
+          text: varietyLines(variety())
+            .map(l => `${l.name}: ${l.about}`)
+            .join(' '),
+        }}
+      >
+        <Glyph name="omen" />
+        <span class="omens-names">{label()}</span>
+      </Info>
+    </Show>
   );
 }
 
@@ -288,6 +312,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             longest warning. */}
         <div class="topbar-news">
           <Vassals />
+          <Omens />
           <Weather seconds={typhoonSeconds()} />
         </div>
       </div>

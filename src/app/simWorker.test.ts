@@ -22,6 +22,7 @@ import {tileIdx} from '../shared/grid.ts';
 import type {SimCommand} from '../sim/commands.ts';
 import type {WorldConfig} from '../sim/create.ts';
 import {unitDef} from '../sim/defs/units.ts';
+import {homeLayoutId, omenId} from '../sim/defs/variety.ts';
 import {
   footprintCentre,
   footprintOf,
@@ -39,6 +40,7 @@ import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {deserializeWorld} from '../sim/save.ts';
 import {seesBuilding, seesSite} from '../sim/systems/sight.ts';
+import type {Variety} from '../sim/systems/variety.ts';
 import {TICK_MS} from '../sim/tick.ts';
 import type {Building, World} from '../sim/world.ts';
 import {WorldMirror} from './mirror.ts';
@@ -99,6 +101,8 @@ class Solo {
   watched?: StructuralUpdate;
   /** How many frames since the first brought the whole of the ground. */
   wholes = 0;
+  /** The home and omens of every frame that told them. */
+  told: Variety[] = [];
   saved?: Saved;
 
   private constructor(
@@ -130,6 +134,7 @@ class Solo {
         this.mirror.apply(copy);
         if (copy.watch) this.watched = copy;
         if (copy.fullMap) this.wholes++;
+        if (copy.variety) this.told.push(copy.variety);
       } else if (msg.type === WorkerToMainKind.fatal) {
         throw new Error(msg.message);
       } else if (msg.type === WorkerToMainKind.replayEnded) {
@@ -751,5 +756,40 @@ describe('what a replay tells of the seat it is watched as', () => {
       expect(answer?.fullMap).toBeDefined();
       expect(answer?.explored?.[at]).toBe(1);
     }
+  });
+});
+
+describe('what a seat is told of the years ahead', () => {
+  const config: WorldConfig = {...CONFIG, home: 'marsh', omens: ['storms']};
+  const marsh: Variety = {
+    home: homeLayoutId('marsh')!,
+    omens: [omenId('storms')!],
+  };
+
+  it('is told the home ground and the omens once, with the first frame', async () => {
+    const solo = await Solo.boot({config});
+    solo.run(40);
+    expect(solo.told).toEqual([marsh]);
+  });
+
+  it('is told the classic valley under no omen too', async () => {
+    const solo = await Solo.boot();
+    solo.run(40);
+    expect(solo.told).toEqual([{home: 0, omens: []}]);
+  });
+
+  it('is told them again by a save, and by a replay', async () => {
+    const solo = await Solo.boot({config});
+    solo.run(10);
+    // Both asked of it before another worker takes the stand-in scope.
+    const saved = solo.save();
+    const log = solo.replay();
+    expect(log.config).toMatchObject({home: 'marsh', omens: ['storms']});
+    const loaded = await Solo.boot({loadData: saved.data});
+    loaded.run(10);
+    expect(loaded.told).toEqual([marsh]);
+    const watched = await Solo.boot({replay: log});
+    watched.run(10);
+    expect(watched.told).toEqual([marsh]);
   });
 });

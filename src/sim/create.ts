@@ -15,8 +15,10 @@ import {
   type MissionSetup,
 } from './defs/missions.ts';
 import {minutes} from './defs/time.ts';
+import {homeLayout, omenDef} from './defs/variety.ts';
 import {doorTile, FACE_SOUTH, placementProblem} from './footprint.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
+import * as Good from './ids/goodIdEnum.ts';
 import * as Match from './ids/matchStateEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
 import * as Tier from './ids/tierIdEnum.ts';
@@ -29,6 +31,8 @@ import {generateMap} from './mapGen.ts';
 import {muster, musterBand} from './muster.ts';
 import {enterGarrison} from './systems/garrisons.ts';
 import {SYSTEMS} from './systems/index.ts';
+import {getSlice} from './systems/system.ts';
+import {resolveVariety, varietySlice} from './systems/variety.ts';
 import {placeBuilding, type World} from './world.ts';
 
 export interface WorldConfig {
@@ -50,6 +54,11 @@ export interface WorldConfig {
   mapSize?: number;
   /** A campaign mission (defs/missions.ts). */
   mission?: number;
+  /** Generated maps: the home layout, by key or "random" (defs/variety.ts).
+   * Default the classic valley. */
+  home?: string;
+  /** Generated maps: the omens, by key, or "random". Default none. */
+  omens?: readonly string[] | 'random';
 }
 
 /** The side a size request becomes: clamped, and even so that the middle of
@@ -168,6 +177,7 @@ function settle(
   owner: number,
   start: StartSpot,
   setup: MissionSetup = {},
+  startRice = 1,
 ): void {
   if (setup.camp) {
     prebuild(world, setup, owner, start);
@@ -183,6 +193,10 @@ function settle(
     {built: true},
   );
   hq.stock = {...(setup.stock ?? START_STOCK)};
+  const rice = hq.stock[Good.rice];
+  if (rice !== undefined && startRice !== 1) {
+    hq.stock[Good.rice] = Math.round(rice * startRice);
+  }
   prebuild(world, setup, owner, start);
   const door = doorTile({x: start.x, y: start.y, side: 3}, FACE_SOUTH);
   const {settlers = START_SETTLERS, ashigaru = START_ASHIGARU} = setup;
@@ -220,6 +234,11 @@ export function createWorld(
   const rng = new Rng(config.seed | 0);
   let map: GameMap;
   let starts: StartSpot[];
+  // A mission's ground and opening are authored: no layout, no omens.
+  const variety = mapFile
+    ? {home: 0, omens: []}
+    : resolveVariety(config.seed | 0, config);
+  const omens = variety.omens.flatMap(id => omenDef(id) ?? []);
   if (config.mission !== undefined && !mapFile) {
     throw new Error(
       `mission ${config.mission} needs its map: boot through createWorldAsync`,
@@ -243,12 +262,19 @@ export function createWorld(
         config.mapSize ?? MAP_SIZE_BY_SEATS[config.players.length],
       ),
       config.players.length,
+      {
+        home: homeLayout(variety.home),
+        extraIron: omens.reduce((n, o) => n + (o.homeIron ?? 0), 0),
+      },
     ));
   }
   const world = emptyWorld(config, map, starts, rng.state);
+  getSlice(world, varietySlice).home = variety.home;
+  getSlice(world, varietySlice).omens = variety.omens;
+  const startRice = omens.reduce((r, o) => r * (o.startRice ?? 1), 1);
   const mission = missionDef(world.missionId);
   starts.forEach((start, owner) =>
-    settle(world, owner, start, setupOf(mission, owner)),
+    settle(world, owner, start, setupOf(mission, owner), startRice),
   );
   // Nobody has a mirror yet; the first snapshot carries the whole map.
   world.pendingDeltas.length = 0;

@@ -22,6 +22,7 @@ import type {
   EntityId,
   UnitTypeId,
 } from '../sim/ids/types';
+import type {Variety} from '../sim/systems/variety';
 import type {Weather} from '../sim/systems/weather';
 import {setAlerts} from './alertView';
 import type {MinimapOverlay} from './minimapPaint';
@@ -187,6 +188,11 @@ export const [minimapOverlay, setMinimapOverlay] = createSignal<
 
 /** Rain and the typhoon announced or raging. */
 export const [weather, setWeather] = createSignal<Weather>(CALM);
+/** The match's home layout and omens (sim/defs/variety.ts). */
+export const [variety, setVariety] = createSignal<Variety>({
+  home: 0,
+  omens: [],
+});
 /** One line of news from the shell ("Saved"), or ''. */
 export const [notice, setNotice] = createSignal('');
 export const [netStatus, setNetStatus] = createSignal<NetStatus | null>(null);
@@ -229,6 +235,7 @@ export function resetMatchState(): void {
   setMinimapOverlay(null);
   setAlerts([]);
   setWeather(CALM);
+  setVariety({home: 0, omens: []});
   setNotice('');
   setNetStatus(null);
   setDebugLines([]);

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
-import {configFromUrl} from './gameConfig';
+import {configFromUrl, soloUrl} from './gameConfig';
 
 describe('configFromUrl', () => {
   it('defaults to a solo sandbox on the default seed', () => {
@@ -55,5 +55,50 @@ describe('configFromUrl', () => {
     for (const name of ['nonesuch', 'constructor', '']) {
       expect(configFromUrl(`?mission=${name}`).mission).toBeUndefined();
     }
+  });
+});
+
+describe('soloUrl', () => {
+  it('is read back as the match the menu chose', () => {
+    const url = soloUrl({
+      seed: 42,
+      ai: 2,
+      difficulty: DifficultyId.hard,
+      deadlineMinutes: 45,
+      home: 'marsh',
+      omens: ['storms'],
+    });
+    expect(configFromUrl(url)).toMatchObject({
+      deadlineMinutes: 45,
+      seed: 42,
+      players: [
+        {kind: PlayerKind.human},
+        {kind: PlayerKind.ai},
+        {kind: PlayerKind.ai},
+      ],
+      difficulty: DifficultyId.hard,
+      home: 'marsh',
+      omens: ['storms'],
+    });
+  });
+
+  it('asks for a random draw of either', () => {
+    const config = configFromUrl(
+      soloUrl({seed: 1, ai: 1, home: 'random', omens: 'random'}),
+    );
+    expect(config).toMatchObject({home: 'random', omens: 'random'});
+  });
+
+  it('says nothing of the valley under no omen, or of strength and time with no rival', () => {
+    expect(
+      soloUrl({
+        seed: 5,
+        ai: 0,
+        difficulty: DifficultyId.hard,
+        deadlineMinutes: 45,
+        home: 'valley',
+        omens: [],
+      }),
+    ).toBe('?seed=5&ai=0');
   });
 });

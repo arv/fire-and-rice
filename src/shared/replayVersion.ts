@@ -203,11 +203,15 @@
  * consumer ranked below stipends. A computer seat of the warrior class puts
  * stipends first.
  *
- * 153: Normal and Hard arm a first guard early and hold it by their
+ * 153: a match may name a home layout and omens (sim/defs/variety.ts), and
+ * its replay carries them. A match that names neither plays as before, but
+ * an older build would play a new replay that names them as a plain valley.
+ *
+ * 154: Normal and Hard arm a first guard early and hold it by their
  * headquarters, but for a warrior class; Normal builds its fort and smithy
  * first (Erik, 2026-12-18).
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 153;
+export const REPLAY_VERSION = 154;
