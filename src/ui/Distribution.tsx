@@ -156,7 +156,7 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
         <Info
           class="faint"
           tabindex={-1}
-          tip="Stipends are paid from rice in store, so they are not in a list."
+          tip="Stipends are paid from rice in store. The stores keep back what your army will draw until the next harvest from every use of rice listed below Stipends."
         >
           About stipends
         </Info>
