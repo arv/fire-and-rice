@@ -192,7 +192,11 @@
  * falls due, the prestige leader wins, then the stronger army. A replay
  * that has one would run on past it in an older build.
  *
+ * 150: a match may name a home layout and omens (sim/defs/variety.ts), and
+ * its replay carries them. A match that names neither plays as before, but
+ * an older build would play a new replay that names them as a plain valley.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 149;
+export const REPLAY_VERSION = 150;

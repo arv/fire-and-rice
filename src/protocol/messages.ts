@@ -31,6 +31,7 @@ import type {
 import type {MapView} from '../sim/map.ts';
 import type {BuyView} from '../sim/systems/market.ts';
 import type {ForgePlan} from '../sim/systems/smithing.ts';
+import type {Variety} from '../sim/systems/variety.ts';
 import type {Weather} from '../sim/systems/weather.ts';
 import type {PlayerCommand} from '../sim/tick.ts';
 import type {MapDelta} from '../sim/world.ts';
@@ -298,6 +299,11 @@ export interface StructuralUpdate {
   /** Rain and the typhoon announced or raging. The same for every seat.
    * Absent = unchanged. */
   weather?: Weather;
+  /** The match's home layout and omens, which never change: sent with the
+   * first frame. Only a solo match or its replay draws them
+   * (app/gameConfig.ts); the server's matches are the classic valley
+   * under no omen and send none. */
+  variety?: Variety;
   /** Every loaded boat and every loaded or led pack horse the seat may
    * see. Absent = unchanged. */
   cargo?: Cargo[];

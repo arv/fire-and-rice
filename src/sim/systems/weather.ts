@@ -13,7 +13,6 @@ import {
   TYPHOON_RADIUS,
   TYPHOON_STORM_TICKS,
   TYPHOON_WARNING_TICKS,
-  TYPHOONS_PER_SUMMER,
 } from '../defs/seasons.ts';
 import {EVERYONE} from '../events.ts';
 import * as Event from '../ids/eventKindEnum.ts';
@@ -23,6 +22,7 @@ import {bool, int, list, record, type Infer} from '../schema.ts';
 import {emit, type World} from '../world.ts';
 import {strikeFields} from './productionPaddy.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
+import {typhoonsPerSummer} from './variety.ts';
 
 /** The weather every seat sees. */
 export interface Weather {
@@ -66,7 +66,7 @@ export const weatherSlice = defineSlice(
 /** Place this summer's typhoons, each in its own part of the season, so
  * that two never overlap and each can be announced in full. */
 function forecast(world: World, rng: Rng): void {
-  const {min, max} = TYPHOONS_PER_SUMMER;
+  const {min, max} = typhoonsPerSummer(world);
   const count = min + rng.int(max - min + 1);
   const span = SEASON_TICKS - TYPHOON_WARNING_TICKS - TYPHOON_STORM_TICKS;
   const part = Math.floor(span / count);

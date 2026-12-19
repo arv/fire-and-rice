@@ -10,6 +10,7 @@ import {DEADLINE_CHOICES} from '../sim/defs/prestige.ts';
 import {TICKS_PER_SECOND} from '../sim/defs/time.ts';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import type {DifficultyId} from '../sim/ids/types.ts';
+import {screenVariety} from '../sim/systems/variety.ts';
 import type {PlayerCommand} from '../sim/tick.ts';
 
 /**
@@ -175,6 +176,7 @@ function sanitizeConfig(raw: unknown): ReplayData['config'] | null {
       ? {deadlineMinutes: c.deadlineMinutes}
       : {}),
     ...(difficulty ? {difficulty} : {}),
+    ...screenVariety(c.home, c.omens),
     ...(typeof myPlayerId === 'number' &&
     Number.isInteger(myPlayerId) &&
     myPlayerId >= 0 &&

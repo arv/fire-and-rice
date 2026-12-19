@@ -29,6 +29,9 @@ export interface MatchSetup {
   /** Each seat's own difficulty, in place of `difficulty`. */
   difficulties?: readonly (DifficultyId | undefined)[];
   mapSize?: number;
+  /** The home layout and omens (create.ts WorldConfig). */
+  home?: string;
+  omens?: readonly string[] | 'random';
   /** In place of the computer player, per seat. */
   brainFor?: (player: PlayerState) => AiBrain;
   /** Hears what the computer players say they are doing. */
@@ -89,6 +92,8 @@ export function createMatch(setup: MatchSetup): AiMatch {
       return {kind: PlayerKind.ai, ...(difficulty ? {difficulty} : {})};
     }),
     ...(setup.mapSize ? {mapSize: setup.mapSize} : {}),
+    ...(setup.home ? {home: setup.home} : {}),
+    ...(setup.omens ? {omens: setup.omens} : {}),
     adminEnabled: false,
   });
   const seats: SeatRecord[] = world.players.map(() => ({

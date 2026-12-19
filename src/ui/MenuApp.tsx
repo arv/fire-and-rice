@@ -24,7 +24,7 @@ import {
 } from 'solid-js';
 import {render} from 'solid-js/web';
 import {BUILD_LABEL} from '../app/buildInfo';
-import {missionUrl} from '../app/gameConfig';
+import {missionUrl, soloUrl} from '../app/gameConfig';
 import {dropNote, importDropped} from '../app/importDrop';
 import {
   cloudReplays,
@@ -53,7 +53,9 @@ import {
   type CampaignDef,
 } from '../sim/defs/missions';
 import {DEADLINE_CHOICES} from '../sim/defs/prestige';
+import {HOME_LAYOUTS, OMENS} from '../sim/defs/variety.ts';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
+import type {DifficultyId as DifficultyIdType} from '../sim/ids/types';
 import {accountControl} from './Account';
 import {campaignRows, completedMissions} from './campaign';
 import {FullscreenButton} from './FullscreenButton';
@@ -359,6 +361,28 @@ function setRoomInUrl(code: string | null): void {
 /** A new game's settings, kept while the player looks at other screens. */
 const [ai, setAi] = createSignal('1');
 const [strength, setStrength] = createSignal('normal');
+/** A home layout's key, or "random". */
+const [home, setHome] = createSignal(HOME_LAYOUTS[0]!.key);
+/** An omen's key, "random", or "none". */
+const [omen, setOmen] = createSignal('none');
+
+/** What the chosen home ground and omen do, in a line each. */
+function varietyBlurb(): string {
+  const ground =
+    home() === 'random'
+      ? 'A home ground drawn by chance.'
+      : (HOME_LAYOUTS.find(h => h.key === home())?.about ?? '');
+  const years =
+    omen() === 'none'
+      ? 'No omen: the years run as they always have.'
+      : omen() === 'random'
+        ? 'One or two omens drawn by chance.'
+        : (OMENS.find(o => o.key === omen())?.about ?? '');
+  return `${ground} ${years}`;
+}
+
+const difficulty = (): DifficultyIdType | undefined =>
+  parseDifficultyId(strength());
 /** Minutes, or '' for no time limit. */
 const [timeLimit, setTimeLimit] = createSignal('');
 
@@ -368,10 +392,23 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
       class="new-game"
       onSubmit={e => {
         e.preventDefault();
-        const level = ai() !== '0' ? `&difficulty=${strength()}` : '';
-        const limit =
-          ai() !== '0' && timeLimit() !== '' ? `&deadline=${timeLimit()}` : '';
-        props.open(`?seed=${randomSeed()}&ai=${ai()}${level}${limit}`);
+        props.open(
+          soloUrl({
+            seed: randomSeed(),
+            ai: Number(ai()),
+            ...(difficulty() ? {difficulty: difficulty()} : {}),
+            ...(timeLimit() !== ''
+              ? {deadlineMinutes: Number(timeLimit())}
+              : {}),
+            home: home(),
+            omens:
+              omen() === 'random'
+                ? 'random'
+                : omen() === 'none'
+                  ? []
+                  : [omen()],
+          }),
+        );
       }}
     >
       <div class="field">
@@ -416,11 +453,38 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
         </select>
       </div>
       <small class="blurb">
-        {
-          difficultyDef(parseDifficultyId(strength()) ?? DifficultyId.normal)
-            .summary
-        }
+        {difficultyDef(difficulty() ?? DifficultyId.normal).summary}
       </small>
+      <div class="field">
+        <Info tip="The lie of the land round every headquarters, the same for every seat.">
+          Home ground
+        </Info>
+        <select
+          aria-label="Home ground"
+          value={home()}
+          onChange={e => setHome(e.currentTarget.value)}
+        >
+          <For each={HOME_LAYOUTS}>
+            {def => <option value={def.key}>{def.name}</option>}
+          </For>
+          <option value="random">Any</option>
+        </select>
+      </div>
+      <div class="field">
+        <Info tip="What the years ahead hold for every seat alike.">Omens</Info>
+        <select
+          aria-label="Omens"
+          value={omen()}
+          onChange={e => setOmen(e.currentTarget.value)}
+        >
+          <option value="none">None</option>
+          <For each={OMENS}>
+            {def => <option value={def.key}>{def.name}</option>}
+          </For>
+          <option value="random">Drawn by chance</option>
+        </select>
+      </div>
+      <small class="blurb">{varietyBlurb()}</small>
       <TipButton
         class="primary"
         type="submit"
