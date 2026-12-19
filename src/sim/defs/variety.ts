@@ -161,6 +161,11 @@ export function omenDef(id: number): OmenDef | undefined {
   return OMENS[id];
 }
 
+/** What a paddy gives under these omens, as a share of what it would. */
+export function paddyYieldShare(ids: readonly number[]): number {
+  return ids.reduce((y, id) => y * (OMENS[id]?.paddyYield ?? 1), 1);
+}
+
 /** Whether these omens may share a match. */
 export function omensAgree(ids: readonly number[]): boolean {
   const keys = ids.map(id => OMENS[id]?.key);

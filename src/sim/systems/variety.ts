@@ -13,6 +13,7 @@ import {
   omenId,
   OMENS,
   omensAgree,
+  paddyYieldShare,
 } from '../defs/variety.ts';
 import {int, list, record, type Infer} from '../schema.ts';
 import type {World} from '../world.ts';
@@ -103,7 +104,7 @@ export function typhoonsPerSummer(world: World): {min: number; max: number} {
 
 /** What a paddy gives, as a share of what it would, under the omens. */
 export function paddyYieldOf(world: World): number {
-  return omensOf(world).reduce((y, o) => y * (o.paddyYield ?? 1), 1);
+  return paddyYieldShare(varietyOf(world).omens);
 }
 
 export function varietySystem(): System {

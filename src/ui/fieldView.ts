@@ -23,15 +23,21 @@ import * as Season from '../sim/ids/seasonIdEnum.ts';
 import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
 
 /** What stands in the field and what comes of it, or null for a building
- * without one. */
-export function fieldLine(b: BuildingSnap, tick: number): string | null {
+ * without one. `yieldShare` is what a plain paddy gives under the match's
+ * omens, as a share of PADDY_LOADS: a field sown with less is not storm-hit. */
+export function fieldLine(
+  b: BuildingSnap,
+  tick: number,
+  yieldShare = 1,
+): string | null {
   if (b.state !== BuildingState.built) return null;
   if (b.type === BuildingTypeId.teaPlantation) return teaLine(b, tick);
   if (b.type !== BuildingTypeId.ricePaddy) return null;
   const n = b.cropLoads;
   if (b.crop === Crop.growing) {
-    return n < PADDY_LOADS
-      ? `Typhoon: ${n} of ${PADDY_LOADS} rice and straw left for autumn`
+    const full = Math.round(PADDY_LOADS * yieldShare);
+    return n < full
+      ? `Typhoon: ${n} of ${full} rice and straw left for autumn`
       : `Growing: ${n} rice and ${n} straw this autumn`;
   }
   if (b.crop === Crop.ripe) return `Harvest: ${n} rice and ${n} straw to reap`;
