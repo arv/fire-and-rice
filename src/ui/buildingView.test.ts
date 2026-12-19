@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import type {BuildingSnap} from '../protocol/messages';
 import {previewBuilding} from '../protocol/snapshot';
+import {buildingDef} from '../sim/defs/buildings';
 import {GOOD_IDS, goodDef} from '../sim/defs/goods';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
@@ -208,10 +209,21 @@ describe("the smith's line", () => {
   });
 
   it('shows the inputs of the good it has chosen, not the last one made', () => {
-    const lines = inputLines(
-      smithy({recipe: SHOVEL, forge: {recipe: MATCHLOCK, inHand: false}}),
-    );
-    expect(lines.find(l => l.good === Good.pigIron)?.need).toBe(2);
+    // All a smithy makes takes the same today: for this, a matchlock takes
+    // one pig iron more.
+    const {inputs} = buildingDef(B.smithy).recipes[MATCHLOCK]!;
+    const given = inputs[Good.pigIron]!;
+    const need = (): number | undefined =>
+      inputLines(
+        smithy({recipe: SHOVEL, forge: {recipe: MATCHLOCK, inHand: false}}),
+      ).find(l => l.good === Good.pigIron)?.need;
+    try {
+      inputs[Good.pigIron] = 2;
+      expect(need()).toBe(2);
+    } finally {
+      inputs[Good.pigIron] = given;
+    }
+    expect(need()).toBe(1);
   });
 
   it('does not call a smith walking to his next good resting', () => {
