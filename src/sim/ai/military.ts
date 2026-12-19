@@ -31,6 +31,9 @@ import {
   AI_OUTPOST_RADIUS,
   AI_OUTPOST_STAND,
   AI_RALLY_DISTANCE,
+  AI_BAND_TICKS,
+  AI_RAID_QUIET_TICKS,
+  AI_SEAT_DISTANCE,
   AI_RAID_GAP_TICKS,
   AI_RALLY_RADIUS,
   AI_REPULSED_TICKS,
@@ -83,7 +86,14 @@ import {getSlice} from '../systems/system.ts';
 import {weatherOf} from '../systems/weather.ts';
 import {type Building, isLaden, type Unit} from '../world.ts';
 import {atDoors, centreOf, inStore, isManned} from './census.ts';
-import {frontPoint, homeOf, isVassal, type AiContext} from './context.ts';
+import {
+  frontPoint,
+  homeOf,
+  isVassal,
+  sawBand,
+  wantsGuard,
+  type AiContext,
+} from './context.ts';
 import {
   FARM_GUARD,
   farmPosts,
@@ -140,6 +150,21 @@ function noteLaden(ctx: AiContext, rivals: readonly RivalSoldier[]): void {
   }
 }
 
+/** Open ground `distance` tiles from home towards the rivals. */
+function rallyAt(ctx: AiContext, distance: number): Tile {
+  const {map} = ctx.world;
+  const {size} = map;
+  const at = frontPoint(ctx, distance);
+  const open = nearestWalkable(
+    map,
+    clamp(at.x, 0, size - 1),
+    clamp(at.y, 0, size - 1),
+  );
+  if (open >= 0) return {x: open % size, y: (open / size) | 0};
+  const home = homeOf(ctx);
+  return {x: Math.floor(home.x), y: Math.floor(home.y)};
+}
+
 function readField(ctx: AiContext): Field {
   const {world, census} = ctx;
   const out: Unit[] = [];
@@ -158,18 +183,6 @@ function readField(ctx: AiContext): Field {
   }
   const rivals = ctx.sight.rivalSoldiers(world);
   noteLaden(ctx, rivals);
-  const {size} = world.map;
-  const at = frontPoint(ctx, AI_RALLY_DISTANCE);
-  const open = nearestWalkable(
-    world.map,
-    clamp(at.x, 0, size - 1),
-    clamp(at.y, 0, size - 1),
-  );
-  const home = homeOf(ctx);
-  const rally =
-    open >= 0
-      ? {x: open % size, y: (open / size) | 0}
-      : {x: Math.floor(home.x), y: Math.floor(home.y)};
   return {
     ctx,
     out,
@@ -184,7 +197,7 @@ function readField(ctx: AiContext): Field {
       )
       .map(centreOf),
     rivals,
-    rally,
+    rally: rallyAt(ctx, wantsGuard(ctx) ? AI_SEAT_DISTANCE : AI_RALLY_DISTANCE),
   };
 }
 
@@ -482,6 +495,21 @@ function threats(field: Field): RivalSoldier[] {
   );
 }
 
+/** What it reckons a band at its town to be: as strong as the strongest it
+ * has lately seen there, less those of them it saw fall since. */
+function reckon(ctx: AiContext, group: readonly RivalSoldier[]): number {
+  const {memory, sight, world} = ctx;
+  const seen = total(group);
+  const {band} = memory;
+  const {owner} = group[0]!;
+  if (band?.owner === owner && world.tick - band.tick < AI_BAND_TICKS) {
+    const left = band.strength - sight.losses(owner, band.tick);
+    if (left > seen) return left;
+  }
+  memory.band = {owner, strength: seen, tick: world.tick};
+  return seen;
+}
+
 /** Meet the threat, or null to let an outlying building go. */
 function defend(
   field: Field,
@@ -521,9 +549,13 @@ function defend(
     field.seats.some(t => between(t, f) <= AI_THREAT_RADIUS),
   );
   const held = total(near) + sheltered;
-  if (!atSeat && held < AI_OUTPOST_STAND * total(group)) return null;
+  const strength = reckon(ctx, group);
+  // Before it has its first guard it holds its seats alone: its few would
+  // run out to the first of a file, and meet the rest one by one.
+  if (!atSeat && wantsGuard(ctx)) return null;
+  if (!atSeat && held < AI_OUTPOST_STAND * strength) return null;
   // Outmatched at a seat of its power, it calls back whoever is away.
-  const defenders = atSeat && held < total(group) ? field.out : near;
+  const defenders = atSeat && held < strength ? field.out : near;
   const idle = defenders.filter(u => {
     if (u.targetId !== NO_ID) return false;
     if (between(u, spot) <= 3) return false;
@@ -984,6 +1016,8 @@ function setOutForRice(field: Field): SimCommand[] {
     isVassal(ctx) ||
     seasonAt(world.tick) !== Season.autumn ||
     raid?.year === yearAt(world.tick) ||
+    // With a band about its own town they are wanted there.
+    sawBand(ctx, AI_RAID_QUIET_TICKS) ||
     (raid?.party.length ?? 0) > 0
   ) {
     return [];
@@ -1375,6 +1409,8 @@ export function runMilitary(ctx: AiContext): SimCommand[] {
   if (foes.length > 0) {
     const stand = defend(field, foes);
     if (stand) return [...out, ...stand];
+    // Letting it go, they wait for the rest by their own headquarters.
+    field.rally = rallyAt(ctx, AI_SEAT_DISTANCE);
   }
 
   const party = field.out.filter(u => isAttacking(field, u));

@@ -153,6 +153,39 @@ describe('the computer player', () => {
     expect(checkInvariants(match.world).violations).toEqual([]);
   });
 
+  // The plan always has a use for materials: unsaved, a castle that fell behind
+  // came ten minutes late or never.
+  it('saves for its castle once it is time for one', () => {
+    const match = createMatch({seed: 7, seats: 1});
+    match.run(minutes(11));
+    const saved = serializeWorld(match.world);
+
+    /** What it starts over four beats with too little stone for a castle, the
+     * world standing still. */
+    const startsAt = (tick: number): BuildingTypeId[] => {
+      const world = deserializeWorld(saved);
+      for (const b of world.buildings.values()) {
+        b.stock[Good.log] = b.type === B.headquarters ? 20 : 0;
+        b.stock[Good.stone] = b.type === B.headquarters ? 2 : 0;
+      }
+      const brain = computerBrain(world.players[0]!);
+      const out: BuildingTypeId[] = [];
+      for (let i = 0; i < AI_BEAT_TICKS * 4; i++) {
+        world.tick = tick + i;
+        for (const cmd of brain.decide(world)) {
+          if (cmd.kind === K.build) out.push(cmd.building);
+        }
+      }
+      return out;
+    };
+
+    const repays: BuildingTypeId[] = [B.woodcutter, B.quarry];
+    const others = (types: BuildingTypeId[]): BuildingTypeId[] =>
+      types.filter(type => !repays.includes(type));
+    expect(others(startsAt(minutes(11))).length).toBeGreaterThan(0);
+    expect(others(startsAt(minutes(12)))).toEqual([]);
+  });
+
   it('orders the smithy only to change what it makes', () => {
     const match = createMatch({seed: 1, seats: 2});
     // Each seat's smithy set to make armour first: the brain wants spears.
