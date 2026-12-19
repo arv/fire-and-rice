@@ -372,15 +372,20 @@ describe('a warrior class', () => {
     expect(armed(armoury(Policy.warriorFarmers, 0, 0))).toContain(U.ashigaru);
   });
 
-  it('plans paddies, a swordsmith and a castle town that warrior-farmers do not', () => {
+  it('plans a swordsmith and a castle town that warrior-farmers do not', () => {
     for (const difficulty of [Difficulty.normal, Difficulty.hard]) {
       const steps = aiProfile(difficulty).buildOrder;
       const only = steps
         .filter(s => s.policy === Policy.warriorClass)
         .map(s => s.building);
       expect(only).toEqual(
-        expect.arrayContaining([B.ricePaddy, B.swordsmith, B.castleTown]),
+        expect.arrayContaining([B.swordsmith, B.castleTown]),
       );
+      // No paddies or fisheries of its own to pay stipends: their workers
+      // took the room under the population cap its soldiers needed, and it
+      // lost nine matches in ten to warrior-farmers.
+      expect(only).not.toContain(B.ricePaddy);
+      expect(only).not.toContain(B.fishery);
     }
   });
 });
