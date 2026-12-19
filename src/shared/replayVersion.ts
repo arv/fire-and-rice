@@ -192,11 +192,13 @@
  * falls due, the prestige leader wins, then the stronger army. A replay
  * that has one would run on past it in an older build.
  *
- * 150: a computer seat of the warrior class no longer raises paddies and a
+ * 150: a matchlock takes 1 pig iron, not 2 (Erik, 2026-12-18).
+ *
+ * 151: a computer seat of the warrior class no longer raises paddies and a
  * fishery of its own to pay stipends: their workers filled the population
  * cap its soldiers needed.
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 150;
+export const REPLAY_VERSION = 151;

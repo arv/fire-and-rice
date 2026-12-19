@@ -229,7 +229,7 @@ Also unlocked at tier II: both **policy choices** (section 8).
 | Building | Size | Worker | Produces | Cycle | Cost |
 |---|---|---|---|---|---|
 | Swordsmith | S | swordsmith + hammer (eats) | 1 steel + 1 charcoal → 1 sword | 90 s | 3 L, 3 S, 1 PI |
-| Smithy (matchlocks) | — | existing smithy | 2 pig iron + 1 charcoal → 1 matchlock | 90 s | (unlocks in existing smithies) |
+| Smithy (matchlocks) | — | existing smithy | 1 pig iron + 1 charcoal → 1 matchlock (Erik, 2026-12-18; it was 2 pig iron) | 90 s | (unlocks in existing smithies) |
 | Powder mill | S | miller | 1 saltpetre + 1 sulfur + 1 charcoal → 2 gunpowder | 90 s | 3 L, 3 S |
 | Harbour | L, coast | harbour master | boats between own harbours; **buys saltpetre** for 3 coin each, which its boat sails out to fetch | — | 6 L, 4 S |
 | Tea plantation | M, hillside | farmer + sickle | seasonal: **6 tea per year** (spring + summer picks) | year | 3 L |
