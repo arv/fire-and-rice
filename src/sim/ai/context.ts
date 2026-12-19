@@ -35,6 +35,9 @@ export interface AiMemory {
   /** The strongest band of rival soldiers lately seen together at its town,
    * and when: they come in a file, the first of them alone. */
   band: {owner: Owner; strength: number; tick: number} | null;
+  /** When several of them were last seen together there: one alone may only
+   * have come to look. */
+  beset: number;
   /** The raid for rice of this year's autumn: the year, the soldiers still
    * on it, and the building they were sent to take from once it was in
    * sight (-1 before). */
@@ -64,6 +67,7 @@ export function newMemory(): AiMemory {
     released: -Infinity,
     repulsed: new Map(),
     band: null,
+    beset: -Infinity,
     riceRaid: null,
     laden: new Set(),
     siege: null,
@@ -141,7 +145,8 @@ export function wantsGuard(ctx: AiContext): boolean {
   return isEarly(ctx) && census.soldiers.length + census.training < guard;
 }
 
-/** Whether a band of rival soldiers was at its town within so many ticks. */
+/** Whether rival soldiers were at its town within so many ticks: the first of
+ * a file is enough. */
 export function sawBand(ctx: AiContext, ticks: number): boolean {
   const {band} = ctx.memory;
   return band !== null && ctx.world.tick - band.tick < ticks;

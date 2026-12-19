@@ -90,7 +90,6 @@ import {
   frontPoint,
   homeOf,
   isVassal,
-  sawBand,
   wantsGuard,
   type AiContext,
 } from './context.ts';
@@ -502,6 +501,7 @@ function reckon(ctx: AiContext, group: readonly RivalSoldier[]): number {
   const seen = total(group);
   const {band} = memory;
   const {owner} = group[0]!;
+  if (group.length > 1) memory.beset = world.tick;
   if (band?.owner === owner && world.tick - band.tick < AI_BAND_TICKS) {
     const left = band.strength - sight.losses(owner, band.tick);
     if (left > seen) return left;
@@ -1017,7 +1017,7 @@ function setOutForRice(field: Field): SimCommand[] {
     seasonAt(world.tick) !== Season.autumn ||
     raid?.year === yearAt(world.tick) ||
     // With a band about its own town they are wanted there.
-    sawBand(ctx, AI_RAID_QUIET_TICKS) ||
+    world.tick - memory.beset < AI_RAID_QUIET_TICKS ||
     (raid?.party.length ?? 0) > 0
   ) {
     return [];
