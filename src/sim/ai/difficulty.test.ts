@@ -177,8 +177,8 @@ describe('the difficulty profiles', () => {
       policyOdds: {warriorClass: 0.5, freeMarkets: 0.5},
       stipendShare: 1,
     });
-    // 31 for every seat, and 7 more for one policy or another.
-    expect(buildOrder).toHaveLength(38);
+    // 31 for every seat, and 4 more for one policy or another.
+    expect(buildOrder).toHaveLength(35);
     expect(buildOrder.filter(s => s.policy === undefined)).toHaveLength(31);
     expect(
       buildOrder.map(s => [s.building, s.count, s.from]).slice(0, 12),

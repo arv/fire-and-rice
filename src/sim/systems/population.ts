@@ -14,8 +14,9 @@ import {
 import {addGoods} from '../defs/goods.ts';
 import * as BuildingState from '../ids/buildingStateEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
+import * as Consumer from '../ids/consumerIdEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
-import type {Owner} from '../ids/types.ts';
+import type {ConsumerId, Owner} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {
   isDead,
@@ -33,7 +34,8 @@ import {
 } from './garrisons.ts';
 import {bookings, isStore, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume} from './logisticsLedger.ts';
-import {doorIdx} from './logisticsPlaces.ts';
+import {doorIdx, storesOf} from './logisticsPlaces.ts';
+import {consumerRank} from './logisticsPriorities.ts';
 import {tickPromotions} from './ranks.ts';
 import {applySetSmithyPriorities} from './smithing.ts';
 import {
@@ -42,6 +44,7 @@ import {
   applySetKeepGarrisons,
   tickSoldiers,
 } from './soldiers.ts';
+import {stipendHold} from './stipendArrears.ts';
 import {getSlice, type System} from './system.ts';
 import {traineesSlice} from './trainees.ts';
 
@@ -97,6 +100,29 @@ export function riceToHand(booked: Bookings, b: Building): number {
     : (b.inputs[Good.rice] ?? 0);
 }
 
+/**
+ * Whether a store may pay for a settler out of its shelves: not with rice
+ * held for stipends, while the seat's order for rice puts recruiting below
+ * them (stipendHold). A castle pays from rice carried to it, and carriers
+ * already leave the held rice be (logisticsMatch.ts).
+ */
+function spareForRecruits(
+  world: World,
+  owner: Owner,
+  booked: Bookings,
+): boolean {
+  const rank = (c: ConsumerId): number =>
+    consumerRank(world, owner, Good.rice, c);
+  if (rank(Consumer.recruitment) < rank(Consumer.stipends)) return true;
+  const hold = stipendHold(world, owner);
+  if (hold === 0) return true;
+  let rice = 0;
+  for (const store of storesOf(world, owner)) {
+    rice += unreserved(booked, store, Good.rice);
+  }
+  return rice - hold >= RECRUIT_RICE;
+}
+
 /** A new settler steps out of the door. */
 function arriveAt(world: World, b: Building): void {
   const door = doorIdx(world, b);
@@ -123,6 +149,7 @@ function recruit(world: World): void {
     if (!world.players[b.owner]?.alive) continue;
     booked ??= bookings(world);
     if (riceToHand(booked, b) < RECRUIT_RICE) continue;
+    if (isStore(b) && !spareForRecruits(world, b.owner, booked)) continue;
     if (populationOf(world, b.owner) >= populationCapOf(world, b.owner)) {
       continue;
     }

@@ -13,6 +13,7 @@ import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Difficulty from '../ids/difficultyEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
+import * as Policy from '../ids/policyIdEnum.ts';
 import type {BuildingTypeId, DifficultyId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {bowmenSlice} from '../systems/bowmen.ts';
@@ -343,9 +344,15 @@ describe('the computer keeping out of fights nobody chose', () => {
   // Early on its few would run out to the first of a file and meet the rest
   // one by one: they hold the headquarters, and only that.
   it('holds its headquarters alone until it has its first guard', () => {
-    const marches = (count: number, x: number, tick: number): boolean => {
+    const marches = (
+      count: number,
+      x: number,
+      tick: number,
+      policy: World['players'][number]['warriorPolicy'] = Policy.warriorFarmers,
+    ): boolean => {
       const world = field();
       world.tick = tick;
+      world.players[0]!.warriorPolicy = policy;
       put(world, B.watchtower, 0, 56, 30);
       muster(world, 0, 34, 36, count);
       muster(world, 1, x, 33, 1);
@@ -356,6 +363,8 @@ describe('the computer keeping out of fights nobody chose', () => {
     // With the guard, or later on, it meets him out there.
     expect(marches(8, 58, minutes(8))).toBe(true);
     expect(marches(3, 58, minutes(20))).toBe(true);
+    // A warrior class waits for no such guard.
+    expect(marches(3, 58, minutes(8), Policy.warriorClass)).toBe(true);
   });
 
   it('reckons with a whole band when only one of it is still in sight', () => {
