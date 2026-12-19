@@ -95,6 +95,11 @@ function indexOf(
   return order.findIndex(s => s.building === b && s.count === count);
 }
 
+/** Normal's fisheries all come before its smithy: one more is a step
+ * after it, one past the last. */
+const normalFisheries = counts(NORMAL.buildOrder, B.fishery);
+const oneMoreFishery = [...normalFisheries, Math.max(...normalFisheries) + 1];
+
 describe('fitting a plan', () => {
   it.each([D.easy, D.normal, D.hard])(
     'keeps difficulty %i as it is in the valley under no omen',
@@ -114,8 +119,7 @@ describe('fitting a plan', () => {
     expect(counts(profile.buildOrder, B.ricePaddy)).toEqual(
       fewer(counts(NORMAL.buildOrder, B.ricePaddy)),
     );
-    // A third after the smithy, and the warrior class's third a fourth.
-    expect(counts(profile.buildOrder, B.fishery)).toEqual([1, 2, 3, 4]);
+    expect(counts(profile.buildOrder, B.fishery)).toEqual(oneMoreFishery);
   });
 
   it.each(['lean', 'storms'])('trades a paddy for a fishery under %s', key => {
@@ -123,8 +127,7 @@ describe('fitting a plan', () => {
     expect(counts(order, B.ricePaddy)).toEqual(
       fewer(counts(NORMAL.buildOrder, B.ricePaddy)),
     );
-    // Its third after the smithy; the warrior class's third a fourth.
-    expect(counts(order, B.fishery)).toEqual([1, 2, 3, 4]);
+    expect(counts(order, B.fishery)).toEqual(oneMoreFishery);
     expect(order[indexOf(order, B.smithy, 1) + 1]).toEqual({
       building: B.fishery,
       count: 3,

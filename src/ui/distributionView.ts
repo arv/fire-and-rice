@@ -61,7 +61,9 @@ function askersOf(good: GoodId): Set<ConsumerId> {
   if (good === Good.coin) out.add(C.imports).add(C.market);
   if (UPGRADE_DEFS.some(u => has(u.cost))) out.add(C.upgrade);
   if (FOOD_GOODS.includes(good)) out.add(C.workerFood);
-  if (good === Good.rice) out.add(C.recruitment);
+  // Stipends draw rice in store, and keep back what the army will draw until
+  // the harvest from whatever ranks below them (logisticsMatch.ts).
+  if (good === Good.rice) out.add(C.recruitment).add(C.stipends);
   if (
     good === Good.sake ||
     good === Good.gunpowder ||

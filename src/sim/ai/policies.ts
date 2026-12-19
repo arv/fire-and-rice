@@ -40,12 +40,14 @@ import {footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
+import * as Consumer from '../ids/consumerIdEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as Policy from '../ids/policyIdEnum.ts';
 import * as Season from '../ids/seasonIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
 import type {PolicyId, UnitTypeId} from '../ids/types.ts';
 import {stipendRate} from '../policies.ts';
+import {distributionOf} from '../systems/logisticsPriorities.ts';
 import {paddyYieldOf} from '../systems/variety.ts';
 import type {Building} from '../world.ts';
 import {allOf, builtOf} from './census.ts';
@@ -79,6 +81,27 @@ function roll(ctx: AiContext, question: number): number {
     Math.imul(ctx.owner + 1, 0x9e3779b1) ^
     Math.imul(question, 0x85ebca6b);
   return new Rng(mix | 0).next();
+}
+
+/**
+ * A warrior class puts its soldiers' stipends first in its order for rice,
+ * asking until the order holds: the stores then keep what the army will draw until the harvest from
+ * food for heavy work, recruiting and the rest (logisticsMatch.ts). Left
+ * behind food for heavy work, as the order starts out, its army went unpaid
+ * some seven minutes a match and lost to warrior-farmers three times in
+ * four; first, it was never unpaid.
+ */
+export function stipendsFirst(ctx: AiContext): SimCommand[] {
+  if (!holds(ctx, Policy.warriorClass)) return [];
+  const order = distributionOf(ctx.world, ctx.owner, Good.rice);
+  if (order[0] === Consumer.stipends) return [];
+  return [
+    {
+      kind: K.setDistribution,
+      good: Good.rice,
+      order: [Consumer.stipends, ...order.filter(c => c !== Consumer.stipends)],
+    },
+  ];
 }
 
 /** Both choices, as soon as they are open, until the sim has taken them. */
