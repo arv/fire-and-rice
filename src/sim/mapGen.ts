@@ -22,6 +22,7 @@ import {
   nodeDef,
   nodeFits,
 } from './defs/terrain.ts';
+import {HOME_LAYOUTS, type HomeLayout} from './defs/variety.ts';
 import * as Node from './ids/nodeIdEnum.ts';
 import * as Terrain from './ids/terrainIdEnum.ts';
 import type {NodeId} from './ids/types.ts';
@@ -164,12 +165,21 @@ interface Plan {
   hand: 1 | -1;
   woods: (Blob & {trees: number})[];
   pond: Blob & {meadow: number};
+  pondFish: number;
   rocks: Blob & {nodes: number};
+  iron: number;
+  sulfur: number;
   hill: Blob;
   massif: number;
 }
 
-function makePlan(rng: Rng, play: number, folds: number): Plan {
+function makePlan(
+  rng: Rng,
+  play: number,
+  folds: number,
+  layout: HomeLayout,
+  extraIron: number,
+): Plan {
   const reach = seatDistance(play, folds);
   const home = {a: reach, b: 0};
   const hand = rng.next() < 0.5 ? 1 : -1;
@@ -185,17 +195,20 @@ function makePlan(rng: Rng, play: number, folds: number): Plan {
       r: spot.radius * shrink,
     };
   };
-  const pond = place(Gen.HOME_POND);
+  const pond = place(layout.pond);
   return {
     play,
     folds,
     salt,
     home,
     hand,
-    woods: Gen.HOME_WOODS.map(place),
-    pond: {...pond, meadow: Gen.HOME_POND.meadow * shrink},
-    rocks: place(Gen.HOME_ROCKS),
-    hill: place(Gen.HOME_HILL),
+    woods: layout.woods.map(place),
+    pond: {...pond, meadow: layout.pond.meadow * shrink},
+    pondFish: layout.pondFish,
+    rocks: place(layout.rocks),
+    iron: layout.iron + extraIron,
+    sulfur: layout.sulfur,
+    hill: place(layout.hill),
     massif: play * Gen.MASSIF_SHARE,
   };
 }
@@ -574,13 +587,13 @@ function placeNodes(
 
   // The home first, so that nothing else takes its places.
   giveFish(
-    Gen.HOME_POND_FISH,
+    plan.pondFish,
     s => !sea[s.idx] && nearTo(s, plan.pond) <= plan.pond.r + 1,
     s => scatter(s, 1),
   );
   give(
     Node.rock,
-    Gen.HOME_ROCKS.nodes,
+    plan.rocks.nodes,
     s => clear(s) && terrain[s.idx] !== Terrain.mountain,
     s => nearTo(s, plan.rocks) + scatter(s, 2) * plan.rocks.r,
   );
@@ -596,7 +609,7 @@ function placeNodes(
   // Iron sand by the pond and a vent by the rocks, near home.
   give(
     Node.ironSand,
-    Gen.HOME_IRON_NODES,
+    plan.iron,
     s =>
       clear(s) &&
       !sea[s.idx] &&
@@ -606,7 +619,7 @@ function placeNodes(
   );
   give(
     Node.sulfurVent,
-    Gen.HOME_SULFUR_NODES,
+    plan.sulfur,
     s => clear(s) && terrain[s.idx] !== Terrain.mountain,
     s => nearTo(s, plan.rocks) + scatter(s, 12) * 3,
   );
@@ -687,17 +700,26 @@ function placeNodes(
   }
 }
 
-/** A map for `seats` players, fair between them, and their starts. */
+/** A map for `seats` players, fair between them, and their starts: every
+ * home is laid out alike, the classic valley unless `home` names another,
+ * with `extraIron` more iron sand by each. */
 export function generateMap(
   rng: Rng,
   play: number,
   seats: number,
+  {
+    home = HOME_LAYOUTS[0]!,
+    extraIron = 0,
+  }: {
+    home?: HomeLayout;
+    extraIron?: number;
+  } = {},
 ): {map: GameMap; starts: StartSpot[]} {
   const starts = startLayout(play, seats);
   // A lone player gets half of a two-player map to itself.
   const folds = Math.max(2, seats);
   const axes = seatAxes(folds);
-  const plan = makePlan(rng, play, folds);
+  const plan = makePlan(rng, play, folds, home, extraIron);
   const map = blankMap(play);
   const mid = map.size / 2;
   for (let y = 0; y < map.size; y++) {

@@ -130,14 +130,6 @@ export interface AiProfile {
   stipendShare: number;
 }
 
-/** A warrior class pays its soldiers a stipend in rice: more paddies and a
- * fishery to feed them. */
-const STIPEND_RICE: readonly AiPlanStep[] = [
-  under(Policy.warriorClass, domain(B.ricePaddy, 7)),
-  under(Policy.warriorClass, domain(B.fishery, 3)),
-  under(Policy.warriorClass, domain(B.ricePaddy, 8)),
-];
-
 /** A warrior class may arm samurai without limit: from the third tier, a
  * swordsmith for their swords, and a castle town by the castle for room
  * and coin. */
@@ -177,7 +169,6 @@ const NORMAL_BUILD_ORDER: readonly AiPlanStep[] = [
   // Free markets put every price up by half: a market early, to sell what
   // the town has over and buy what it lacks.
   under(Policy.freeMarkets, domain(B.market, 1)),
-  ...STIPEND_RICE,
   domain(B.forester, 2),
   domain(B.woodcutter, 4),
   domain(B.scribeHouse, 1),
@@ -329,7 +320,6 @@ const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
   domain(B.charcoalKiln, 2),
   domain(B.tatara, 1),
   domain(B.smithy, 1),
-  ...STIPEND_RICE,
   domain(B.forester, 2),
   domain(B.woodcutter, 4),
   domain(B.ricePaddy, 4),
@@ -550,6 +540,11 @@ export const AI_STIPEND_MINUTES = 1;
 /** Sake: a seat under the guilds sells it from `full` up, and stops at
  * `low`, which is kept to raise its soldiers' ranks. */
 export const AI_SAKE_BAND: Readonly<AiStockBand> = {full: 12, low: 6};
+
+/** How much sooner it raises its fort when the years are fat. */
+export const AI_FAT_YEARS_FORT_SOONER = minutes(1);
+/** Soldiers more it keeps when the years are fat. */
+export const AI_FAT_YEARS_ARMY = 4;
 
 /** A build the sim turned down is not asked for again at that spot for this
  * long. */

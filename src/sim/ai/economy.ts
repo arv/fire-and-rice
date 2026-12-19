@@ -77,6 +77,7 @@ import {isEarly, sawBand, wantsGuard, type AiContext} from './context.ts';
 import {
   canPay,
   choosePolicies,
+  stipendsFirst,
   holds,
   isPlanned,
   tradesAtMarket,
@@ -966,6 +967,7 @@ export function runEconomy(ctx: AiContext): SimCommand[] {
   if (choices.length > 0) return choices;
   checkAsked(ctx);
   const out = [
+    ...stipendsFirst(ctx),
     ...pullDown(ctx),
     ...restAndWake(ctx),
     ...smithyList(ctx),

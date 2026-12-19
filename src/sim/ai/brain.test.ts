@@ -7,6 +7,8 @@ import {sanitizeCommand} from '../commands.ts';
 import {createWorld} from '../create.ts';
 import {checkInvariants} from '../debug/invariants.ts';
 import {AI_BEAT_TICKS, aiProfile, type AiPlanStep} from '../defs/ai.ts';
+import {buildingDef} from '../defs/buildings.ts';
+import {goodCount} from '../defs/goods.ts';
 import {minutes} from '../defs/time.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import {hashWorld} from '../hash.ts';
@@ -182,11 +184,14 @@ describe('the computer player', () => {
       return out;
     };
 
-    const repays: BuildingTypeId[] = [B.woodcutter, B.quarry];
-    const others = (types: BuildingTypeId[]): BuildingTypeId[] =>
-      types.filter(type => !repays.includes(type));
-    expect(others(startsAt(minutes(11))).length).toBeGreaterThan(0);
-    expect(others(startsAt(minutes(12)))).toEqual([]);
+    const ofStone = (types: BuildingTypeId[]): BuildingTypeId[] =>
+      types.filter(
+        type =>
+          type !== B.quarry &&
+          goodCount(buildingDef(type).cost, Good.stone) > 0,
+      );
+    expect(ofStone(startsAt(minutes(11))).length).toBeGreaterThan(0);
+    expect(ofStone(startsAt(minutes(12)))).toEqual([]);
   });
 
   it('leaves a sulfur quarry waiting behind what its plan puts first', () => {

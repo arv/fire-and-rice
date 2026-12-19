@@ -5,6 +5,7 @@
  */
 import {AI_FIRST_GUARD_TICKS, type AiProfile} from '../defs/ai.ts';
 import type {Tile} from '../footprint.ts';
+import * as Policy from '../ids/policyIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {BuildingTypeId, EntityId, Owner} from '../ids/types.ts';
 import type {World} from '../world.ts';
@@ -138,9 +139,14 @@ export function isEarly(ctx: AiContext): boolean {
   return ctx.world.tick < AI_FIRST_GUARD_TICKS;
 }
 
-/** Whether it has yet to arm its first guard (AiProfile.firstGuard). */
+/** Whether it has yet to arm its first guard (AiProfile.firstGuard). A warrior
+ * class arms none: the rice kept back for so many stipends so early would
+ * stop its town from growing, and it would lose to warrior-farmers. */
 export function wantsGuard(ctx: AiContext): boolean {
-  const {census, profile} = ctx;
+  const {census, profile, world} = ctx;
+  if (world.players[ctx.owner]!.warriorPolicy === Policy.warriorClass) {
+    return false;
+  }
   const guard = Math.min(profile.firstGuard, profile.armyMax);
   return isEarly(ctx) && census.soldiers.length + census.training < guard;
 }

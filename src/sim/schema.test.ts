@@ -61,6 +61,7 @@ import {
   tributeSlice,
 } from './systems/submission.ts';
 import {defineSlice, getSlice, type System} from './systems/system.ts';
+import {varietySlice} from './systems/variety.ts';
 import {weatherSlice} from './systems/weather.ts';
 import {run} from './testUtils.ts';
 import type {PlayerCommand} from './tick.ts';
@@ -294,6 +295,8 @@ function busyWorld(): World {
   world.objectivesDone = [false];
   // A harvest counted, a rival's offer waiting, and tribute part owed.
   getSlice(world, harvestsSlice).set(0, [3, 0]);
+  getSlice(world, varietySlice).home = 1;
+  getSlice(world, varietySlice).omens = [0, 2];
   getSlice(world, streaksSlice).set(4, 2);
   getSlice(world, tributeSlice).set(1, 40);
   // Stipends part earned, and a soldier away at the harvest.

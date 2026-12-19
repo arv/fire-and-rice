@@ -26,6 +26,7 @@ import {debugOverlay} from '../sim/debug/overlay';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import {deserializeWorld, serializeWorld} from '../sim/save';
 import {historyOf} from '../sim/systems/history';
+import {varietyOf} from '../sim/systems/variety';
 import {weatherOf} from '../sim/systems/weather';
 import {TICK_MS, tickWorld, type PlayerCommand} from '../sim/tick';
 import type {World} from '../sim/world';
@@ -475,6 +476,8 @@ const statsFeed = new StatsFeed();
 let lastPlayersBody = '';
 let lastMiscBody = '';
 let lastWeatherBody = '';
+/** The match's home and omens are told once, with the first frame. */
+let varietyTold = false;
 let lastCargoBody = '';
 let lastHeapsBody = '';
 
@@ -575,6 +578,7 @@ function postStructuralOrThrow(): void {
     ...(buildings ? {buildings} : {}),
     ...(playersChanged ? {players} : {}),
     ...(weatherChanged ? {weather} : {}),
+    ...(varietyTold ? {} : {variety: varietyOf(world)}),
     ...(cargoChanged ? {cargo} : {}),
     ...(heapsChanged ? {heaps} : {}),
     ...(stats ? {stats} : {}),
@@ -582,6 +586,7 @@ function postStructuralOrThrow(): void {
     ...(mission ? {mission} : {}),
   };
   post(msg);
+  varietyTold = true;
 }
 
 function publish(): void {
