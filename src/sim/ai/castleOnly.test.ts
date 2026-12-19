@@ -25,7 +25,7 @@ describe('a seat down to its castle', () => {
       [...world.buildings.values()].some(
         b => !b.dead && b.type === B.castle && b.state === State.built,
       );
-    while (world.tick < minutes(40) && !castleStands()) match.step();
+    while (world.tick < minutes(30) && !castleStands()) match.step();
     expect(castleStands()).toBe(true);
     for (const b of world.buildings.values()) {
       if (b.dead) continue;

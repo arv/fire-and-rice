@@ -645,22 +645,30 @@ function makeRoom(ctx: AiContext): SimCommand | null {
   return site ? {kind: K.build, building: B.fort, ...site} : null;
 }
 
-/** One castle, from a fort, once there is iron for it. */
-function raiseCastle(ctx: AiContext): SimCommand | null {
+/** The fort it would make its castle of now, if it is time for one. */
+function fortForCastle(ctx: AiContext): Building | null {
   const {census, profile, world} = ctx;
   if (world.tick < profile.castleFromTick || census.tier < Tier.domain) {
     return null;
   }
   if (!missionAllows(world.missionId, B.castle)) return null;
   if (allOf(census, B.castle).length > 0 || roomComing(ctx)) return null;
-  if (!mayStartWorks(ctx) || !isManned(census, B.tatara)) return null;
-  const fort = builtOf(census, B.fort).find(b => b.upgrade === 0);
-  if (!fort) return null;
-  // The pig iron comes as the furnace makes it: an upgrade is served ahead
-  // of the smithy.
-  const {cost} = upgradeDef(Upgrade.castle);
-  const {[Good.pigIron]: _, ...rest} = cost;
-  if (!canAfford(ctx, rest)) return null;
+  if (!isManned(census, B.tatara)) return null;
+  return builtOf(census, B.fort).find(b => b.upgrade === 0) ?? null;
+}
+
+/** What a castle still lacks before work on it can start. The pig iron comes
+ * as the furnace makes it: an upgrade is served ahead of the smithy. */
+function lackingForCastle(ctx: AiContext): GoodId[] {
+  const {[Good.pigIron]: _, ...rest} = upgradeDef(Upgrade.castle).cost;
+  return lacking(ctx.census, rest);
+}
+
+/** One castle, from a fort, once there is iron for it. */
+function raiseCastle(ctx: AiContext): SimCommand | null {
+  const fort = fortForCastle(ctx);
+  if (!fort || !mayStartWorks(ctx)) return null;
+  if (lackingForCastle(ctx).length > 0) return null;
   return {kind: K.upgrade, buildingId: fort.id, upgrade: Upgrade.castle};
 }
 
@@ -796,8 +804,9 @@ function construct(ctx: AiContext): SimCommand | null {
   const {census, memory, profile, world} = ctx;
   const player = world.players[ctx.owner]!;
   const cutters = workingCutters(ctx);
-  /** Materials a more important step waits for: later ones leave them be... */
-  const held = new Set<GoodId>();
+  /** Materials the castle or a more important step waits for: later ones
+   * leave them be... */
+  const held = new Set<GoodId>(fortForCastle(ctx) ? lackingForCastle(ctx) : []);
   /** ...and the tools such steps will want: a forester must not take the
    * shovel the iron-sand pit is waiting to be built for. */
   const kept = new Map<GoodId, number>();
@@ -837,7 +846,9 @@ function construct(ctx: AiContext): SimCommand | null {
       wait(type, `short of ${missing.join(',')}`);
       continue;
     }
-    if (!rescue && goods.some(good => held.has(good))) continue;
+    // These two soon pay back what they take.
+    const repays = type === B.woodcutter || type === B.quarry;
+    if (!repays && goods.some(good => held.has(good))) continue;
     const logs = goodCount(def.cost, Good.log);
     if (
       type !== B.woodcutter &&
