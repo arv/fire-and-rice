@@ -702,11 +702,12 @@ function countToward(
   sulfur = false,
 ): number {
   if (type === B.fort) return strongholds(ctx);
-  if (sulfur) {
-    // Quarries that have a vent to work, and no rock to work first.
+  if (type === B.quarry) {
+    // One with a vent to work, and no rock to work first, is there for the
+    // sulfur: it gives no stone, and does not stand in for one that does.
     const {map} = ctx.world;
-    return allOf(ctx.census, B.quarry).filter(
-      b => ventsWithin(map, b) > 0 && rockWithin(map, b) === 0,
+    return allOf(ctx.census, type).filter(
+      b => (ventsWithin(map, b) > 0 && rockWithin(map, b) === 0) === sulfur,
     ).length;
   }
   if (type === B.watchtower) {
