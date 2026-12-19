@@ -23,6 +23,7 @@ import {tickWorld, type PlayerCommand} from '../tick.ts';
 import {spawnUnit, type World} from '../world.ts';
 import {computerBrain} from './brain.ts';
 import {createMatch, type AiMatch} from './match.ts';
+import {rockWithin} from './sites.ts';
 
 function built(world: World, seat: number, type: BuildingTypeId): number {
   return [...world.buildings.values()].filter(
@@ -231,6 +232,46 @@ describe('the computer player', () => {
     };
     expect(starts([sulfur])).toContain(B.quarry);
     expect(starts([fort, sulfur])).not.toContain(B.quarry);
+  });
+
+  it('does not take a sulfur quarry for one that gives stone', () => {
+    const match = createMatch({seed: 1, seats: 1, difficulty: Difficulty.hard});
+    const sulfur = {
+      building: B.quarry,
+      count: 1,
+      from: Tier.province,
+      sulfur: true,
+    };
+    match.run(minutes(22));
+    const {world} = match;
+    const {map} = world;
+    for (const b of world.buildings.values()) {
+      if (b.type === B.quarry) world.buildings.delete(b.id);
+      if (b.type === B.headquarters) {
+        Object.assign(b.stock, {[Good.log]: 40, [Good.stone]: 40});
+      }
+    }
+    const brain = computerBrain(world.players[0]!, {
+      profile: {
+        ...aiProfile(Difficulty.hard),
+        buildOrder: [
+          sulfur,
+          {building: B.quarry, count: 1, from: Tier.village},
+        ],
+        maxSites: 20,
+        maxForts: 0,
+      },
+    });
+    for (let i = 0; i < minutes(2); i++) {
+      tickWorld(
+        world,
+        brain.decide(world).map(cmd => ({playerId: 0, cmd})),
+      );
+    }
+    const kinds = [...world.buildings.values()]
+      .filter(b => b.type === B.quarry)
+      .map(b => (rockWithin(map, b) > 0 ? 'stone' : 'sulfur'));
+    expect(kinds.sort()).toEqual(['stone', 'sulfur']);
   });
 
   it('orders the smithy only to change what it makes', () => {
