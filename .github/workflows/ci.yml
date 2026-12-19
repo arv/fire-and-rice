@@ -28,7 +28,11 @@ jobs:
       - &node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          # To the patch: the art is compressed with the zstd Node bundles,
+          # and a new zstd makes other bytes of the same art, which `remake`
+          # refuses (24.24.0 brought zstd 1.6.0). Move it together with a
+          # new making of the art (tools/art/shipArt.mjs --make).
+          node-version: 24.22.3
           cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
@@ -213,7 +217,7 @@ jobs:
       - if: steps.tip.outputs.newest == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 24.22.3
           cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml

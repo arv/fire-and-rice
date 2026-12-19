@@ -35,6 +35,7 @@
 import {constants, zstdCompressSync, zstdDecompressSync} from 'node:zlib';
 import {parseReplay, serializeReplay} from '../../src/app/replay.ts';
 import {ZSTD_LEVEL} from '../../src/protocol/files.ts';
+import {budgetAddress} from '../src/address.ts';
 import {logEvent} from '../src/event.ts';
 import type {GeoLocation} from '../src/geo.ts';
 import {
@@ -158,35 +159,13 @@ async function one(bucket: ShelfBucket, id: string): Promise<Response> {
   });
 }
 
-/**
- * Who the hourly budget counts: the address Cloudflare saw, and for IPv6
- * its /64, since one subscriber is routinely handed a whole /64 and would
- * otherwise have a fresh budget per address. Kept as a SHA-256, so the
- * table does not hold addresses in the clear; that is not anonymity (the
- * IPv4 space is small enough to reverse), only tidiness, and the rows go
- * within the hour.
- */
-export function budgetAddress(ip: string): string {
-  if (!ip.includes(':') || ip.includes('.')) return ip;
-  const halves = ip.toLowerCase().split('::');
-  if (halves.length > 2) return ip;
-  const head = halves[0] ? halves[0].split(':') : [];
-  const tail = halves[1] ? halves[1].split(':') : [];
-  const groups =
-    halves.length === 2
-      ? [...head, ...Array(8 - head.length - tail.length).fill('0'), ...tail]
-      : head;
-  if (groups.length !== 8) return ip;
-  return `${groups
-    .slice(0, 4)
-    .map(g => g.replace(/^0+(?=.)/, ''))
-    .join(':')}::/64`;
-}
-
 /** Count this upload against its address's hour, in one statement so two
  * at once cannot both take the last slot. False when the hour is spent:
  * nothing is recorded then. */
 async function claimSlot(db: D1Database, ip: string, now: number) {
+  // Kept as a SHA-256, so the table does not hold addresses in the clear:
+  // not anonymity (the IPv4 space is small enough to reverse), only
+  // tidiness, and the rows go within the hour.
   const addr = await hashToken(budgetAddress(ip));
   const {meta} = await db
     .prepare(

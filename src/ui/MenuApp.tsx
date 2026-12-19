@@ -52,6 +52,7 @@ import {
   parseMissionId,
   type CampaignDef,
 } from '../sim/defs/missions';
+import {DEADLINE_CHOICES} from '../sim/defs/prestige';
 import {HOME_LAYOUTS, OMENS} from '../sim/defs/variety.ts';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import type {DifficultyId as DifficultyIdType} from '../sim/ids/types';
@@ -382,6 +383,8 @@ function varietyBlurb(): string {
 
 const difficulty = (): DifficultyIdType | undefined =>
   parseDifficultyId(strength());
+/** Minutes, or '' for no time limit. */
+const [timeLimit, setTimeLimit] = createSignal('');
 
 function NewGame(props: {open(url: string): void}): JSX.Element {
   return (
@@ -394,6 +397,9 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
             seed: randomSeed(),
             ai: Number(ai()),
             ...(difficulty() ? {difficulty: difficulty()} : {}),
+            ...(timeLimit() !== ''
+              ? {deadlineMinutes: Number(timeLimit())}
+              : {}),
             home: home(),
             omens:
               omen() === 'random'
@@ -428,6 +434,21 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
         >
           <For each={DIFFICULTY_DEFS}>
             {def => <option value={def.key}>{def.name}</option>}
+          </For>
+        </select>
+      </div>
+      <div class="field">
+        <Info tip="When time runs out, the most prestige wins; on a tie, the stronger army.">
+          Time limit
+        </Info>
+        <select
+          aria-label="Time limit"
+          value={timeLimit()}
+          onChange={e => setTimeLimit(e.currentTarget.value)}
+        >
+          <option value="">None</option>
+          <For each={DEADLINE_CHOICES}>
+            {n => <option value={String(n)}>{n} minutes</option>}
           </For>
         </select>
       </div>

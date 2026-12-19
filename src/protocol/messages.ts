@@ -195,6 +195,11 @@ export interface OutcomeSnap {
   countdownBy: Owner;
   /** The tick the countdown ends, or -1. */
   countdownEnd: number;
+  /** The match setting: the tick at which the prestige leader wins, or
+   * -1. */
+  deadline: number;
+  /** The deadline is what decided the match. */
+  byDeadline: boolean;
 }
 
 /** How the worker reaches the relay in a networked match. */

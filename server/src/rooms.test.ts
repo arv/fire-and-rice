@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {DEFAULT_MAP_SIZE} from '../../src/shared/grid.ts';
 import {MAP_SIZE_BY_SEATS} from '../../src/sim/defs/mapGen.ts';
+import {minutes} from '../../src/sim/defs/time.ts';
 import * as DifficultyId from '../../src/sim/ids/difficultyEnum.ts';
 import {matchSummary, RoomTable} from './rooms.ts';
 
@@ -37,6 +38,20 @@ describe('a started room', () => {
     table.addSeat(room, 'human', null);
     table.startMatch(room);
     expect(room.world!.map.play).toBe(MAP_SIZE_BY_SEATS[4]);
+  });
+
+  it('gives the world the time limit the host chose', () => {
+    const room = table.createRoom('closed', {
+      ...config(1, 'normal'),
+      deadline: 45,
+    });
+    table.addSeat(room, 'human', null);
+    table.startMatch(room);
+    expect(room.world!.outcome.deadline).toBe(minutes(45));
+    const none = table.createRoom('closed', config(1, 'normal'));
+    table.addSeat(none, 'human', null);
+    table.startMatch(none);
+    expect(none.world!.outcome.deadline).toBe(-1);
   });
 
   it('reports the tier the sim plays, not the word asked for', () => {

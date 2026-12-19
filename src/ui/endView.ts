@@ -38,8 +38,42 @@ export function countdownLine(
     : `${seatLabel(countdownBy, me)} wins by prestige in ${left}`;
 }
 
-/** What to tell the player as a countdown starts. */
-export function countdownNews(leader: Owner, me: Owner): string {
+/** The match's time limit as a tick, or -1 for none. An outcome from a
+ * build without time limits has no such field: none. */
+export function timeLimitOf(outcome: OutcomeSnap | null): number {
+  const deadline = outcome?.deadline;
+  return typeof deadline === 'number' && deadline >= 0 ? deadline : NO_ID;
+}
+
+/** The time limit in a line, or null: none while a countdown runs that
+ * will end before it. */
+export function deadlineLine(
+  outcome: OutcomeSnap | null,
+  tick: number,
+): string | null {
+  if (!outcome || outcome.state === Match.over) return null;
+  const {countdownBy, countdownEnd} = outcome;
+  const deadline = timeLimitOf(outcome);
+  if (deadline === NO_ID) return null;
+  if (countdownBy !== NO_ID && countdownEnd <= deadline) return null;
+  const left = clock(deadline - tick + TICKS_PER_SECOND - 1);
+  return `Most prestige wins in ${left}`;
+}
+
+/** What to tell the player as a countdown starts. `endTick` is when it
+ * ends, and `deadline` the match's time limit (-1 for none): a countdown
+ * that ends after the time limit never decides the match. */
+export function countdownNews(
+  leader: Owner,
+  me: Owner,
+  endTick = NO_ID,
+  deadline = NO_ID,
+): string {
+  if (deadline !== NO_ID && endTick > deadline) {
+    return leader === me
+      ? `You reached ${GOAL} prestige. Time runs out first: keep the most prestige until then to win.`
+      : `${seatLabel(leader, me)} reached ${GOAL} prestige. Time runs out first: the most prestige then wins.`;
+  }
   return leader === me
     ? `You reached ${GOAL} prestige. Keep the lead and a castle until the countdown ends to win.`
     : `${seatLabel(leader, me)} reached ${GOAL} prestige. They win if they still lead and hold a castle when the countdown ends.`;
@@ -122,6 +156,16 @@ function howLost(me: PlayerSnap): string {
     : 'You lost your last headquarters and castle.';
 }
 
+/** How the time limit decided the match. */
+function deadlineReason(winner: Owner, me: PlayerSnap): string {
+  if (winner === NO_ID) {
+    return 'Time ran out with the lead shared, in prestige and in arms.';
+  }
+  if (winner === me.id) return 'Time ran out with you in the lead.';
+  if (!me.alive) return howLost(me);
+  return `Time ran out with ${seatLabel(winner, me.id)} in the lead.`;
+}
+
 function reasonOver(
   outcome: OutcomeSnap,
   me: PlayerSnap,
@@ -135,6 +179,7 @@ function reasonOver(
   if (checklist && winner === NO_ID && !me.alive) return howLost(me);
   // Lost by the mission's own rule, with the seat still standing.
   if (checklist && winner === NO_ID && lostBy) return `${lostBy}.`;
+  if (outcome.byDeadline) return deadlineReason(winner, me);
   if (winner === NO_ID) {
     return me.surrendered ? 'You surrendered.' : 'Nobody is left standing.';
   }

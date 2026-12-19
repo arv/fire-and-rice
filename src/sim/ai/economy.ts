@@ -718,6 +718,14 @@ function isTimeFor(ctx: AiContext, type: BuildingTypeId): boolean {
       return allOf(census, B.powderMill).length > 0;
     case B.swordsmith:
       return isManned(census, B.tatara);
+    case B.teaHouse:
+      // Nothing to brew before a garden grows tea, and its coin is the last
+      // of its cost to come in, as a castle town's.
+      return (
+        allOf(census, B.teaPlantation).length > 0 &&
+        amount(ctx, Good.coin) >=
+          goodCount(buildingDef(B.teaHouse).cost, Good.coin)
+      );
     case B.castleTown:
       // Its coin is the last of its cost to come in: the logs and stone are
       // not held for it before that.

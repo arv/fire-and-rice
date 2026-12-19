@@ -39,6 +39,18 @@ describe('configFromUrl', () => {
     ).toBeUndefined();
   });
 
+  it('takes only an offered time limit', () => {
+    expect(configFromUrl('?ai=1&deadline=45').deadlineMinutes).toBe(45);
+    for (const raw of ['', '7', '-30', 'soon', '45.5']) {
+      expect(
+        configFromUrl(`?ai=1&deadline=${raw}`).deadlineMinutes,
+      ).toBeUndefined();
+    }
+    expect(configFromUrl('?mission=valley&deadline=45').deadlineMinutes).toBe(
+      undefined,
+    );
+  });
+
   it('ignores a mission nobody has heard of', () => {
     for (const name of ['nonesuch', 'constructor', '']) {
       expect(configFromUrl(`?mission=${name}`).mission).toBeUndefined();
@@ -52,10 +64,12 @@ describe('soloUrl', () => {
       seed: 42,
       ai: 2,
       difficulty: DifficultyId.hard,
+      deadlineMinutes: 45,
       home: 'marsh',
       omens: ['storms'],
     });
     expect(configFromUrl(url)).toMatchObject({
+      deadlineMinutes: 45,
       seed: 42,
       players: [
         {kind: PlayerKind.human},
@@ -75,12 +89,13 @@ describe('soloUrl', () => {
     expect(config).toMatchObject({home: 'random', omens: 'random'});
   });
 
-  it('says nothing of the valley under no omen, or of strength with no rival', () => {
+  it('says nothing of the valley under no omen, or of strength and time with no rival', () => {
     expect(
       soloUrl({
         seed: 5,
         ai: 0,
         difficulty: DifficultyId.hard,
+        deadlineMinutes: 45,
         home: 'valley',
         omens: [],
       }),

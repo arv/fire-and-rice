@@ -98,3 +98,28 @@ describe('the ground the computer player builds on', () => {
     expect(reachableFromStore(world, orderPaddy(world))).toBe(true);
   });
 });
+
+describe('ground that a building needs', () => {
+  it('finds a tea garden a hillside, past nearer flat land', () => {
+    const world = bareWorld();
+    const {map} = world;
+    const m = playMin(map);
+    placeBuilding(world, B.headquarters, 0, m + 20, m + 20, {built: true});
+    const hill = {x: m + 30, y: m + 20};
+    for (let dy = 0; dy < 3; dy++) {
+      for (let dx = 0; dx < 3; dx++) {
+        const i = tileIdx(hill.x + dx, hill.y + dy, map.size);
+        map.terrain[i] = Terrain.hillside;
+        tileChanged(world, i);
+      }
+    }
+    const site = findSite(contextOf(world), B.teaPlantation);
+    expect(site).not.toBeNull();
+    const f = {x: site!.x, y: site!.y, side: 2};
+    for (let y = f.y; y < f.y + f.side; y++) {
+      for (let x = f.x; x < f.x + f.side; x++) {
+        expect(map.terrain[tileIdx(x, y, map.size)]).toBe(Terrain.hillside);
+      }
+    }
+  });
+});

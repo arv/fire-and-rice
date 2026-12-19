@@ -2,6 +2,7 @@ import {DEFAULT_SEED, MAX_SEATS} from '../protocol/lobby';
 import type {WorldConfig} from '../sim/create';
 import {difficultyDef, parseDifficultyId} from '../sim/defs/difficulty';
 import {missionDef, parseMissionId} from '../sim/defs/missions';
+import {DEADLINE_CHOICES} from '../sim/defs/prestige';
 import {HOME_LAYOUTS} from '../sim/defs/variety.ts';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import type {DifficultyId} from '../sim/ids/types';
@@ -26,6 +27,9 @@ export interface SoloChoice {
   /** Computer opponents, after the player's seat. */
   ai: number;
   difficulty?: DifficultyId;
+  /** A time limit, one of DEADLINE_CHOICES; none is said by leaving it
+   * out. */
+  deadlineMinutes?: number;
   /** A home layout's key, or "random"; the valley is said by leaving it
    * out. */
   home?: string;
@@ -39,6 +43,9 @@ export function soloUrl(c: SoloChoice): string {
   const params = new URLSearchParams({seed: String(c.seed), ai: String(c.ai)});
   if (c.ai > 0 && c.difficulty) {
     params.set('difficulty', difficultyDef(c.difficulty).key);
+  }
+  if (c.ai > 0 && c.deadlineMinutes !== undefined) {
+    params.set('deadline', String(c.deadlineMinutes));
   }
   const {home, omens} = screenVariety(c.home, c.omens);
   if (home && home !== HOME_LAYOUTS[0]!.key) params.set('home', home);
@@ -71,6 +78,7 @@ export function configFromUrl(search: string): GameConfig {
     };
   }
   const mapSize = number(params, 'size');
+  const deadline = number(params, 'deadline');
   // ?ai=N is N computer opponents (you are seat 0); ?players=N is the dev
   // testbed of N human seats, the others sitting still.
   const ai = Math.max(0, Math.min(MAX_SEATS - 1, number(params, 'ai') ?? 0));
@@ -103,6 +111,10 @@ export function configFromUrl(search: string): GameConfig {
         ? 'random'
         : (params.get('omens')?.split(',') ?? []),
     ),
+    // ?deadline=45, one of the offered time limits; anything else is none.
+    ...(deadline !== undefined && DEADLINE_CHOICES.includes(deadline)
+      ? {deadlineMinutes: deadline}
+      : {}),
     myPlayerId: 0,
     adminEnabled: true, // single player keeps the sandbox switches
   };

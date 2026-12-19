@@ -125,13 +125,23 @@ const named = (id: BuildingTypeId): BuildingDef => buildingDef(id);
 const PRESTIGE_GOAL_WORDS = PRESTIGE_GOAL.toLocaleString('en-US');
 const COUNTDOWN_MINUTES = seconds(PRESTIGE_COUNTDOWN_TICKS) / 60;
 
-/** The prestige figure in the top bar. */
-export function prestigeWords(conquestOnly: boolean): string {
+/** The prestige figure in the top bar. `deadline` is the match's time
+ * limit, in ticks, or -1 for none. */
+export function prestigeWords(conquestOnly: boolean, deadline = -1): string {
   const earned = `+${PRESTIGE_PER_CASTLE_MINUTE} a minute per castle, +${PRESTIGE_PER_RANK4_SAMURAI} per samurai reaching rank ${PRESTIGE_SAMURAI_RANK}, +${PRESTIGE_PER_CEREMONY} per tea ceremony.`;
-  return conquestOnly
-    ? `${earned}\nConquest only: prestige cannot win this match.`
-    : `${earned}\nThe first to ${PRESTIGE_GOAL_WORDS} starts a ${COUNTDOWN_MINUTES}-minute countdown. Still leading with a castle at the end wins.`;
+  if (conquestOnly) {
+    return `${earned}\nConquest only: prestige cannot win this match.`;
+  }
+  const race = `The first to ${PRESTIGE_GOAL_WORDS} starts a ${COUNTDOWN_MINUTES}-minute countdown. Still leading with a castle at the end wins.`;
+  const limit =
+    deadline < 0
+      ? ''
+      : `\nAt ${Math.round(seconds(deadline) / 60)} minutes the most prestige wins.`;
+  return `${earned}\n${race}${limit}`;
 }
+
+export const DEADLINE_WORDS =
+  'When time runs out, the most prestige wins; on a tie, the stronger army.';
 
 export const COUNTDOWN_WORDS =
   'To stop it, pass their prestige or take their last castle.';

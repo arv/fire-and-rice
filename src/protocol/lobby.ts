@@ -6,6 +6,7 @@
  * gate for settings.
  */
 import {MAX_MAP_SIZE, MIN_MAP_SIZE} from '../shared/grid.ts';
+import {DEADLINE_CHOICES} from '../sim/defs/prestige.ts';
 
 export interface LobbyConfig {
   /** Computer seats to fill at match start. A joining human takes a chair
@@ -22,12 +23,16 @@ export interface LobbyConfig {
   /** The match is won by conquest alone. Absent or false: by conquest or
    * prestige. */
   conquestOnly?: boolean;
+  /** The time limit in minutes, one of DEADLINE_CHOICES: then the seat in
+   * the running with the most prestige wins. Absent: none. */
+  deadline?: number;
 }
 
 /** A change to the settings. A `size` of null goes back to sizing the map by
- * the seats. */
-export type LobbyPatch = Partial<Omit<LobbyConfig, 'size'>> & {
+ * the seats, and a `deadline` of null to no time limit. */
+export type LobbyPatch = Partial<Omit<LobbyConfig, 'size' | 'deadline'>> & {
   size?: number | null;
+  deadline?: number | null;
 };
 
 /** How the lobby names who sits in a seat. */
@@ -172,5 +177,12 @@ export function sanitizeLobbyConfig(
     out.difficulty = p.difficulty;
   }
   if (typeof p.conquestOnly === 'boolean') out.conquestOnly = p.conquestOnly;
+  if (p.deadline === null) delete out.deadline;
+  else if (
+    typeof p.deadline === 'number' &&
+    DEADLINE_CHOICES.includes(p.deadline)
+  ) {
+    out.deadline = p.deadline;
+  }
   return out;
 }
