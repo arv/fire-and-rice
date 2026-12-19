@@ -134,7 +134,7 @@ const SWITCHES = {
   may_attack: 'whether soldiers may go out to attack',
   scout: `whether to send a soldier every few minutes to look at the rival while attacks are off (they scout anyway while attacks are on). Takes an army of ${AI_SCOUT_SOLDIERS} or more. It turns back when it meets soldiers, but they often follow it, and the fight can cost several men: switch it on for a look, then off`,
   castle:
-    'turn a fort into a castle as soon as it can be paid for (opens tier 3)',
+    'turn a fort into a castle as soon as it can be paid for (opens tier 3). While a manned tatara stands and the logs or stone for it are short, what is short is saved: only woodcutters and quarries may still use it',
   muskets: 'make matchlocks and arm musketeers (tier 3, needs a powder mill)',
   siege: 'starve a castle out before storming it',
 } as const;
