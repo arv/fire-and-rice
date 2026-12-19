@@ -322,7 +322,7 @@ describe('gunpowder and muskets', () => {
     put(v, B.castle, 10, -10).upgrades = [];
     stocked(v, [
       [Good.hammer, 1],
-      [Good.pigIron, 2],
+      [Good.pigIron, 1],
       [Good.charcoal, 2],
     ]);
     v.world.players[0]!.smithy = [{good: Good.matchlock, keep: 1}];
