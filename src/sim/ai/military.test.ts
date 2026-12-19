@@ -374,6 +374,26 @@ describe('the computer keeping out of fights nobody chose', () => {
     expect(marches()).toBe(true);
   });
 
+  // Autumn is two minutes long: called off for three, the year's raid is gone.
+  it('still raids for rice after one of them came to look, not after a band', () => {
+    const raids = (count: number): boolean => {
+      const world = field();
+      muster(world, 0, 34, 36, 8);
+      const said: string[] = [];
+      const brain = computerBrain(world.players[0]!, {
+        note: (_, text) => said.push(text),
+      });
+      const seen = muster(world, 1, 40, 36, count);
+      orders(world, brain);
+      for (const id of seen) world.units.get(id)!.x = 90;
+      world.tick += minutes(1);
+      orders(world, brain);
+      return said.some(text => text.startsWith('raid for rice'));
+    };
+    expect(raids(1)).toBe(true);
+    expect(raids(3)).toBe(false);
+  });
+
   it('calls back a defender that has run after somebody', () => {
     const world = field();
     const [id] = muster(world, 0, 34, 36, 1);

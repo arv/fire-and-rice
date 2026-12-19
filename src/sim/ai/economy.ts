@@ -846,8 +846,8 @@ function construct(ctx: AiContext): SimCommand | null {
       wait(type, `short of ${missing.join(',')}`);
       continue;
     }
-    // These two soon pay back what they take.
-    const repays = type === B.woodcutter || type === B.quarry;
+    // These two soon pay back what they take; a quarry for sulfur does not.
+    const repays = type === B.woodcutter || (type === B.quarry && !sulfur);
     if (!repays && goods.some(good => held.has(good))) continue;
     const logs = goodCount(def.cost, Good.log);
     if (
