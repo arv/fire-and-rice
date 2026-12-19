@@ -48,6 +48,7 @@ import * as Tier from '../ids/tierIdEnum.ts';
 import type {PolicyId, UnitTypeId} from '../ids/types.ts';
 import {stipendRate} from '../policies.ts';
 import {distributionOf} from '../systems/logisticsPriorities.ts';
+import {paddyYieldOf} from '../systems/variety.ts';
 import type {Building} from '../world.ts';
 import {allOf, builtOf} from './census.ts';
 import type {AiContext} from './context.ts';
@@ -173,11 +174,15 @@ export function strikesInAutumn(ctx: AiContext): boolean {
   return ctx.profile.autumnStrike || holds(ctx, Policy.warriorClass);
 }
 
-/** Rice a minute its finished paddies grow, the year round. */
+/** Rice a minute its finished paddies grow, the year round, under the
+ * match's omens. */
 function riceGrown(ctx: AiContext): number {
   const paddies = builtOf(ctx.census, B.ricePaddy).length;
   return (
-    (paddies * PADDY_LOADS * goodCount(PADDY_LOAD, Good.rice)) /
+    (paddies *
+      PADDY_LOADS *
+      paddyYieldOf(ctx.world) *
+      goodCount(PADDY_LOAD, Good.rice)) /
     (YEAR_TICKS / minutes(1))
   );
 }

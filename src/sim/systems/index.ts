@@ -32,11 +32,14 @@ import {spoilageSystem} from './spoilage.ts';
 import {staffingSystem} from './staffing.ts';
 import type {System} from './system.ts';
 import {tiersSystem} from './tiers.ts';
+import {varietySystem} from './variety.ts';
 import {victorySystem} from './victory.ts';
 import {weatherSystem} from './weather.ts';
 
 export const SYSTEMS: readonly System[] = [
   adminSystem(),
+  // The match's home layout and omens: state only, read by the others.
+  varietySystem(),
   // A mission's script, before anything reads who is on the map.
   scenarioSystem(),
   seasonSystem(),

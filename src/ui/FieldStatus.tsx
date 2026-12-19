@@ -3,17 +3,20 @@ import {Show, createMemo, type JSX} from 'solid-js';
 import type {BuildingSnap} from '../protocol/messages';
 import {SPOIL_TICKS} from '../sim/defs/economy';
 import {TICKS_PER_SECOND} from '../sim/defs/time';
+import {paddyYieldShare} from '../sim/defs/variety';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import {ashLine, fieldLine, spoilLine} from './fieldView';
 import {GoodIcon, Glyph} from './icons';
-import {simTick} from './store';
+import {simTick, variety} from './store';
 import {Info} from './Tooltip';
 
 const SPOIL_MINUTES = SPOIL_TICKS / TICKS_PER_SECOND / 60;
 
 export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
-  const field = createMemo(() => fieldLine(props.building, simTick()));
+  const field = createMemo(() =>
+    fieldLine(props.building, simTick(), paddyYieldShare(variety().omens)),
+  );
   const spoil = createMemo(() => spoilLine(props.building, simTick()));
   const ash = createMemo(() => ashLine(props.building, simTick()));
   return (

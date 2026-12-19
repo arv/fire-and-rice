@@ -506,6 +506,11 @@ export const AI_STIPEND_MINUTES = 1;
  * `low`, which is kept to raise its soldiers' ranks. */
 export const AI_SAKE_BAND: Readonly<AiStockBand> = {full: 12, low: 6};
 
+/** How much sooner it raises its fort when the years are fat. */
+export const AI_FAT_YEARS_FORT_SOONER = minutes(1);
+/** Soldiers more it keeps when the years are fat. */
+export const AI_FAT_YEARS_ARMY = 4;
+
 /** A build the sim turned down is not asked for again at that spot for this
  * long. */
 export const AI_BAD_SPOT_TICKS = minutes(3);

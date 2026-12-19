@@ -420,6 +420,19 @@
   justify-self: stretch;
 }
 
+.hud .omens {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+
+  .omens-names {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .hud .rain {
   display: flex;
   align-items: center;
@@ -2205,6 +2218,11 @@
   }
 
   .weather .sizer {
+    display: none;
+  }
+
+  /* The mark alone: its tooltip names the omens. */
+  .omens .omens-names {
     display: none;
   }
 
