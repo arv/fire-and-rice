@@ -25,7 +25,12 @@ describe('the distribution lists', () => {
       expect.arrayContaining([C.tatara, C.smithy, C.swordsmith, C.powderMill]),
     );
     expect(of(Good.rice).consumers).toEqual(
-      expect.arrayContaining([C.workerFood, C.recruitment, C.brewery]),
+      expect.arrayContaining([
+        C.workerFood,
+        C.stipends,
+        C.recruitment,
+        C.brewery,
+      ]),
     );
   });
 

@@ -13,6 +13,7 @@ import {minutes} from '../defs/time.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
+import * as Consumer from '../ids/consumerIdEnum.ts';
 import * as Difficulty from '../ids/difficultyEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
@@ -21,6 +22,7 @@ import * as Tier from '../ids/tierIdEnum.ts';
 import type {BuildingTypeId, DifficultyId, PolicyId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {bareWorld, lookOver} from '../testUtils.ts';
+import {tickWorld} from '../tick.ts';
 import {placeBuilding, spawnUnit, type Building, type World} from '../world.ts';
 import {computerBrain} from './brain.ts';
 
@@ -208,6 +210,33 @@ describe('choosing', () => {
         Policy.warriorFarmers,
       ]);
     }
+  });
+});
+
+describe('the rice order', () => {
+  const firsts = (commands: readonly SimCommand[]) =>
+    commands.flatMap(c =>
+      c.kind === K.setDistribution && c.good === Good.rice ? [c.order[0]] : [],
+    );
+
+  it('a warrior class puts stipends first, until the order holds', () => {
+    const world = field(Difficulty.normal, Policy.warriorClass, Policy.guilds);
+    const asked = orders(world);
+    expect(firsts(asked)).not.toEqual([]);
+    expect(new Set(firsts(asked))).toEqual(new Set([Consumer.stipends]));
+    // Once the order holds, it asks no more.
+    const order = asked.find(c => c.kind === K.setDistribution)!;
+    tickWorld(world, [{playerId: 0, cmd: order}]);
+    expect(firsts(orders(world))).toEqual([]);
+  });
+
+  it('warrior-farmers leave the order as it is', () => {
+    const world = field(
+      Difficulty.normal,
+      Policy.warriorFarmers,
+      Policy.guilds,
+    );
+    expect(firsts(orders(world))).toEqual([]);
   });
 });
 

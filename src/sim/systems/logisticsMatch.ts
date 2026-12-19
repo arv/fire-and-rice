@@ -120,6 +120,7 @@ import {paddySupplies} from './productionPaddy.ts';
 import {openHarbours, passageCost} from './shipping.ts';
 import {awaitedGoods, nextToForge} from './smithing.ts';
 import {isVacant, postOf} from './staffing.ts';
+import {stipendHold} from './stipendArrears.ts';
 import {defineSlice, getSlice} from './system.ts';
 import {traineesSlice} from './trainees.ts';
 
@@ -163,6 +164,9 @@ interface Want {
 interface Source {
   at: Place;
   n: number;
+  /** Rice a store keeps for stipends: only consumers ranked above
+   * stipends may take it (holdForStipends). */
+  held?: true;
 }
 
 /** One move that could be made. */
@@ -858,6 +862,42 @@ function harnessNearest(world: World, horse: Unit, free: Unit[]): boolean {
 }
 
 /** Hand out work to one seat's free carriers. */
+/**
+ * Sets aside the rice the seat's soldiers' stipends need (stipendHold), as
+ * sources of their own: from its stores first, those that have most first,
+ * then from its doors, where a harvest lies until it is carried in (it is
+ * still carried in: clearing a door looks at no hold). Answers the rank a
+ * want must come in under to take it: that of stipends in the seat's order
+ * for rice. Stipends are paid from what nobody has booked, so whatever
+ * ranks below them must leave it be.
+ */
+function holdForStipends(
+  world: World,
+  owner: Owner,
+  sources: Map<GoodId, Source[]>,
+): number {
+  const rice = sources.get(Good.rice);
+  let hold = rice ? stipendHold(world, owner) : 0;
+  if (!rice || hold === 0) return Infinity;
+  const most = (a: Source, z: Source): number => z.n - a.n || a.at.id - z.at.id;
+  const shelves = [
+    ...rice.filter(s => isStore(s.at)).sort(most),
+    ...rice.filter(s => !isStore(s.at)).sort(most),
+  ];
+  for (const s of shelves) {
+    if (hold === 0) break;
+    const n = Math.min(s.n, hold);
+    s.n -= n;
+    hold -= n;
+    rice.push({at: s.at, n, held: true});
+  }
+  sources.set(
+    Good.rice,
+    rice.filter(s => s.n > 0),
+  );
+  return consumerRank(world, owner, Good.rice, Consumer.stipends) * RANK_STEP;
+}
+
 export function matchSeat(world: World, owner: Owner): void {
   const owned: Building[] = [];
   for (const b of world.buildings.values()) {
@@ -923,6 +963,8 @@ export function matchSeat(world: World, owner: Owner): void {
     for (const [good] of goodEntries(heap.goods)) supply(heap, good);
   }
 
+  const heldAbove = holdForStipends(world, owner, sources);
+
   const moves: Move[] = [];
   const walk = (from: Place, to: Building): number =>
     travelCost(world, doorIdx(world, from), doorIdx(world, to));
@@ -932,6 +974,7 @@ export function matchSeat(world: World, owner: Owner): void {
   for (const want of wants) {
     for (const source of sources.get(want.good) ?? []) {
       if (source.at === want.to) continue;
+      if (source.held && want.rank >= heldAbove) continue;
       let cost = walk(source.at, want.to);
       let passage: Passage | undefined;
       // No crossing is quicker than its handling alone.
