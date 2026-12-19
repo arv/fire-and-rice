@@ -16,6 +16,7 @@ import * as PolicyId from '../ids/policyIdEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {tickWorld} from '../tick.ts';
 import {placeBuilding, spawnUnit, type Building} from '../world.ts';
+import {populationOf} from './population.ts';
 import {stipendHold} from './stipendArrears.ts';
 
 /** A headquarters with no rice, that recruits and so asks for some; a
@@ -56,6 +57,13 @@ function broughtToHeadquarters(v: Village, ticks = 400): number {
   return n;
 }
 
+/** Settlers the seat has recruited, after a while. */
+function recruited(v: Village, ticks = 900): number {
+  const before = populationOf(v.world, 0);
+  for (let t = 0; t < ticks; t++) tickWorld(v.world, []);
+  return populationOf(v.world, 0) - before;
+}
+
 describe('stipends in the order for rice', () => {
   it('holds what a warrior class will pay until the harvest', () => {
     const v = hungry(PolicyId.warriorClass, 0);
@@ -87,6 +95,48 @@ describe('stipends in the order for rice', () => {
   it('holds nothing back from recruiting a warrior-farmer', () => {
     const v = hungry(PolicyId.warriorFarmers, 8);
     expect(broughtToHeadquarters(v)).toBeGreaterThan(0);
+  });
+
+  it('keeps the headquarters from recruiting with held rice on its own shelves', () => {
+    const v = hungry(PolicyId.warriorClass, 0);
+    v.hq.stock = {[GoodId.rice]: stipendHold(v.world, 0)};
+    expect(recruited(v)).toBe(0);
+    const w = hungry(PolicyId.warriorFarmers, 0);
+    w.hq.stock = {[GoodId.rice]: 8};
+    expect(recruited(w)).toBeGreaterThan(0);
+  });
+
+  it('holds a harvest at the paddy door from a castle, and still carries it in', () => {
+    const v = hungry(PolicyId.warriorClass, 0);
+    const paddy = placeBuilding(
+      v.world,
+      BuildingTypeId.ricePaddy,
+      0,
+      v.at.x - 10,
+      v.at.y - 6,
+      {built: true},
+    );
+    paddy.outputs = {[GoodId.rice]: stipendHold(v.world, 0)};
+    // A castle recruits from rice carried to it: it asks as recruiting.
+    const castle = placeBuilding(
+      v.world,
+      BuildingTypeId.castle,
+      0,
+      v.at.x - 16,
+      v.at.y - 2,
+      {built: true},
+    );
+    let brought = 0;
+    for (let t = 0; t < 1200; t++) {
+      tickWorld(v.world, []);
+      brought = Math.max(brought, castle.inputs[GoodId.rice] ?? 0);
+    }
+    expect(brought).toBe(0);
+    const stored = [v.hq, v.granary].reduce(
+      (n, b) => n + (b.stock[GoodId.rice] ?? 0),
+      0,
+    );
+    expect(stored).toBeGreaterThan(0);
   });
 
   it('gives it to recruiting once the order puts recruiting first', () => {

@@ -863,11 +863,13 @@ function harnessNearest(world: World, horse: Unit, free: Unit[]): boolean {
 
 /** Hand out work to one seat's free carriers. */
 /**
- * Sets aside in the seat's stores the rice its soldiers' stipends need
- * (stipendHold), from the stores that have most, as sources of their own.
- * Answers the rank a want must come in under to take it: that of stipends
- * in the seat's order for rice. Stipends are paid from what nobody has
- * booked, so whatever ranks below them must leave it be.
+ * Sets aside the rice the seat's soldiers' stipends need (stipendHold), as
+ * sources of their own: from its stores first, those that have most first,
+ * then from its doors, where a harvest lies until it is carried in (it is
+ * still carried in: clearing a door looks at no hold). Answers the rank a
+ * want must come in under to take it: that of stipends in the seat's order
+ * for rice. Stipends are paid from what nobody has booked, so whatever
+ * ranks below them must leave it be.
  */
 function holdForStipends(
   world: World,
@@ -877,9 +879,11 @@ function holdForStipends(
   const rice = sources.get(Good.rice);
   let hold = rice ? stipendHold(world, owner) : 0;
   if (!rice || hold === 0) return Infinity;
-  const shelves = rice
-    .filter(s => isStore(s.at))
-    .sort((a, z) => z.n - a.n || a.at.id - z.at.id);
+  const most = (a: Source, z: Source): number => z.n - a.n || a.at.id - z.at.id;
+  const shelves = [
+    ...rice.filter(s => isStore(s.at)).sort(most),
+    ...rice.filter(s => !isStore(s.at)).sort(most),
+  ];
   for (const s of shelves) {
     if (hold === 0) break;
     const n = Math.min(s.n, hold);
