@@ -11,18 +11,22 @@ import {buildingDef} from '../defs/buildings.ts';
 import {START_STOCK} from '../defs/economy.ts';
 import {NO_GOOD} from '../defs/goods.ts';
 import {professionDef} from '../defs/professions.ts';
+import {minutes} from '../defs/time.ts';
 import {
   HOME_LAYOUTS,
   OMENS,
   type HomeLayout,
   type OmenDef,
 } from '../defs/variety.ts';
+import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as D from '../ids/difficultyEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
 import type {BuildingTypeId, GoodId} from '../ids/types.ts';
+import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import {adaptProfile, fitToMatch} from './adapt.ts';
+import {createMatch} from './match.ts';
 
 /** The classic home: its ground neither wet nor dry, thin nor deep. */
 const VALLEY = HOME_LAYOUTS[0]!;
@@ -122,22 +126,21 @@ describe('fitting a plan', () => {
     expect(counts(profile.buildOrder, B.fishery)).toEqual(oneMoreFishery);
   });
 
-  it.each(['lean', 'storms'])('trades a paddy for a fishery under %s', key => {
-    const order = fit({}, [key]).profile.buildOrder;
-    expect(counts(order, B.ricePaddy)).toEqual(
-      fewer(counts(NORMAL.buildOrder, B.ricePaddy)),
-    );
-    expect(counts(order, B.fishery)).toEqual(oneMoreFishery);
-    const before = NORMAL.buildOrder.slice(
-      0,
-      indexOf(NORMAL.buildOrder, B.smithy, 1),
-    );
-    expect(order[indexOf(order, B.smithy, 1) + 1]).toEqual({
-      building: B.fishery,
-      count: Math.max(...counts(before, B.fishery)) + 1,
-      from: Tier.domain,
-    });
+  // A paddy traded for a fishery lost a Normal seat 44 of 58 matches decided
+  // under lean years against one that kept its plan, and gained nothing
+  // under storms (tools/ai/variety.ts --versus, 2026-12-20).
+  it.each(['lean', 'storms'])('keeps its build order under %s', key => {
+    expect(fit({}, [key]).profile.buildOrder).toEqual(NORMAL.buildOrder);
   });
+
+  it.each([D.easy, D.normal, D.hard])(
+    'raises weirs on its paddies first under storms at difficulty %i',
+    d => {
+      const {profile, why} = fit({}, ['storms'], aiProfile(d));
+      expect(profile.weirs).toBe('first');
+      expect(why).toContain('storms: weirs on the paddies first');
+    },
+  );
 
   it('takes a warrior class half as often in lean years', () => {
     const hard = aiProfile(D.hard);
@@ -300,5 +303,42 @@ describe('the plan a match gives its seats', () => {
         ),
       );
     },
+  );
+});
+
+describe('a computer seat under storms', () => {
+  // Most of a Normal seat's paddies stood without a weir at minute 25, and
+  // an Easy seat's always did, while each summer's typhoons took half of
+  // every crop. Weirs ahead of new buildings put them on nearly every
+  // Normal paddy by minute 20.
+  it.each([
+    [D.easy, 1, 25, 0.5],
+    [D.easy, 2, 25, 0.5],
+    [D.normal, 1, 20, 0.9],
+    [D.normal, 2, 20, 0.9],
+  ])(
+    'difficulty %i, seed %i: by minute %i, weirs on a share %f of its paddies',
+    (difficulty, seed, minute, share) => {
+      const match = createMatch({
+        seed,
+        seats: 2,
+        mapSize: 80,
+        omens: ['storms'],
+        difficulty,
+      });
+      while (match.world.tick < minutes(minute)) match.step();
+      const paddies = [...match.world.buildings.values()].filter(
+        b => !b.dead && b.type === B.ricePaddy && b.state === State.built,
+      );
+      for (const player of match.world.players) {
+        const own = paddies.filter(b => b.owner === player.id);
+        const weired = own.filter(b =>
+          b.upgrades.includes(Upgrade.irrigationWeir),
+        );
+        expect(own.length).toBeGreaterThan(0);
+        expect(weired.length).toBeGreaterThanOrEqual(share * own.length);
+      }
+    },
+    300_000,
   );
 });

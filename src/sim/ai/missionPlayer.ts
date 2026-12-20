@@ -62,7 +62,7 @@ function homebody(
     ...aiProfile(0),
     buildOrder,
     earliestAttackTick: Number.MAX_SAFE_INTEGER,
-    weirs: false,
+    weirs: 'never',
     ...more,
   };
 }

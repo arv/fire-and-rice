@@ -673,10 +673,11 @@ function raiseCastle(ctx: AiContext): SimCommand | null {
   return {kind: K.upgrade, buildingId: fort.id, upgrade: Upgrade.castle};
 }
 
-/** An irrigation weir on one paddy at a time, out of what is to spare. */
+/** An irrigation weir on one paddy at a time: out of what is to spare, or
+ * out of what there is when weirs come first. */
 function irrigate(ctx: AiContext): SimCommand | null {
   const {census, profile} = ctx;
-  if (!profile.weirs || census.tier < Tier.domain) return null;
+  if (profile.weirs === 'never' || census.tier < Tier.domain) return null;
   if (!isManned(census, B.smithy)) return null;
   if (!mayStartWorks(ctx)) return null;
   if (census.works.some(b => b.upgrade === Upgrade.irrigationWeir)) {
@@ -686,7 +687,8 @@ function irrigate(ctx: AiContext): SimCommand | null {
     b => b.upgrade === 0 && !b.upgrades.includes(Upgrade.irrigationWeir),
   );
   const {cost} = upgradeDef(Upgrade.irrigationWeir);
-  if (!paddy || !canAfford(ctx, cost, AI_WEIR_SPARE)) return null;
+  const spare = profile.weirs === 'first' ? 0 : AI_WEIR_SPARE;
+  if (!paddy || !canAfford(ctx, cost, spare)) return null;
   return {
     kind: K.upgrade,
     buildingId: paddy.id,
@@ -976,8 +978,13 @@ export function runEconomy(ctx: AiContext): SimCommand[] {
     ...arm(ctx),
   ];
   // One new piece of work a think: the next sees what it took.
+  const weirsFirst = ctx.profile.weirs === 'first';
   const works =
-    makeRoom(ctx) ?? raiseCastle(ctx) ?? construct(ctx) ?? irrigate(ctx);
+    makeRoom(ctx) ??
+    raiseCastle(ctx) ??
+    (weirsFirst ? irrigate(ctx) : null) ??
+    construct(ctx) ??
+    (weirsFirst ? null : irrigate(ctx));
   if (works) out.push(works);
   return out;
 }
