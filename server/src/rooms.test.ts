@@ -2,7 +2,9 @@ import {describe, expect, it} from 'vitest';
 import {DEFAULT_MAP_SIZE} from '../../src/shared/grid.ts';
 import {MAP_SIZE_BY_SEATS} from '../../src/sim/defs/mapGen.ts';
 import {minutes} from '../../src/sim/defs/time.ts';
+import {homeLayoutId, omenId} from '../../src/sim/defs/variety.ts';
 import * as DifficultyId from '../../src/sim/ids/difficultyEnum.ts';
+import {varietyOf} from '../../src/sim/systems/variety.ts';
 import {matchSummary, RoomTable} from './rooms.ts';
 
 const table = new RoomTable();
@@ -52,6 +54,24 @@ describe('a started room', () => {
     table.addSeat(none, 'human', null);
     table.startMatch(none);
     expect(none.world!.outcome.deadline).toBe(-1);
+  });
+
+  it('gives the world the home ground and omens the host chose', () => {
+    const room = table.createRoom('closed', {
+      ...config(1, 'normal'),
+      home: 'marsh',
+      omens: ['storms'],
+    });
+    table.addSeat(room, 'human', null);
+    table.startMatch(room);
+    expect(varietyOf(room.world!)).toEqual({
+      home: homeLayoutId('marsh'),
+      omens: [omenId('storms')],
+    });
+    const none = table.createRoom('closed', config(1, 'normal'));
+    table.addSeat(none, 'human', null);
+    table.startMatch(none);
+    expect(varietyOf(none.world!)).toEqual({home: 0, omens: []});
   });
 
   it('reports the tier the sim plays, not the word asked for', () => {

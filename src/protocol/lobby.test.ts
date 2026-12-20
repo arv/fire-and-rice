@@ -64,6 +64,27 @@ describe('sanitizeLobbyConfig', () => {
     );
   });
 
+  it('takes known home grounds and omens, or random, and null for none', () => {
+    const chosen = sanitizeLobbyConfig(base, {
+      home: 'marsh',
+      omens: ['storms', 'storms', 'lean'],
+    });
+    expect(chosen.home).toBe('marsh');
+    expect(chosen.omens).toEqual(['storms', 'lean']);
+    for (const bad of ['bog', 7, ['bog'], [7], {}, 'storms']) {
+      const kept = sanitizeLobbyConfig(chosen, {home: bad, omens: bad});
+      expect(kept.home).toBe('marsh');
+      expect(kept.omens).toEqual(['storms', 'lean']);
+    }
+    expect(sanitizeLobbyConfig(chosen, {omens: ['bog', 'vein']}).omens).toEqual(
+      ['vein'],
+    );
+    const drawn = sanitizeLobbyConfig(base, {home: 'random', omens: 'random'});
+    expect(drawn).toMatchObject({home: 'random', omens: 'random'});
+    const cleared = sanitizeLobbyConfig(chosen, {home: null, omens: null});
+    expect('home' in cleared || 'omens' in cleared).toBe(false);
+  });
+
   it('keeps the base where the patch is silent', () => {
     expect(sanitizeLobbyConfig(base, {ai: 1})).toEqual({...base, ai: 1});
     expect(sanitizeLobbyConfig(base, {})).toEqual(base);
