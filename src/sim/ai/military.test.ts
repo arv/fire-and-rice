@@ -8,11 +8,12 @@ import {
   AI_LOSS_MEMORY_TICKS,
   aiProfile,
 } from '../defs/ai.ts';
-import {minutes} from '../defs/time.ts';
+import {minutes, seconds} from '../defs/time.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Difficulty from '../ids/difficultyEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
+import * as Policy from '../ids/policyIdEnum.ts';
 import type {BuildingTypeId, DifficultyId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {bowmenSlice} from '../systems/bowmen.ts';
@@ -338,6 +339,68 @@ describe('the computer keeping out of fights nobody chose', () => {
       c.kind === K.attackMove ? c.unitIds : [],
     );
     expect(sent).toEqual(expect.arrayContaining([...mine, ...away]));
+  });
+
+  // Early on its few would run out to the first of a file and meet the rest
+  // one by one: they hold the headquarters, and only that.
+  it('holds its headquarters alone until it has its first guard', () => {
+    const marches = (
+      count: number,
+      x: number,
+      tick: number,
+      policy: World['players'][number]['warriorPolicy'] = Policy.warriorFarmers,
+    ): boolean => {
+      const world = field();
+      world.tick = tick;
+      world.players[0]!.warriorPolicy = policy;
+      put(world, B.watchtower, 0, 56, 30);
+      muster(world, 0, 34, 36, count);
+      muster(world, 1, x, 33, 1);
+      return orders(world).some(c => c.kind === K.attackMove);
+    };
+    expect(marches(3, 58, minutes(8))).toBe(false);
+    expect(marches(3, 38, minutes(8))).toBe(true);
+    // With the guard, or later on, it meets him out there.
+    expect(marches(8, 58, minutes(8))).toBe(true);
+    expect(marches(3, 58, minutes(20))).toBe(true);
+    // A warrior class waits for no such guard.
+    expect(marches(3, 58, minutes(8), Policy.warriorClass)).toBe(true);
+  });
+
+  it('reckons with a whole band when only one of it is still in sight', () => {
+    const world = field();
+    put(world, B.watchtower, 0, 60, 30);
+    muster(world, 0, 30, 36, 4);
+    const band = muster(world, 1, 63, 33, 8);
+    const brain = computerBrain(world.players[0]!);
+    const marches = (): boolean =>
+      orders(world, brain).some(c => c.kind === K.attackMove);
+    expect(marches()).toBe(false);
+    for (const id of band.slice(1)) world.units.get(id)!.x = 90;
+    world.tick += seconds(5);
+    expect(marches()).toBe(false);
+    world.tick += seconds(40);
+    expect(marches()).toBe(true);
+  });
+
+  // Autumn is two minutes long: called off for three, the year's raid is gone.
+  it('still raids for rice after one of them came to look, not after a band', () => {
+    const raids = (count: number): boolean => {
+      const world = field();
+      muster(world, 0, 34, 36, 8);
+      const said: string[] = [];
+      const brain = computerBrain(world.players[0]!, {
+        note: (_, text) => said.push(text),
+      });
+      const seen = muster(world, 1, 40, 36, count);
+      orders(world, brain);
+      for (const id of seen) world.units.get(id)!.x = 90;
+      world.tick += minutes(1);
+      orders(world, brain);
+      return said.some(text => text.startsWith('raid for rice'));
+    };
+    expect(raids(1)).toBe(true);
+    expect(raids(3)).toBe(false);
   });
 
   it('calls back a defender that has run after somebody', () => {

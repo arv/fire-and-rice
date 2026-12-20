@@ -22,6 +22,7 @@ import {
   AI_LOG_RESERVE,
   AI_NO_GROUND_TICKS,
   AI_PIG_IRON_BAND,
+  AI_RAID_QUIET_TICKS,
   AI_MATCHLOCKS_AHEAD,
   AI_MUSKETEER_SHARE,
   AI_POWDER_TO_ARM,
@@ -72,7 +73,7 @@ import {
   spareTools,
   toSpare,
 } from './census.ts';
-import type {AiContext} from './context.ts';
+import {isEarly, sawBand, wantsGuard, type AiContext} from './context.ts';
 import {
   canPay,
   choosePolicies,
@@ -306,9 +307,21 @@ function isDeathTrap(
   return world.tick < (memory.danger.get(b.id) ?? 0);
 }
 
+/** Whether a post stands empty for a tool that cannot be had: tools lie in
+ * stores, and the seat has none. */
+function isStranded(b: Building, stores: boolean): boolean {
+  return !stores && b.workerId === NO_ID && toolOf(b.type) !== NO_GOOD;
+}
+
+/** Whether it has anywhere to keep goods. */
+function hasStore(ctx: AiContext): boolean {
+  return ctx.census.buildings.some(b => b.state === State.built && isStore(b));
+}
+
 function restAndWake(ctx: AiContext): SimCommand[] {
   const out: SimCommand[] = [];
   const foes = ctx.sight.rivalSoldiers(ctx.world);
+  const stores = hasStore(ctx);
   for (const b of ctx.census.buildings) {
     // A paused site gets no materials: sites are left alone.
     if (b.state !== State.built || b.upgrade !== 0) continue;
@@ -316,7 +329,7 @@ function restAndWake(ctx: AiContext): SimCommand[] {
     // What the brain paused only for that, it wakes when they are gone.
     const wanted = shouldRest(ctx, b);
     const idle = postOf(b) === Profession.none ? undefined : false;
-    const paused = trap || (wanted ?? idle);
+    const paused = trap || isStranded(b, stores) || (wanted ?? idle);
     if (paused === undefined || paused === b.paused) continue;
     out.push({kind: K.setPaused, buildingId: b.id, paused});
   }
@@ -334,7 +347,11 @@ function armyTarget(ctx: AiContext): number {
     postsComing(ctx) +
     carriersKept(ctx) +
     1;
-  return Math.max(0, Math.min(profile.armyMax, census.cap - civilians));
+  // Its first guard it keeps whatever there is room for: with a fort go the
+  // homes under it, just when it needs soldiers.
+  const spared = Math.min(profile.armyMax, census.cap - civilians);
+  const least = isEarly(ctx) ? profile.firstGuard : 0;
+  return Math.max(spared, Math.min(profile.armyMax, least));
 }
 
 /** Whether the powder line is up: a powder mill at work and a matchlock
@@ -536,8 +553,10 @@ function arm(ctx: AiContext): SimCommand[] {
   if (spareHands(ctx) < 1) return [];
   const unit = recruit(ctx, home);
   if (unit === undefined) return [];
-  // Nobody it could not pay: a soldier owed his stipend fights weaker.
-  if (!canPay(ctx, unit, amount(ctx, Good.rice))) return [];
+  // Nobody it could not pay: a soldier owed his stipend fights weaker. But
+  // with a band at its town, a first guard owed is better than none.
+  const pressed = wantsGuard(ctx) && sawBand(ctx, AI_RAID_QUIET_TICKS);
+  if (!pressed && !canPay(ctx, unit, amount(ctx, Good.rice))) return [];
   return [{kind: K.assembleSoldier, buildingId: home.id, unit}];
 }
 
@@ -627,22 +646,30 @@ function makeRoom(ctx: AiContext): SimCommand | null {
   return site ? {kind: K.build, building: B.fort, ...site} : null;
 }
 
-/** One castle, from a fort, once there is iron for it. */
-function raiseCastle(ctx: AiContext): SimCommand | null {
+/** The fort it would make its castle of now, if it is time for one. */
+function fortForCastle(ctx: AiContext): Building | null {
   const {census, profile, world} = ctx;
   if (world.tick < profile.castleFromTick || census.tier < Tier.domain) {
     return null;
   }
   if (!missionAllows(world.missionId, B.castle)) return null;
   if (allOf(census, B.castle).length > 0 || roomComing(ctx)) return null;
-  if (!mayStartWorks(ctx) || !isManned(census, B.tatara)) return null;
-  const fort = builtOf(census, B.fort).find(b => b.upgrade === 0);
-  if (!fort) return null;
-  // The pig iron comes as the furnace makes it: an upgrade is served ahead
-  // of the smithy.
-  const {cost} = upgradeDef(Upgrade.castle);
-  const {[Good.pigIron]: _, ...rest} = cost;
-  if (!canAfford(ctx, rest)) return null;
+  if (!isManned(census, B.tatara)) return null;
+  return builtOf(census, B.fort).find(b => b.upgrade === 0) ?? null;
+}
+
+/** What a castle still lacks before work on it can start. The pig iron comes
+ * as the furnace makes it: an upgrade is served ahead of the smithy. */
+function lackingForCastle(ctx: AiContext): GoodId[] {
+  const {[Good.pigIron]: _, ...rest} = upgradeDef(Upgrade.castle).cost;
+  return lacking(ctx.census, rest);
+}
+
+/** One castle, from a fort, once there is iron for it. */
+function raiseCastle(ctx: AiContext): SimCommand | null {
+  const fort = fortForCastle(ctx);
+  if (!fort || !mayStartWorks(ctx)) return null;
+  if (lackingForCastle(ctx).length > 0) return null;
   return {kind: K.upgrade, buildingId: fort.id, upgrade: Upgrade.castle};
 }
 
@@ -676,11 +703,12 @@ function countToward(
   sulfur = false,
 ): number {
   if (type === B.fort) return strongholds(ctx);
-  if (sulfur) {
-    // Quarries that have a vent to work, and no rock to work first.
+  if (type === B.quarry) {
+    // One with a vent to work, and no rock to work first, is there for the
+    // sulfur: it gives no stone, and does not stand in for one that does.
     const {map} = ctx.world;
-    return allOf(ctx.census, B.quarry).filter(
-      b => ventsWithin(map, b) > 0 && rockWithin(map, b) === 0,
+    return allOf(ctx.census, type).filter(
+      b => (ventsWithin(map, b) > 0 && rockWithin(map, b) === 0) === sulfur,
     ).length;
   }
   if (type === B.watchtower) {
@@ -765,7 +793,7 @@ function toolFor(
   kept: ReadonlyMap<GoodId, number>,
 ): boolean {
   const tool = toolOf(type);
-  if (tool === NO_GOOD || isForging(ctx)) return true;
+  if (tool === NO_GOOD || (isForging(ctx) && !wantsGuard(ctx))) return true;
   return spareTools(ctx.census, tool) > (kept.get(tool) ?? 0);
 }
 
@@ -778,8 +806,9 @@ function construct(ctx: AiContext): SimCommand | null {
   const {census, memory, profile, world} = ctx;
   const player = world.players[ctx.owner]!;
   const cutters = workingCutters(ctx);
-  /** Materials a more important step waits for: later ones leave them be... */
-  const held = new Set<GoodId>();
+  /** Materials the castle or a more important step waits for: later ones
+   * leave them be... */
+  const held = new Set<GoodId>(fortForCastle(ctx) ? lackingForCastle(ctx) : []);
   /** ...and the tools such steps will want: a forester must not take the
    * shovel the iron-sand pit is waiting to be built for. */
   const kept = new Map<GoodId, number>();
@@ -819,7 +848,9 @@ function construct(ctx: AiContext): SimCommand | null {
       wait(type, `short of ${missing.join(',')}`);
       continue;
     }
-    if (!rescue && goods.some(good => held.has(good))) continue;
+    // These two soon pay back what they take; a quarry for sulfur does not.
+    const repays = type === B.woodcutter || (type === B.quarry && !sulfur);
+    if (!repays && goods.some(good => held.has(good))) continue;
     const logs = goodCount(def.cost, Good.log);
     if (
       type !== B.woodcutter &&
@@ -921,10 +952,7 @@ function giveUpMarket(ctx: AiContext): SimCommand[] {
 export function runEconomy(ctx: AiContext): SimCommand[] {
   // With nowhere to keep goods there is no town left to run: a site could
   // not even be reached.
-  const stores = ctx.census.buildings.some(
-    b => b.state === State.built && isStore(b),
-  );
-  if (!stores) {
+  if (!hasStore(ctx)) {
     // Pulling the market down frees its merchant too: one thing at a time.
     // What fills its door meanwhile rests (doorFull).
     const market = giveUpMarket(ctx);

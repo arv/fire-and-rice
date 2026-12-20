@@ -71,6 +71,12 @@ export interface AiProfile {
   weirs: boolean;
   /** Soldiers it will keep at most. */
   armyMax: number;
+  /** Its first guard. Early on it arms so many before its smithy makes tools
+   * for anything new in its plan: a smithy makes the tools somebody waits for
+   * before any spear, and a growing town always waits for one. With fewer it
+   * keeps them by its headquarters and not at the front (0: the town first,
+   * and always at the front). */
+  firstGuard: number;
   /** No attack before this tick. */
   earliestAttackTick: number;
   /* Strengths below are counted in fresh rank-0 ashigaru. */
@@ -141,25 +147,25 @@ const TEA_LINE: readonly AiPlanStep[] = [
 ];
 
 const NORMAL_BUILD_ORDER: readonly AiPlanStep[] = [
+  // The fort and the ironworks before the rest of the village: a rival who
+  // makes spears first is at its gates by minute 8.
   village(B.woodcutter, 1),
   village(B.ricePaddy, 1),
   village(B.woodcutter, 2),
   village(B.ricePaddy, 2),
   village(B.quarry, 1),
-  village(B.ricePaddy, 3),
   village(B.fishery, 1),
-  village(B.woodcutter, 3),
-  village(B.fishery, 2),
-  village(B.watchtower, 1),
   village(B.fort, 1),
-  // Nothing below is looked at before tier II, so that the village does not
-  // spend what the fort needs.
-  domain(B.forester, 1),
   domain(B.charcoalKiln, 1),
   domain(B.ironSandPit, 1),
-  domain(B.charcoalKiln, 2),
   domain(B.tatara, 1),
+  domain(B.charcoalKiln, 2),
   domain(B.smithy, 1),
+  village(B.woodcutter, 3),
+  domain(B.forester, 1),
+  village(B.ricePaddy, 3),
+  village(B.fishery, 2),
+  village(B.watchtower, 1),
   // Free markets put every price up by half: a market early, to sell what
   // the town has over and buy what it lacks.
   under(Policy.freeMarkets, domain(B.market, 1)),
@@ -208,11 +214,12 @@ function normal(): AiProfile {
     maxSites: 2,
     carriersVillage: 6,
     carriersDomain: 9,
-    fortFromTick: minutes(6),
+    fortFromTick: 0,
     maxForts: 3,
     castleFromTick: minutes(12),
     weirs: true,
     armyMax: 28,
+    firstGuard: 8,
     earliestAttackTick: minutes(6),
     attackRatio: 1.5,
     retreatRatio: 0.8,
@@ -280,6 +287,7 @@ function easy(): AiProfile {
     castleFromTick: minutes(26),
     weirs: false,
     armyMax: 18,
+    firstGuard: 0,
     attackRatio: 2,
     economyBeats: 6,
     homeGuard: 4,
@@ -294,7 +302,24 @@ function easy(): AiProfile {
 
 /** Normal's town, with the rice and the powder for winter and for muskets. */
 const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
-  ...NORMAL_BUILD_ORDER.slice(0, 17),
+  // It builds fast enough to see to the village before the fort.
+  village(B.woodcutter, 1),
+  village(B.ricePaddy, 1),
+  village(B.woodcutter, 2),
+  village(B.ricePaddy, 2),
+  village(B.quarry, 1),
+  village(B.ricePaddy, 3),
+  village(B.fishery, 1),
+  village(B.woodcutter, 3),
+  village(B.fishery, 2),
+  village(B.watchtower, 1),
+  village(B.fort, 1),
+  domain(B.forester, 1),
+  domain(B.charcoalKiln, 1),
+  domain(B.ironSandPit, 1),
+  domain(B.charcoalKiln, 2),
+  domain(B.tatara, 1),
+  domain(B.smithy, 1),
   domain(B.forester, 2),
   domain(B.woodcutter, 4),
   domain(B.ricePaddy, 4),
@@ -389,6 +414,11 @@ export const AI_LEASH = 10;
 /** It leaves an outlying building to its fate rather than send in soldiers
  * with less than this share of the strength they would meet. */
 export const AI_OUTPOST_STAND = 0.8;
+/** For so long it reckons with the whole of a band it has seen at its town,
+ * however few of them are in sight. */
+export const AI_BAND_TICKS = seconds(30);
+/** It sends nobody off for rice so soon after a band was at its town. */
+export const AI_RAID_QUIET_TICKS = minutes(3);
 /** Enemy soldiers this near a target defend it. */
 export const AI_DEFENCE_RADIUS = 14;
 /** Ground this far round a target is where the buildings that would help
@@ -399,6 +429,8 @@ export const AI_LOOK_AROUND = 7;
 export const AI_RALLY_RADIUS = 7;
 /** ...which lies this far from the headquarters, towards the enemy. */
 export const AI_RALLY_DISTANCE = 9;
+/** ...and this far when they hold to the headquarters itself. */
+export const AI_SEAT_DISTANCE = 4;
 /** A watchtower goes about this far out, towards the enemy. */
 export const AI_TOWER_DISTANCE = 15;
 /** Nothing goes up this near a rival building it knows of: guards that
@@ -493,6 +525,9 @@ export const AI_WEIR_SPARE = 5;
 export const AI_CAP_ROOM = 3;
 /** Spears it has the smithy keep ahead while the army is short. */
 export const AI_SPEARS_AHEAD = 3;
+/** Until when it arms its first guard before it grows (firstGuard). After
+ * that a town short of soldiers must still be able to rebuild. */
+export const AI_FIRST_GUARD_TICKS = minutes(15);
 /** Matchlocks the smithy keeps ahead, once there is powder to fire them. */
 export const AI_MATCHLOCKS_AHEAD = 2;
 /** The share of its army a seat arms as musketeers, at most. */

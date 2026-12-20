@@ -95,8 +95,8 @@ function indexOf(
   return order.findIndex(s => s.building === b && s.count === count);
 }
 
-/** Normal's fisheries all come before its smithy: one more is a step
- * after it, one past the last. */
+/** One more fishery is a step past the last: the first extra comes straight
+ * after the smithy, and any later step asks for one more. */
 const normalFisheries = counts(NORMAL.buildOrder, B.fishery);
 const oneMoreFishery = [...normalFisheries, Math.max(...normalFisheries) + 1];
 
@@ -128,9 +128,13 @@ describe('fitting a plan', () => {
       fewer(counts(NORMAL.buildOrder, B.ricePaddy)),
     );
     expect(counts(order, B.fishery)).toEqual(oneMoreFishery);
+    const before = NORMAL.buildOrder.slice(
+      0,
+      indexOf(NORMAL.buildOrder, B.smithy, 1),
+    );
     expect(order[indexOf(order, B.smithy, 1) + 1]).toEqual({
       building: B.fishery,
-      count: 3,
+      count: Math.max(...counts(before, B.fishery)) + 1,
       from: Tier.domain,
     });
   });
@@ -144,8 +148,11 @@ describe('fitting a plan', () => {
 
   it('in fat years farms less, raises its fort sooner and arms more', () => {
     const {profile} = fit({}, ['plenty']);
-    expect(profile.fortFromTick).toBe(
-      NORMAL.fortFromTick - AI_FAT_YEARS_FORT_SOONER,
+    // Normal's fort waits for nothing as it is: only Easy's can come sooner.
+    expect(profile.fortFromTick).toBe(0);
+    const easy = aiProfile(D.easy);
+    expect(fit({}, ['plenty'], easy).profile.fortFromTick).toBe(
+      easy.fortFromTick - AI_FAT_YEARS_FORT_SOONER,
     );
     expect(profile.armyMax).toBe(NORMAL.armyMax + AI_FAT_YEARS_ARMY);
     expect(counts(profile.buildOrder, B.ricePaddy)).toEqual(

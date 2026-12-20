@@ -6,14 +6,18 @@ import {describe, expect, it} from 'vitest';
 import {sanitizeCommand} from '../commands.ts';
 import {createWorld} from '../create.ts';
 import {checkInvariants} from '../debug/invariants.ts';
-import {AI_BEAT_TICKS} from '../defs/ai.ts';
+import {AI_BEAT_TICKS, aiProfile, type AiPlanStep} from '../defs/ai.ts';
+import {buildingDef} from '../defs/buildings.ts';
+import {goodCount} from '../defs/goods.ts';
 import {minutes} from '../defs/time.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import {hashWorld} from '../hash.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
+import * as Difficulty from '../ids/difficultyEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
+import * as Tier from '../ids/tierIdEnum.ts';
 import type {BuildingTypeId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {deserializeWorld, serializeWorld} from '../save.ts';
@@ -21,6 +25,7 @@ import {tickWorld, type PlayerCommand} from '../tick.ts';
 import {spawnUnit, type World} from '../world.ts';
 import {computerBrain} from './brain.ts';
 import {createMatch, type AiMatch} from './match.ts';
+import {rockWithin} from './sites.ts';
 
 function built(world: World, seat: number, type: BuildingTypeId): number {
   return [...world.buildings.values()].filter(
@@ -151,6 +156,127 @@ describe('the computer player', () => {
       expect(match.seats[seat]!.lost).toBeLessThanOrEqual(1);
     }
     expect(checkInvariants(match.world).violations).toEqual([]);
+  });
+
+  // The plan always has a use for materials: unsaved, a castle that fell behind
+  // came ten minutes late or never.
+  it('saves for its castle once it is time for one', () => {
+    const match = createMatch({seed: 7, seats: 1});
+    match.run(minutes(11));
+    const saved = serializeWorld(match.world);
+
+    /** What it starts over four beats with too little stone for a castle, the
+     * world standing still. */
+    const startsAt = (tick: number): BuildingTypeId[] => {
+      const world = deserializeWorld(saved);
+      for (const b of world.buildings.values()) {
+        b.stock[Good.log] = b.type === B.headquarters ? 20 : 0;
+        b.stock[Good.stone] = b.type === B.headquarters ? 2 : 0;
+      }
+      const brain = computerBrain(world.players[0]!);
+      const out: BuildingTypeId[] = [];
+      for (let i = 0; i < AI_BEAT_TICKS * 4; i++) {
+        world.tick = tick + i;
+        for (const cmd of brain.decide(world)) {
+          if (cmd.kind === K.build) out.push(cmd.building);
+        }
+      }
+      return out;
+    };
+
+    const ofStone = (types: BuildingTypeId[]): BuildingTypeId[] =>
+      types.filter(
+        type =>
+          type !== B.quarry &&
+          goodCount(buildingDef(type).cost, Good.stone) > 0,
+      );
+    expect(ofStone(startsAt(minutes(11))).length).toBeGreaterThan(0);
+    expect(ofStone(startsAt(minutes(12)))).toEqual([]);
+  });
+
+  it('leaves a sulfur quarry waiting behind what its plan puts first', () => {
+    const match = createMatch({
+      seed: 1,
+      seats: 1,
+      difficulty: Difficulty.hard,
+    });
+    match.run(minutes(22));
+    const saved = serializeWorld(match.world);
+    const starts = (buildOrder: readonly AiPlanStep[]): BuildingTypeId[] => {
+      const world = deserializeWorld(saved);
+      // Two logs: enough for a quarry, not for a fort.
+      for (const b of world.buildings.values()) {
+        b.stock[Good.log] = b.type === B.headquarters ? 2 : 0;
+        b.outputs[Good.log] = 0;
+        if (b.type === B.quarry) world.buildings.delete(b.id);
+      }
+      const player = world.players[0]!;
+      const brain = computerBrain(player, {
+        profile: {
+          ...aiProfile(Difficulty.hard),
+          buildOrder,
+          maxSites: 20,
+          maxForts: 0,
+        },
+      });
+      const out: BuildingTypeId[] = [];
+      for (let i = 0; i < AI_BEAT_TICKS * 4; i++) {
+        for (const cmd of brain.decide(world)) {
+          if (cmd.kind === K.build) out.push(cmd.building);
+        }
+        world.tick++;
+      }
+      return out;
+    };
+    const fort = {building: B.fort, count: 9, from: Tier.village};
+    const sulfur = {
+      building: B.quarry,
+      count: 1,
+      from: Tier.province,
+      sulfur: true,
+    };
+    expect(starts([sulfur])).toContain(B.quarry);
+    expect(starts([fort, sulfur])).not.toContain(B.quarry);
+  });
+
+  it('does not take a sulfur quarry for one that gives stone', () => {
+    const match = createMatch({seed: 1, seats: 1, difficulty: Difficulty.hard});
+    const sulfur = {
+      building: B.quarry,
+      count: 1,
+      from: Tier.province,
+      sulfur: true,
+    };
+    match.run(minutes(22));
+    const {world} = match;
+    const {map} = world;
+    for (const b of world.buildings.values()) {
+      if (b.type === B.quarry) world.buildings.delete(b.id);
+      if (b.type === B.headquarters) {
+        Object.assign(b.stock, {[Good.log]: 40, [Good.stone]: 40});
+      }
+    }
+    const brain = computerBrain(world.players[0]!, {
+      profile: {
+        ...aiProfile(Difficulty.hard),
+        buildOrder: [
+          sulfur,
+          {building: B.quarry, count: 1, from: Tier.village},
+        ],
+        maxSites: 20,
+        maxForts: 0,
+      },
+    });
+    for (let i = 0; i < minutes(2); i++) {
+      tickWorld(
+        world,
+        brain.decide(world).map(cmd => ({playerId: 0, cmd})),
+      );
+    }
+    const kinds = [...world.buildings.values()]
+      .filter(b => b.type === B.quarry)
+      .map(b => (rockWithin(map, b) > 0 ? 'stone' : 'sulfur'));
+    expect(kinds.sort()).toEqual(['stone', 'sulfur']);
   });
 
   it('orders the smithy only to change what it makes', () => {

@@ -3,8 +3,9 @@
  * memory only saves it from repeating itself: a brain that starts without it
  * works everything out again from the world.
  */
-import type {AiProfile} from '../defs/ai.ts';
+import {AI_FIRST_GUARD_TICKS, type AiProfile} from '../defs/ai.ts';
 import type {Tile} from '../footprint.ts';
+import * as Policy from '../ids/policyIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {BuildingTypeId, EntityId, Owner} from '../ids/types.ts';
 import type {World} from '../world.ts';
@@ -32,6 +33,12 @@ export interface AiMemory {
   /** By the tile of a building it had to turn away from: the strength it
    * met there, and until when it remembers. */
   repulsed: Map<number, {strength: number; until: number}>;
+  /** The strongest band of rival soldiers lately seen together at its town,
+   * and when: they come in a file, the first of them alone. */
+  band: {owner: Owner; strength: number; tick: number} | null;
+  /** When several of them were last seen together there: one alone may only
+   * have come to look. */
+  beset: number;
   /** The raid for rice of this year's autumn: the year, the soldiers still
    * on it, and the building they were sent to take from once it was in
    * sight (-1 before). */
@@ -60,6 +67,8 @@ export function newMemory(): AiMemory {
     danger: new Map(),
     released: -Infinity,
     repulsed: new Map(),
+    band: null,
+    beset: -Infinity,
     riceRaid: null,
     laden: new Set(),
     siege: null,
@@ -122,4 +131,29 @@ export function frontPoint(ctx: AiContext, distance: number): Tile {
     x: Math.floor(home.x + front.x * distance),
     y: Math.floor(home.y + front.y * distance),
   };
+}
+
+/** Whether the match is young enough for a first guard to come before the
+ * town. A town short of soldiers later must still be able to rebuild. */
+export function isEarly(ctx: AiContext): boolean {
+  return ctx.world.tick < AI_FIRST_GUARD_TICKS;
+}
+
+/** Whether it has yet to arm its first guard (AiProfile.firstGuard). A warrior
+ * class arms none: the rice kept back for so many stipends so early would
+ * stop its town from growing, and it would lose to warrior-farmers. */
+export function wantsGuard(ctx: AiContext): boolean {
+  const {census, profile, world} = ctx;
+  if (world.players[ctx.owner]!.warriorPolicy === Policy.warriorClass) {
+    return false;
+  }
+  const guard = Math.min(profile.firstGuard, profile.armyMax);
+  return isEarly(ctx) && census.soldiers.length + census.training < guard;
+}
+
+/** Whether rival soldiers were at its town within so many ticks: the first of
+ * a file is enough. */
+export function sawBand(ctx: AiContext, ticks: number): boolean {
+  const {band} = ctx.memory;
+  return band !== null && ctx.world.tick - band.tick < ticks;
 }
