@@ -2,7 +2,10 @@ import {describe, expect, it} from 'vitest';
 import {draw, headLayout, type Blade, type Scene} from './draw';
 import {
   LOCKED_TIP,
+  HUB,
   NECK,
+  SEAL,
+  sealInk,
   SWEEP,
   bladeSlots,
   catSlot,
@@ -151,6 +154,12 @@ describe('what takes the pointer from the map', () => {
   };
   const pieces = (l: Layout): string[] => reach(l).split('M').slice(1);
 
+  it('takes the seal’s whole disc, under a notch too', () => {
+    const [seal] = pieces({...few, open: false});
+    expect(seal).toContain(`A64 64 0 1 1 ${-HUB} `);
+    expect(hit(-50, -30, {...few, open: false})).toEqual({kind: 'seal'});
+  });
+
   it('is the seal alone while the fan is shut, whatever was left open', () => {
     expect(pieces({...few, open: false})).toHaveLength(1);
     const h = head(few.blades[0]!, 260, 160, {w: 1400, h: 900});
@@ -191,6 +200,16 @@ describe('a head out', () => {
     expect(piece.startsWith('0 0')).toBe(false);
     expect(piece).toContain(`A${LOCKED_TIP} `);
     expect(piece).toContain(`A${h.end} `);
+  });
+});
+
+describe('the seal’s ink', () => {
+  it('is in the middle of what shows of the seal', () => {
+    // The bare corner: up and to the right of the hub.
+    expect(sealInk(HUB, HUB)).toEqual([18, -19.5]);
+    // Room for the whole disc beside it, as under a notch, but not under it.
+    expect(sealInk(SEAL + 10, HUB)).toEqual([0, -19.5]);
+    expect(sealInk(SEAL, SEAL)).toEqual([0, 0]);
   });
 });
 
@@ -257,6 +276,7 @@ describe('the drawing', () => {
     headOf: () => headLayout(blade, bladeSlots(4, 27)[0]!, null, keys, view),
     lockIcon: ['M0 0h4'],
     sealIcon: ['M0 0h4'],
+    sealInk: [0, 0],
   });
 
   it('spells the chord and marks the key', () => {

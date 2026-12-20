@@ -56,6 +56,7 @@ import {
   hit,
   near,
   reach,
+  sealInk,
   swapCurve,
   type Glide,
   type Hit,
@@ -187,6 +188,8 @@ export function BuildFan(): JSX.Element {
   /** The fan's size on screen, and the screen in the fan's units. */
   let scale = 1;
   let view: View = {w: 1600, h: 1000};
+  /** Where the seal's ink goes, for as much of it as the screen shows. */
+  let sealAt: [number, number] = sealInk(HUB, HUB);
 
   const heads = new Map<string, HeadLayout>();
   const slotsOf = (k: number) =>
@@ -244,6 +247,7 @@ export function BuildFan(): JSX.Element {
       headOf,
       lockIcon: glyphPaths('lock'),
       sealIcon: glyphPaths('build'),
+      sealInk: sealAt,
     });
     target.setAttribute('d', reach(layout()));
   }
@@ -377,6 +381,12 @@ export function BuildFan(): JSX.Element {
     const h = box.height / zoom;
     scale = fanScale(w, h);
     view = {w: w / scale - HUB, h: h / scale - HUB};
+    // The seal reaches past the box into the screen's unsafe margin.
+    const unit = zoom * scale;
+    sealAt = sealInk(
+      box.left / unit + HUB,
+      (document.documentElement.clientHeight - box.bottom) / unit + HUB,
+    );
     fan.setAttribute(
       'transform',
       `translate(${HUB * scale},${h - HUB * scale}) scale(${scale})`,
