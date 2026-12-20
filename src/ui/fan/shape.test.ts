@@ -112,7 +112,10 @@ describe('what the pointer is on', () => {
 
   it('a blade, a locked one only as far as it reaches', () => {
     expect(hit(...spot(260, 30), base)).toEqual({kind: 'blade', index: 1});
-    expect(hit(...spot(NECK - 1, 30), base)).toEqual({kind: 'blade', index: 1});
+    expect(hit(...spot(NECK - 1, 30), base)).toEqual({
+      kind: 'blade',
+      index: 1,
+    });
     expect(hit(...spot(LOCKED_TIP, 55), base)).toEqual({
       kind: 'blade',
       index: 2,
@@ -121,11 +124,20 @@ describe('what the pointer is on', () => {
   });
 
   it('a category across the buildings’ ground while they are folded away', () => {
-    const folded = {...base, blades: [], locked: []};
+    const folded = {...base, blades: [], locked: [], bare: true};
     expect(hit(...spot(260, 30), folded)).toEqual({kind: 'cat', index: 1});
-    expect(hit(...spot(NECK - 1, 80), folded)).toEqual({kind: 'cat', index: 4});
+    expect(hit(...spot(NECK - 1, 80), folded)).toEqual({
+      kind: 'cat',
+      index: 4,
+    });
     expect(hit(...spot(NECK + 1, 80), folded)).toBeNull();
     expect(hit(...spot(260, 45), folded)).toBeNull();
+  });
+
+  it('only the ring while one category’s buildings make way for another’s', () => {
+    const swap = {...base, blades: [], locked: []};
+    expect(hit(...spot(120, 10), swap)).toEqual({kind: 'cat', index: 0});
+    expect(hit(...spot(260, 30), swap)).toBeNull();
   });
 
   it('the lit blade’s head, and no neighbour’s ground under it', () => {
@@ -169,9 +181,17 @@ describe('what takes the pointer from the map', () => {
   });
 
   it('is the ring out to the tips while the buildings are folded away', () => {
-    const [ring, ...rest] = pieces({...few, blades: [], locked: []});
+    const [ring, ...rest] = pieces({
+      ...few,
+      blades: [],
+      locked: [],
+      bare: true,
+    });
     expect(ring).toContain(`A${NECK} `);
     expect(rest).toHaveLength(0);
+    // Not while another category's are on their way.
+    const [swap] = pieces({...few, blades: [], locked: []});
+    expect(swap).not.toContain(`A${NECK} `);
   });
 
   it('is the ring and each blade, not the whole corner', () => {

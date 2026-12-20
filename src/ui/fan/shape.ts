@@ -252,6 +252,9 @@ export interface Layout {
   cats: readonly boolean[];
   /** The open category's blades, or none while they are folded away. */
   blades: readonly Slot[];
+  /** No category is chosen, so no buildings are on their way either: not
+   * the moment one category's fold away for another's. */
+  bare?: boolean | undefined;
   /** Which of them are locked: those end sooner. */
   locked: readonly boolean[];
   /** The lit blade and its head, if a head is out. */
@@ -268,10 +271,10 @@ const SEAL_REACH = 64;
 const CAT_REACH = 178;
 
 /** How far out a category answers: to its ring while buildings lie past
- * it, and across the buildings' whole ground while none do, where a finger
- * finds a wedge more than twice as wide as the ring. */
-const catReach = (l: Layout): number =>
-  l.blades.length > 0 ? CAT_REACH : NECK;
+ * it or are coming, and across the buildings' whole ground while no
+ * category is chosen, where a finger finds a wedge more than twice as wide
+ * as the ring. */
+const catReach = (l: Layout): number => (l.bare ? NECK : CAT_REACH);
 
 /** The thread that joins a head wholly to one side of its blade to it
  * (`bladeWithHead`): the angles it runs between along the tips, or null

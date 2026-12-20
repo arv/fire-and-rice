@@ -215,6 +215,7 @@ export function BuildFan(): JSX.Element {
       open: buildOpen(),
       cats: cats().map(c => c.blades.length > 0),
       blades: blades.length > 0 ? slotsOf(k) : [],
+      bare: k < 0,
       locked: blades.map(b => b.lock !== null),
       lit:
         over >= 0 && blades[over]
@@ -503,6 +504,9 @@ export function BuildFan(): JSX.Element {
   onMount(() => {
     const sized = new ResizeObserver(fit);
     sized.observe(svg);
+    // Turned end over end, the screen keeps its size but may move its notch
+    // to the other side, and the box with it.
+    screen.orientation?.addEventListener('change', fit);
     // A face that comes in late changes what every word measures.
     const faces = (): void => {
       forgetWidths();
@@ -514,6 +518,7 @@ export function BuildFan(): JSX.Element {
       gone = true;
       picked = null;
       sized.disconnect();
+      screen.orientation?.removeEventListener('change', fit);
       document.fonts.removeEventListener('loadingdone', faces);
     });
     fit();
