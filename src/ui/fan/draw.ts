@@ -17,6 +17,7 @@ import {
   CAT_ICON,
   CAT_IN,
   CAT_OUT,
+  EDGE,
   GAP,
   HEAD_END,
   HEAD_PAD,
@@ -37,7 +38,7 @@ import {
   easeShut,
   head,
   lerp,
-  litGap,
+  litGaps,
   segment,
   type Glide,
   type Head,
@@ -346,7 +347,7 @@ export function draw(sc: Scene): string {
       const s = catSlot(k, n);
       if (k === sc.chosen) {
         const grow = lerp(GAP, GAP - CAT_GROW, (sc.catLit[k] ?? 0) * sc.open);
-        chosen = {s, g0: grow, g1: grow};
+        chosen = {s, g0: k === 0 ? EDGE : grow, g1: k === n - 1 ? EDGE : grow};
         return;
       }
       const absent = cat.blades.length === 0;
@@ -369,7 +370,7 @@ export function draw(sc: Scene): string {
   const from = catSlot(sc.shown, n).mid;
   const slots = bladeSlots(blades.length, from);
   let anyHead = false;
-  let threadGap = GAP;
+  let litGap: readonly [number, number] = [GAP, GAP];
   if (sc.unfolded > 0.02) {
     blades.forEach((b, i) => {
       const s = slots[i]!;
@@ -394,7 +395,7 @@ export function draw(sc: Scene): string {
         if (can) {
           chosenParts.push(d);
           anyHead = true;
-          if (i === sc.over) threadGap = litGap(lit);
+          if (i === sc.over) litGap = litGaps(s, lit);
         } else {
           mid += solid(
             [d],
@@ -496,8 +497,8 @@ export function draw(sc: Scene): string {
           THREAD_OUT,
           Math.min(s.a0, t0),
           Math.max(s.a1, t1),
-          t0 < s.a0 ? threadGap : g0,
-          t1 > s.a1 ? threadGap : g1,
+          t0 < s.a0 ? litGap[0] : g0,
+          t1 > s.a1 ? litGap[1] : g1,
         ),
       );
     }
@@ -525,7 +526,8 @@ export function draw(sc: Scene): string {
     solid(chosenParts, sc.flash ? VERMILION_FLASH : VERMILION, VERMILION_LINE) +
     top +
     chosenIcon +
-    `${icon(sc.sealIcon, '#fbecd4', 1.25)}` +
+    // The ink's middle is the middle of what shows of the seal.
+    `<g transform="translate(18,-19.5)">${icon(sc.sealIcon, '#fbecd4', 1.25)}</g>` +
     focusRing(sc)
   );
 }

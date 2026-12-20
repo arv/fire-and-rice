@@ -1,4 +1,4 @@
-/* The build fan (BuildFan.tsx): one drawing over the whole HUD, hubbed by
+/* The build fan (BuildFan.tsx): one drawing over the whole HUD, hubbed in
  * the lower left corner. Its colours are its own and the same in every
  * look; they are in fan/draw.ts with the shapes they fill. */
 .hud .build-fan {
@@ -36,9 +36,9 @@
 }
 
 /* The seal's corner is the fan's: what stands on the bottom edge starts
- * beside it (shape.ts: HUB + SEAL and its outline, and a little more). */
+ * beside it. */
 .hud:has(> .build-fan) {
-  --bottom-start: calc(132px / var(--scale));
+  --bottom-start: calc(72px / var(--scale));
 }
 
 .hud:has(> .build-fan) .bottom {
