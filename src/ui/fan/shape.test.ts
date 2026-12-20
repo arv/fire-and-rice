@@ -117,8 +117,12 @@ describe('what the pointer is on', () => {
     expect(hit(...spot(NECK - 1, 55), base)).toBeNull();
   });
 
-  it('no blade while they are folded away', () => {
-    expect(hit(...spot(260, 30), {...base, blades: [], locked: []})).toBeNull();
+  it('a category across the buildings’ ground while they are folded away', () => {
+    const folded = {...base, blades: [], locked: []};
+    expect(hit(...spot(260, 30), folded)).toEqual({kind: 'cat', index: 1});
+    expect(hit(...spot(NECK - 1, 80), folded)).toEqual({kind: 'cat', index: 4});
+    expect(hit(...spot(NECK + 1, 80), folded)).toBeNull();
+    expect(hit(...spot(260, 45), folded)).toBeNull();
   });
 
   it('the lit blade’s head, and no neighbour’s ground under it', () => {
@@ -153,6 +157,12 @@ describe('what takes the pointer from the map', () => {
     expect(
       pieces({...few, open: false, lit: {index: 0, head: h}}),
     ).toHaveLength(1);
+  });
+
+  it('is the ring out to the tips while the buildings are folded away', () => {
+    const [ring, ...rest] = pieces({...few, blades: [], locked: []});
+    expect(ring).toContain(`A${NECK} `);
+    expect(rest).toHaveLength(0);
   });
 
   it('is the ring and each blade, not the whole corner', () => {

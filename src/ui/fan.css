@@ -1,9 +1,14 @@
-/* The build fan (BuildFan.tsx): one drawing over the whole HUD, hubbed in
+/* The build fan (BuildFan.tsx): one drawing over the whole HUD, hubbed by
  * the lower left corner. Its colours are its own and the same in every
  * look; they are in fan/draw.ts with the shapes they fill. */
 .hud .build-fan {
   position: absolute;
-  inset: 0;
+  /* Hubbed in the corner of the screen's safe area, not under a notch or
+     the home indicator. Inside the fan's zoom a px is the window's again,
+     so it reads the raw insets, not the HUD's restated ones. Its hub, its
+     drawing and what answers the pointer all follow its box (BuildFan.tsx). */
+  inset: var(--safe-top-raw, 0px) var(--safe-right-raw, 0px)
+    var(--safe-bottom-raw, 0px) var(--safe-left-raw, 0px);
   z-index: 2;
   /* At the window's scale, not the HUD's smaller one: its sizes were chosen
      for the pointer and the thumb. */
@@ -31,9 +36,9 @@
 }
 
 /* The seal's corner is the fan's: what stands on the bottom edge starts
- * beside it. */
+ * beside it (shape.ts: HUB + SEAL and its outline, and a little more). */
 .hud:has(> .build-fan) {
-  --bottom-start: calc(72px / var(--scale));
+  --bottom-start: calc(132px / var(--scale));
 }
 
 .hud:has(> .build-fan) .bottom {

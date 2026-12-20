@@ -1,19 +1,21 @@
 /**
- * The build fan's geometry: a quarter circle about a hub in the screen's
- * lower left corner. The Build seal is on the hub, the categories are a ring
- * of blades round it, the open category's buildings a second ring, and the
- * blade under the pointer grows a head past its tip for what it says.
+ * The build fan's geometry: a quarter circle about a hub set in from the
+ * screen's lower left corner. The Build seal is a disc on the hub, the
+ * categories are a ring of blades round it, the open category's buildings a
+ * second ring, and the blade under the pointer grows a head past its tip for
+ * what it says.
  *
  * Lengths are the fan's own units from the hub, x to the right and y down;
  * angles are degrees from straight up, clockwise, 0 to 90. Pure: a page
  * draws what this says (draw.ts), and a test can ask it anything.
  */
 
-/** The fan's sweep, from the screen's left edge to its bottom edge. */
+/** The fan's sweep, from straight up to the right. */
 export const SWEEP = 90;
-/** How far in from the corner the hub is, so that more of the seal shows. */
-export const HUB = 8;
 export const SEAL = 60;
+/** How far in from the corner the hub is: the seal's whole disc, its
+ * outline and a little ground beside it. */
+export const HUB = SEAL + 6;
 /** The categories' ring: at rest, chosen, and joined to a head's thread. */
 export const CAT_IN = 70;
 export const CAT_OUT = 166;
@@ -35,9 +37,6 @@ export const GAP = 3;
  * pointer. */
 export const GROW = 9;
 export const CAT_GROW = 6;
-/** An edge on a screen edge stops this far from the hub's axis: 6 from the
- * screen. */
-export const EDGE = 6 - HUB;
 /** How far a head that has shifted along the tips reaches down beside its
  * blade's neighbours. */
 export const THREAD = 14;
@@ -74,20 +73,14 @@ function beside(r: number, a: number, side: 1 | -1, gap: number): string {
   return at(r, a + side * Math.asin(gap / r) * DEG);
 }
 
-const onLeft = (a: number): boolean => a <= 0.01;
-const onBottom = (a: number): boolean => a >= SWEEP - 0.01;
-/** The gap an edge at `a` keeps: more where it lies on a screen edge. */
-export const startGap = (a: number): number => (onLeft(a) ? EDGE : GAP);
-export const endGap = (a: number): number => (onBottom(a) ? EDGE : GAP);
-
 /** A ring's piece between two angles, each side `g` in from its ray. */
 export function segment(
   r0: number,
   r1: number,
   a0: number,
   a1: number,
-  g0 = startGap(a0),
-  g1 = endGap(a1),
+  g0 = GAP,
+  g1 = GAP,
 ): string {
   return (
     `M${beside(r0, a0, 1, g0)}L${beside(r1, a0, 1, g0)}` +
@@ -96,9 +89,14 @@ export function segment(
   );
 }
 
-/** The seal: a disc on the hub, which the screen's corner cuts off. Only
- * the part near the screen is drawn. */
-export const SEAL_PATH = `M${at(SEAL, -20)}A${SEAL} ${SEAL} 0 0 1 ${at(SEAL, 110)}L-40 40Z`;
+/** The seal: a whole disc on the hub, in quarters (outline.ts flattens no
+ * arc past a half turn). */
+export const SEAL_PATH =
+  `M${at(SEAL, 0)}` +
+  [90, 180, 270, 360]
+    .map(a => `A${SEAL} ${SEAL} 0 0 1 ${at(SEAL, a)}`)
+    .join('') +
+  'Z';
 
 export interface Slot {
   /** The angles it lies between, and their middle. */
@@ -181,13 +179,8 @@ export function head(s: Slot, width: number, height: number, view: View): Head {
 export type Glide = readonly [a0: number, a1: number, end: number];
 export const NO_GLIDE: Glide = [0, 0, 0];
 
-/** The gaps a lit blade's own edges keep, grown by `lit` (0 to 1). */
-export function litGaps(s: Slot, lit: number): [g0: number, g1: number] {
-  return [
-    onLeft(s.a0) ? EDGE : lerp(GAP, GAP - GROW, lit),
-    onBottom(s.a1) ? EDGE : lerp(GAP, GAP - GROW, lit),
-  ];
-}
+/** The gap a lit blade's own edges keep, grown by `lit` (0 to 1). */
+export const litGap = (lit: number): number => lerp(GAP, GAP - GROW, lit);
 
 /**
  * A lit blade and its head as one outline. `lit` widens the blade and
@@ -200,7 +193,7 @@ export function bladeWithHead(
   grown: number,
   glide: Glide = NO_GLIDE,
 ): string {
-  const [g0, g1] = litGaps(s, lit);
+  const g = litGap(lit);
   const end = lerp(NECK, h.end + glide[2], grown);
   const t0 = h.a0 + glide[0];
   const t1 = h.a1 + glide[1];
@@ -212,20 +205,20 @@ export function bladeWithHead(
   const f0 = clamp(Math.abs(glide[0]) / 1.5, 0, 1);
   const f1 = clamp(Math.abs(glide[1]) / 1.5, 0, 1);
   const same = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
-  const h0 = lerp(onLeft(h.a0) ? EDGE : same(h.a0, s.a0) ? g0 : GAP, GAP, f0);
-  const h1 = lerp(onBottom(h.a1) ? EDGE : same(h.a1, s.a1) ? g1 : GAP, GAP, f1);
+  const h0 = lerp(same(h.a0, s.a0) ? g : GAP, GAP, f0);
+  const h1 = lerp(same(h.a1, s.a1) ? g : GAP, GAP, f1);
   // A head wholly to one side of its blade is joined to it by a thread.
   const n0 = NECK + (t0 > s.a1 - 1 ? THREAD * grown : 0);
   const n1 = NECK + (t1 < s.a0 + 1 ? THREAD * grown : 0);
   return (
-    `M${beside(BLADE_IN, s.a0, 1, g0)}L${beside(n0, s.a0, 1, g0)}` +
+    `M${beside(BLADE_IN, s.a0, 1, g)}L${beside(n0, s.a0, 1, g)}` +
     `A${n0} ${n0} 0 0 ${e0 < s.a0 ? 0 : 1} ${beside(n0, e0, 1, h0)}` +
     `L${beside(end, e0, 1, h0)}` +
     `A${end} ${end} 0 0 1 ${beside(end, e1, -1, h1)}` +
     `L${beside(n1, e1, -1, h1)}` +
-    `A${n1} ${n1} 0 0 ${e1 > s.a1 ? 0 : 1} ${beside(n1, s.a1, -1, g1)}` +
-    `L${beside(BLADE_IN, s.a1, -1, g1)}` +
-    `A${BLADE_IN} ${BLADE_IN} 0 0 0 ${beside(BLADE_IN, s.a0, 1, g0)}Z`
+    `A${n1} ${n1} 0 0 ${e1 > s.a1 ? 0 : 1} ${beside(n1, s.a1, -1, g)}` +
+    `L${beside(BLADE_IN, s.a1, -1, g)}` +
+    `A${BLADE_IN} ${BLADE_IN} 0 0 0 ${beside(BLADE_IN, s.a0, 1, g)}Z`
   );
 }
 
@@ -251,6 +244,12 @@ export type Hit =
 const SEAL_REACH = 64;
 const CAT_REACH = 178;
 
+/** How far out a category answers: to its ring while buildings lie past
+ * it, and across the buildings' whole ground while none do, where a finger
+ * finds a wedge more than twice as wide as the ring. */
+const catReach = (l: Layout): number =>
+  l.blades.length > 0 ? CAT_REACH : NECK;
+
 /** The thread that joins a head wholly to one side of its blade to it
  * (`bladeWithHead`): the angles it runs between along the tips, or null
  * where the head stands on its blade. */
@@ -275,7 +274,7 @@ export function hit(x: number, y: number, l: Layout): Hit | null {
   const a = Math.atan2(x, y) * DEG;
   if (r < SEAL_REACH) return {kind: 'seal'};
   if (!l.open) return null;
-  if (r < CAT_REACH) {
+  if (r < catReach(l)) {
     const n = l.cats.length;
     const index = clamp(Math.floor((a * n) / SWEEP), 0, n - 1);
     return l.cats[index] ? {kind: 'cat', index} : null;
@@ -309,7 +308,7 @@ const slice = (r: number, a0: number, a1: number): string =>
  * find: the map behind the rest of the corner is still the map's. The
  * corner's margin is the seal's. */
 export function reach(l: Layout): string {
-  const r = l.open ? CAT_REACH : SEAL_REACH;
+  const r = l.open ? catReach(l) : SEAL_REACH;
   let d = `M${-HUB} ${HUB}V${-r}H0A${r} ${r} 0 0 1 ${r} 0V${HUB}Z`;
   if (!l.open) return d;
   l.blades.forEach((s, i) => {
@@ -330,7 +329,7 @@ export function reach(l: Layout): string {
 /** How large the fan is drawn in a window of this size: whole, or as much
  * smaller as it takes for the blades to fit. */
 export function fanScale(w: number, h: number): number {
-  const room = TIP + 10;
+  const room = HUB + TIP + 2;
   return Math.min(h < 540 ? 0.8 : 1, (h - 10) / room, (w - 10) / room);
 }
 
