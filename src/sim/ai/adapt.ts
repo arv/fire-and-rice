@@ -47,7 +47,9 @@ export function adaptProfile(
   // Poor years do not: a paddy traded for a fishery lost a Normal seat 44 of
   // the 58 matches decided under lean years against a seat that kept its
   // plan, and gained nothing under storms (tools/ai/variety.ts --versus,
-  // 2026-12-20).
+  // 2026-12-20). Nor do storms ask for irrigation weirs sooner: weirs on
+  // the paddies ahead of new buildings lost 32 of 48 matches decided, and
+  // weirs with nothing held back after them 35 of 48 (seeds 1-32).
   let paddies = 0;
   let fisheries = 0;
   if (home.lie.farmland === 'wet') {
@@ -72,14 +74,6 @@ export function adaptProfile(
   }
   order = more(order, B.ricePaddy, paddies);
   order = more(order, B.fishery, fisheries);
-
-  // A typhoon takes half a standing crop, and 15 parts in a hundred behind an
-  // irrigation weir (defs/seasons.ts): in storms, weirs before new
-  // buildings, and from the easiest seat too.
-  if (has(o => o.typhoons)) {
-    profile = {...profile, weirs: 'first'};
-    why.push('storms: weirs on the paddies first');
-  }
 
   // A lean store at the start: food before timber.
   if (has(o => (o.startRice ?? 1) < 1)) {

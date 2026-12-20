@@ -38,7 +38,7 @@ const KEEPS_HOME: Partial<AiProfile> = {
   fortFromTick: NEVER,
   castleFromTick: NEVER,
   maxForts: 0,
-  weirs: 'never',
+  weirs: false,
 };
 
 /* Kurose, the village of chapters 1 and 5, counted from its headquarters.

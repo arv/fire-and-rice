@@ -153,7 +153,7 @@ describe('the difficulty profiles', () => {
       fortFromTick: 0,
       maxForts: 3,
       castleFromTick: minutes(12),
-      weirs: 'spare',
+      weirs: true,
       armyMax: 28,
       firstGuard: 8,
       earliestAttackTick: minutes(6),

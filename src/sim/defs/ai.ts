@@ -67,9 +67,8 @@ export interface AiProfile {
   maxForts: number;
   /** When it will turn a fort into a castle. */
   castleFromTick: number;
-  /** Irrigation weirs on its paddies: never, out of what is to spare once
-   * nothing else waits to be built, or ahead of new buildings. */
-  weirs: 'never' | 'spare' | 'first';
+  /** Irrigation weirs on its paddies. */
+  weirs: boolean;
   /** Soldiers it will keep at most. */
   armyMax: number;
   /** Its first guard. Early on it arms so many before its smithy makes tools
@@ -218,7 +217,7 @@ function normal(): AiProfile {
     fortFromTick: 0,
     maxForts: 3,
     castleFromTick: minutes(12),
-    weirs: 'spare',
+    weirs: true,
     armyMax: 28,
     firstGuard: 8,
     earliestAttackTick: minutes(6),
@@ -286,7 +285,7 @@ function easy(): AiProfile {
     fortFromTick: minutes(9),
     maxForts: 2,
     castleFromTick: minutes(26),
-    weirs: 'never',
+    weirs: false,
     armyMax: 18,
     firstGuard: 0,
     attackRatio: 2,

@@ -49,7 +49,7 @@ function town(more: Partial<AiProfile>): AiProfile {
     // Nobody is sent for a neighbour's rice: no chapter's town is won that
     // way, and one is lost by it.
     riceRaiders: 0,
-    weirs: 'never',
+    weirs: false,
     policyOdds: {warriorClass: 0, freeMarkets: 0},
     stipendShare: Infinity,
     ...more,
