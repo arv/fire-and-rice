@@ -65,6 +65,17 @@ export function isPlanned(ctx: AiContext, step: AiPlanStep): boolean {
   return step.policy === undefined || holds(ctx, step.policy);
 }
 
+/** Whether a step of its plan is to be looked at now: the seat has the tier
+ * and the soldiers it waits for. */
+export function isDue(ctx: AiContext, step: AiPlanStep): boolean {
+  const {census} = ctx;
+  return (
+    isPlanned(ctx, step) &&
+    census.tier >= step.from &&
+    census.soldiers.length >= (step.army ?? 0)
+  );
+}
+
 /** Whether its plan has it build a market of its own: then the trade at it
  * is the brain's to run. */
 export function tradesAtMarket(ctx: AiContext): boolean {
