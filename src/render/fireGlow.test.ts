@@ -1,7 +1,8 @@
 import type * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
 import {hearthSide, hearthWarmth} from './art/seasonShader.ts';
-import {FireGlow, flicker} from './fireGlow.ts';
+import {FireGlow} from './fireGlow.ts';
+import {flicker} from './fireLevels.ts';
 import type {Fog} from './fog.ts';
 
 const SIDE = 8;

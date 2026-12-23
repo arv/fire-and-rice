@@ -46,7 +46,7 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({viewport: {width: 1280, height: 800}});
 await page.addInitScript(probe);
-// The HUD's look (src/ui/viewSettings.ts): LOOK=float (the default) or
+// The HUD's look (src/account/viewSettings.ts): LOOK=float (the default) or
 // print.
 if (process.env.LOOK) {
   await page.addInitScript(look => {

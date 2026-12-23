@@ -4,8 +4,8 @@ import {
   apiOrigin,
   fetchUploadedReplays,
   type UploadedReplay,
-} from '../../app/replayUpload';
-import {routeClick} from '../../app/router';
+} from '../../account/replayUpload';
+import {routeClick} from '../../platform/router';
 import {REPLAY_VERSION} from '../../shared/replayVersion';
 import {TICK_MS} from '../../sim/defs/time';
 import '../../ui/theme.css';
@@ -15,7 +15,7 @@ import {SHELF_STYLE} from './styles';
 /**
  * The uploaded-replay shelf, at /all-replays.
  *
- * Every finished match a client hands up (src/app/replayUpload.ts) lands
+ * Every finished match a client hands up (src/account/replayUpload.ts) lands
  * on the server, and this page is the only way to see them. It is
  * deliberately not part of the game: nothing in the menu links here, the
  * path is not in any nav, and a player who never types it in will never

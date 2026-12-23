@@ -22,9 +22,9 @@
  *
  * Distances are in tiles, measured on the flat grid.
  */
-import {hash2} from '../shared/math.ts';
 import * as PathLevel from '../sim/ids/pathLevelEnum.ts';
 import type {MapView} from '../sim/map.ts';
+import {vnoise} from './noise.ts';
 
 export type PathMap = Pick<MapView, 'size' | 'pathLevel'>;
 
@@ -286,32 +286,13 @@ function inPatch(map: PathMap, x: number, z: number): number {
   return COVER[least]! * Math.min(1, (0.5 - far) * 3);
 }
 
-/** Smooth value noise in 0..1, `scale` tiles from one value to the next. */
-function noise(seed: number, x: number, y: number, scale: number): number {
-  const fx = x / scale;
-  const fy = y / scale;
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const tx = fx - x0;
-  const ty = fy - y0;
-  const sx = tx * tx * (3 - 2 * tx);
-  const sy = ty * ty * (3 - 2 * ty);
-  const at = (cx: number, cy: number): number =>
-    hash2(seed + cx * 149, seed * 11 + cy * 331);
-  const a = at(x0, y0);
-  const b = at(x0 + 1, y0);
-  const c = at(x0, y0 + 1);
-  const d = at(x0 + 1, y0 + 1);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
-}
-
 /** How far the painted track wanders off the tiles' own line at a point,
  * as an offset to look the cover up by. Never so far that the line is left
  * off the band. */
 function drift(x: number, z: number): [number, number] {
   return [
-    (noise(61, x, z, 2.7) - 0.5) * 0.16 + (noise(71, x, z, 0.8) - 0.5) * 0.08,
-    (noise(63, x, z, 2.7) - 0.5) * 0.16 + (noise(73, x, z, 0.8) - 0.5) * 0.08,
+    (vnoise(61, x, z, 2.7) - 0.5) * 0.16 + (vnoise(71, x, z, 0.8) - 0.5) * 0.08,
+    (vnoise(63, x, z, 2.7) - 0.5) * 0.16 + (vnoise(73, x, z, 0.8) - 0.5) * 0.08,
   ];
 }
 
@@ -327,10 +308,11 @@ export function ribbonCover(
   const px = x + driftX;
   const pz = z + driftZ;
   // ...and the width squeezes and spreads, by the stretch and by the step.
-  const width = 0.78 + noise(67, x, z, 2.1) * 0.4 + noise(79, x, z, 0.6) * 0.18;
+  const width =
+    0.78 + vnoise(67, x, z, 2.1) * 0.4 + vnoise(79, x, z, 0.6) * 0.18;
   scan(map, px, pz, lines, width);
   // Trodden ground between the paths of a square, here more and there less.
-  const wear = PATCH_WEAR * (0.45 + noise(83, x, z, 0.9) * 0.55);
+  const wear = PATCH_WEAR * (0.45 + vnoise(83, x, z, 0.9) * 0.55);
   return Math.max(most, wear * inPatch(map, px, pz));
 }
 

@@ -6,7 +6,15 @@
  */
 import * as THREE from 'three';
 import type {Mover} from './clips.ts';
-import {handTo, pulse, ramp, stance, vec} from './poseHelpers.ts';
+import {
+  bendOver,
+  kneel,
+  handTo,
+  pulse,
+  ramp,
+  stance,
+  vec,
+} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {
   between,
@@ -76,12 +84,6 @@ export function raised(t: number): number {
 /** Midway between the shoulders, as the rig now stands. */
 function chest(rig: Rig): THREE.Vector3 {
   return rig.where('upperarm_l').lerp(rig.where('upperarm_r'), 0.5);
-}
-
-function bendOver(rig: Rig, back: number, headUp = back * 0.45): void {
-  rig.turn('spine_01', 'x', back * 0.65);
-  rig.turn('spine_02', 'x', back * 0.35);
-  rig.turn('neck_01', 'x', -headUp);
 }
 
 /**
@@ -238,17 +240,6 @@ function shovelling(rig: Rig, t: number, {tool}: Mover): void {
   now = between(now, over, tipped);
   now = between(now, poised, pulse(t, 0.72, 0.88, 0.9, LANDS.dig));
   wield(rig, tool, now, true);
-}
-
-/** Down on the right knee, the left foot forward. */
-function kneel(rig: Rig, u: number, yaw = 0): void {
-  stance(rig, {
-    hips: [0, -0.44 * u, -0.04 * u],
-    yaw,
-    l: [0.03 * u, 0.24 * u],
-    r: [-0.02 * u, -0.34 * u, 0.04 * u],
-    toes: [0, 0],
-  });
 }
 
 /** Where the forester's spade goes in, beside where the sapling will stand,

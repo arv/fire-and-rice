@@ -4,11 +4,10 @@
  * computers' among them, so it plays back with no brains; it plays back the
  * same only on a build of the REPLAY_VERSION that recorded it.
  */
-import type {ReplayData} from '../../src/app/replay.ts';
+import type {ReplayData} from '../../src/protocol/replay.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import {createWorld} from '../../src/sim/create.ts';
 import {difficultyDef} from '../../src/sim/defs/difficulty.ts';
-import {TICKS_PER_SECOND} from '../../src/sim/defs/time.ts';
 import {homeLayout, omenDef} from '../../src/sim/defs/variety.ts';
 import * as Event from '../../src/sim/ids/eventKindEnum.ts';
 import * as Good from '../../src/sim/ids/goodIdEnum.ts';
@@ -23,8 +22,7 @@ import {
 import {getSlice} from '../../src/sim/systems/system.ts';
 import {varietyOf} from '../../src/sim/systems/variety.ts';
 import {tickWorld, type PlayerCommand} from '../../src/sim/tick.ts';
-
-export const MINUTE = TICKS_PER_SECOND * 60;
+import {MINUTE} from '../sim/report.ts';
 
 /** A seat as the history had it at a minute. */
 export interface SeatMark {

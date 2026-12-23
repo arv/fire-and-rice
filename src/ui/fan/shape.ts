@@ -8,6 +8,7 @@
  * angles are degrees from straight up, clockwise, 0 to 90. Pure: a page
  * draws what this says (draw.ts), and a test can ask it anything.
  */
+import {clamp, lerp} from '../../shared/math';
 
 /** The fan's sweep, from the screen's left edge to its bottom edge. */
 export const SWEEP = 90;
@@ -51,11 +52,6 @@ const MAX_BLADE = SWEEP / 4;
 const SCREEN_PAD = 8;
 
 const DEG = 180 / Math.PI;
-
-export const clamp = (v: number, lo: number, hi: number): number =>
-  Math.min(hi, Math.max(lo, v));
-export const lerp = (a: number, b: number, t: number): number =>
-  a + (b - a) * t;
 
 /** A point `r` out at angle `a`. */
 export function point(r: number, a: number): [x: number, y: number] {

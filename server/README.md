@@ -191,7 +191,7 @@ own (see "The anonymous replay shelf" above), and the two share their rules
 
 Every match a client plays to a decision posts its own recording here,
 silently — see the archive section in the root README for why, and
-`src/app/replayUpload.ts` for the client half. Three routes, in
+`src/account/replayUpload.ts` for the client half. Three routes, in
 `src/replayApi.ts`:
 
 | route | what |

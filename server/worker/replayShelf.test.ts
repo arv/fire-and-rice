@@ -5,7 +5,7 @@ import {
   parseReplay,
   serializeReplay,
   type ReplayData,
-} from '../../src/app/replay.ts';
+} from '../../src/protocol/replay.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
 import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';

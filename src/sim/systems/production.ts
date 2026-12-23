@@ -16,7 +16,7 @@ import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
-import type {BuildingStatus, GoodId, Owner} from '../ids/types.ts';
+import type {BuildingStatus, Owner} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {bool, dict, int, record, type Infer} from '../schema.ts';
 import {workAreaProblem} from '../workArea.ts';
@@ -43,6 +43,7 @@ import {applySetQuarryMix, noteTrip, quarryOrder} from './quarryMix.ts';
 import {nextToForge} from './smithing.ts';
 import {leaveTrade, postOf, workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
+import {standing, WORKING, type Work} from './work.ts';
 
 const STUCK = record({since: int(0), told: bool()});
 
@@ -53,22 +54,6 @@ const stuckSlice = defineSlice(
   dict(STUCK),
   () => new Map<number, Infer<typeof STUCK>>(),
 );
-
-interface Work {
-  status: BuildingStatus;
-  missing: GoodId | typeof NO_GOOD;
-  /** Spent this tick on its work. */
-  worked: boolean;
-}
-
-function standing(
-  status: BuildingStatus,
-  missing: GoodId | typeof NO_GOOD = NO_GOOD,
-): Work {
-  return {status, missing, worked: false};
-}
-
-const WORKING: Work = {status: Status.ok, missing: NO_GOOD, worked: true};
 
 /** What the whole pass over the buildings reads, gathered once. */
 interface Pass {

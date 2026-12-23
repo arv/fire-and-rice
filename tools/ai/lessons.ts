@@ -8,7 +8,8 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {AiMatch, Milestone} from '../../src/sim/ai/match.ts';
 import * as Match from '../../src/sim/ids/matchStateEnum.ts';
-import {clock, townText, type General} from './general.ts';
+import {clock} from '../sim/report.ts';
+import {townText, type General} from './general.ts';
 
 /** Matches a model is reminded of, the latest ones. */
 const MATCHES_READ = 10;

@@ -56,6 +56,7 @@ import * as Tier from '../../src/sim/ids/tierIdEnum.ts';
 import type {BuildingStatus, PolicyId} from '../../src/sim/ids/types.ts';
 import {strengthOf} from '../../src/sim/strength.ts';
 import type {PlayerState, World} from '../../src/sim/world.ts';
+import {clock} from '../sim/report.ts';
 import {armingBlock, isTownBeat, spears} from './arming.ts';
 import {policyNames} from './policies.ts';
 
@@ -475,11 +476,6 @@ ${[...PLANNABLE.values()].map(buildingLine).join('\n')}
 - castle (by the castle order, from a fort): ${buildingLine(buildingDef(B.castle)).slice(2).replace('castle: ', '')}
 
 Reports show what your seat can see. Rival buildings are as last seen. Change orders when the report gives you a reason to; an empty orders object is a good answer when the plan is working.`;
-}
-
-export function clock(tick: number): string {
-  const s = Math.floor(tick / TICKS_PER_SECOND);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 function counted(names: Iterable<string>): string {

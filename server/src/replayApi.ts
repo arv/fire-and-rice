@@ -7,7 +7,7 @@
  *   GET  /api/all-replays/<id>               one recording, as playback reads it
  *
  * The upload is deliberately the least ceremonious thing here. The client
- * sends it quietly and never looks at the answer (src/app/replayUpload.ts),
+ * sends it quietly and never looks at the answer (src/account/replayUpload.ts),
  * so the status codes below are for whoever is reading the logs, not for
  * the game — nothing a refusal says ever reaches a player.
  *
@@ -29,7 +29,13 @@ import {
   readStoredReplay,
   storeReplay,
 } from './replayUploads.ts';
-import {MAX_UPLOAD_BYTES, endingFrom, isReplayId, sourceFrom} from './shelf.ts';
+import {
+  MAX_UPLOAD_BYTES,
+  endingFrom,
+  isReplayId,
+  logUploaded,
+  sourceFrom,
+} from './shelf.ts';
 
 /** Everything under this prefix belongs to this module, and nothing else
  * does — index.ts hands the whole family over in one check. */
@@ -252,28 +258,7 @@ async function handleUpload(
     return;
   }
   const {summary} = stored;
-  logEvent(
-    'replay_upload',
-    `replay ${summary.id} uploaded ` +
-      `(${summary.source}, ${summary.ending}, ${summary.endTick} ticks)`,
-    {
-      ip,
-      ok: true,
-      id: summary.id,
-      source: summary.source,
-      ending: summary.ending,
-      replayVersion: summary.replayVersion,
-      endTick: summary.endTick,
-      bytes: summary.bytes,
-      commands: summary.commands,
-      seats: summary.seats.length,
-      mission: summary.mission ?? null,
-      difficulty: summary.difficulty ?? null,
-      country: location?.country ?? null,
-      region: location?.region ?? null,
-      city: location?.city ?? null,
-    },
-  );
+  logUploaded(ip, summary);
   sendJson(res, 201, {id: summary.id});
   // After the answer: the client is not waiting on it, and a prune that
   // walks five hundred summaries has no business holding the socket.

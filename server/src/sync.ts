@@ -42,18 +42,16 @@ import {
   snapHeaps,
   snapPlayers,
   unitRows,
+  untold,
 } from '../../src/protocol/snapshot.ts';
 import {encodeInit, encodeStructBody} from '../../src/protocol/state.ts';
 import {StatsFeed} from '../../src/protocol/statsFeed.ts';
 import {debugOverlay} from '../../src/sim/debug/overlay.ts';
 import {EVERYONE, type GameEvent} from '../../src/sim/events.ts';
-import * as BuildingStatus from '../../src/sim/ids/buildingStatusEnum.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import type {EntityId} from '../../src/sim/ids/types.ts';
 import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import {historyOf} from '../../src/sim/systems/history.ts';
-import {NOT_BUYING} from '../../src/sim/systems/market.ts';
-import {noForgePlan} from '../../src/sim/systems/smithing.ts';
 import {varietyOf} from '../../src/sim/systems/variety.ts';
 import {weatherOf} from '../../src/sim/systems/weather.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
@@ -171,31 +169,7 @@ function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
 function redactBuilding(b: BuildingSnap): BuildingSnap {
   return {
     ...b,
-    paused: false,
-    priority: false,
-    workX: -1,
-    workY: -1,
-    mixStone: 1,
-    mixSulfur: 1,
-    needs: {},
-    refund: {},
-    inputs: {},
-    stock: {},
-    sales: [],
-    buying: NOT_BUYING,
-    recipe: -1,
-    progress01: 0,
-    forge: noForgePlan(),
-    productivity01: 0,
-    status: BuildingStatus.ok,
-    missing: 0,
-    staffed: false,
-    garrison: 0,
-    troops: [],
-    training: [],
-    keepGarrisons: false,
-    away: 0,
-    spoilTick: -1,
+    ...untold(),
   };
 }
 

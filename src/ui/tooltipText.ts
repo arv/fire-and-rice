@@ -3,8 +3,6 @@
  * today: whoever builds something that is called unbuilt here changes its
  * words. Numbers come from the sim's tables, so tuning keeps them true.
  */
-import type {EditorTool} from '../editor/tools';
-import {buildTab, type BuildChord} from '../input/buildKeys';
 import type {BuildingSnap} from '../protocol/messages';
 import {
   WORK_AREA_REACH,
@@ -92,23 +90,20 @@ import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
-import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Policy from '../sim/ids/policyIdEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
-import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {
   BuildingStatus,
   BuildingTypeId,
   BuildMenuTab,
-  NodeId,
   PolicyId,
   SeasonId,
-  TerrainId,
   UnitTypeId,
   UpgradeId,
 } from '../sim/ids/types';
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
+import {buildTab, type BuildChord} from './buildKeys';
 import {
   siteWords,
   TIER_NAMES,
@@ -626,43 +621,3 @@ export const SUPPLY_FIRST_WORDS = 'Supply this site before others.';
 export const PAUSE_WORDS = 'Stop work. The worker and tool go back to store.';
 export const RESUME_WORDS = 'Start work again. A carrier brings the tool.';
 export const DEMOLISH_WORDS = `Tear it down. ${percent(DEMOLISH_REFUND)}% of each material, rounded down, comes back. Goods in it or at its door are lost.`;
-
-const TERRAIN_WORDS: Readonly<Record<TerrainId, string>> = {
-  [Terrain.flat]: 'Level ground, where most buildings can stand.',
-  [Terrain.wetFlat]: 'Level wet ground: rice paddies must stand on it.',
-  [Terrain.hillside]:
-    'Slow to walk. Most buildings fit where it is level enough.',
-  [Terrain.mountain]:
-    'Steep and slow to walk. Only iron-sand pits are built on it.',
-  [Terrain.forest]: 'Slow to walk. Cannot be built on.',
-  [Terrain.water]: 'Fresh water. Nobody can walk across it.',
-};
-
-const NODE_WORDS: Readonly<Record<NodeId, string>> = {
-  [Node.none]: 'Remove trees, rocks and other resources.',
-  [Node.tree]: 'Scatter trees for woodcutters to fell.',
-  [Node.sapling]: 'Scatter young trees that grow.',
-  [Node.rock]: 'Scatter rock for quarries to dig stone from.',
-  [Node.sulfurVent]: 'Scatter vents for quarries to dig sulfur from.',
-  [Node.ironSand]: 'Scatter iron sand, where iron-sand pits stand.',
-  [Node.fish]: 'Scatter fishing grounds on water.',
-};
-
-export function editorToolWords(tool: EditorTool): string {
-  if (tool.kind === 'terrain') {
-    return tool.sea
-      ? 'Salt water, where harbours may stand.'
-      : TERRAIN_WORDS[tool.terrain];
-  }
-  if (tool.kind === 'node') return NODE_WORDS[tool.node];
-  if (tool.kind === 'height') {
-    return tool.dir > 0
-      ? 'Raise the ground under the brush.'
-      : 'Lower the ground under the brush.';
-  }
-  if (tool.kind === 'level') {
-    return 'Flatten land to the height where the stroke began.';
-  }
-  if (tool.kind === 'noise') return 'Make the ground under the brush uneven.';
-  return 'Drag a headquarters to move where that player starts.';
-}

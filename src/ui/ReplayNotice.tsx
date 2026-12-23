@@ -1,6 +1,6 @@
 /**
  * What the game does with a finished match: it sends the replay to a
- * public shelf on the server (app/replayUpload.ts, server/worker/
+ * public shelf on the server (account/replayUpload.ts, server/worker/
  * replayShelf.ts), where it is kept and may be used to train the computer
  * players. A player is owed that in writing somewhere they will see it
  * before it happens, so the start page and the lobby say it in one line
@@ -23,8 +23,8 @@
  * says the true thing, and a switch that actually stops the sending.
  */
 import {type JSX} from 'solid-js';
+import {changeViewSettings, viewSettings} from '../account/viewSettings.ts';
 import {Glyph} from './icons.tsx';
-import {changeViewSettings, viewSettings} from './viewSettings.ts';
 import './settingsDialog.css';
 
 export const REPLAY_NOTICE = 'replay-notice';

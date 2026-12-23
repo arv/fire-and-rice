@@ -23,7 +23,6 @@ import * as Pile from '../ids/pileIdEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {counts, record, type Infer} from '../schema.ts';
 import {type Building, loadOf, type Unit, type World} from '../world.ts';
-import {noteMade, noteUsed} from './history.ts';
 import {heapsSlice} from './logisticsHeaps.ts';
 import {
   deliveryPile,
@@ -33,6 +32,7 @@ import {
 } from './logisticsJobs.ts';
 import {cargoSlice, putOnQuay} from './shippingState.ts';
 import {defineSlice, getSlice} from './system.ts';
+import {noteMade, noteUsed} from './tallies.ts';
 
 const LEDGER = record({
   produced: counts<GoodId>(),

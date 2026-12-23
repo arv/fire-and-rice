@@ -8,7 +8,7 @@ import {clientFields} from './log.ts';
 import {persistRooms, restorePersistedRooms} from './persist.ts';
 import {logMatchStart, MAX_CLIENT_FRAME, Relay} from './relay.ts';
 import {REPLAY_API_PREFIX, handleReplayApi} from './replayApi.ts';
-import {RoomTable, TICK_MS, pumpRoom} from './rooms.ts';
+import {RoomTable, TICK_MS, pumpSafely} from './rooms.ts';
 
 /**
  * The Fire and Rice server on Node: rooms, the simulation, and per-client
@@ -218,25 +218,10 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => relay.close(conn));
 });
 
-// One clock for every room. A room that manages to throw despite the
-// screening at the socket boundary loses its own tick, not everyone's — an
-// uncaught error here would stop the interval and freeze every live match.
+// One clock for every room.
 setInterval(() => {
   const now = Date.now();
-  for (const room of table) {
-    try {
-      pumpRoom(room, now);
-    } catch (err) {
-      room.pumpErrors = (room.pumpErrors ?? 0) + 1;
-      // Loud the first time, then occasionally: this fires at 100 Hz.
-      if (room.pumpErrors === 1 || room.pumpErrors % 1000 === 0) {
-        console.error(
-          `[serf] room ${room.code} pump failed (x${room.pumpErrors}):`,
-          err,
-        );
-      }
-    }
-  }
+  for (const room of table) pumpSafely(room, now);
 }, 10);
 setInterval(() => table.sweepRooms(Date.now()), 30_000);
 

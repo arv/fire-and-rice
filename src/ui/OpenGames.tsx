@@ -8,8 +8,9 @@ import {
   onMount,
   type JSX,
 } from 'solid-js';
-import {listRooms, relayUrl, stashedSeat} from '../net/lobbyClient';
+import {listRooms, stashedSeat} from '../net/lobbyClient';
 import type {RoomListing} from '../protocol/lobby';
+import {relayUrl} from '../protocol/relayUrl';
 import {TipButton} from './Tooltip';
 
 /** How often the list of open games is asked for. */

@@ -13,7 +13,7 @@
  * the headquarters as it did at the start.
  */
 import {For, onCleanup, onMount, Show, type JSX} from 'solid-js';
-import {capturePointer, pointerHeld} from '../input/mouseCapture.ts';
+import {capturePointer, pointerHeld} from '../platform/pointer.ts';
 import type {SabReader} from '../protocol/sabLayout';
 import {START_HEADING, type MatchView, type ViewWorld} from '../render/viewApi';
 import type {Owner} from '../sim/ids/types';

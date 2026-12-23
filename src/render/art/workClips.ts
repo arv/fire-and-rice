@@ -1,11 +1,19 @@
-import type {Mover, WorkStyle} from './clips.ts';
 /**
  * Each trade at its work, over the design's own pose. What a trade has in its
  * hands stays in them: only a free hand gestures.
  */
-import {handTo, pulse, ramp, stance, vec} from './poseHelpers.ts';
+import type {Mover, WorkStyle} from './clips.ts';
+import {
+  bendOver,
+  kneel,
+  handTo,
+  pulse,
+  ramp,
+  stance,
+  vec,
+} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
-import {between, placement, spotOn, wield} from './toolSwing.ts';
+import {hammerAt} from './toolSwing.ts';
 import {fieldsSeconds, fieldsWork} from './workClipsFields.ts';
 import {fireSeconds, fireWorking, isFireStyle} from './workClipsFire.ts';
 import {LAND_SECONDS, landWork} from './workClipsLand.ts';
@@ -54,22 +62,6 @@ export function stride(rig: Rig): void {
   rig.shift(0, -0.06, 0);
 }
 
-/** Down on the right knee, the left foot forward. */
-function kneel(rig: Rig, u: number): void {
-  stance(rig, {
-    hips: [0, -0.44 * u, -0.04 * u],
-    l: [0.03 * u, 0.24 * u],
-    r: [-0.02 * u, -0.34 * u, 0.04 * u],
-    toes: [0, 0],
-  });
-}
-
-function bendOver(rig: Rig, back: number, headUp = back * 0.45): void {
-  rig.turn('spine_01', 'x', back * 0.65);
-  rig.turn('spine_02', 'x', back * 0.35);
-  rig.turn('neck_01', 'x', -headUp);
-}
-
 /**
  * Hammering with one hand: raised out beside the ear, clear of the face, and
  * brought down so that the head lands on the work. A smith holds his on the
@@ -92,18 +84,7 @@ function hammering(rig: Rig, t: number, {tool, swing}: Mover): void {
     rig.face('hand_l', turned);
     work = rig.where('hand_l').add(vec(-0.12, -0.02, 0.36));
   }
-  if (!tool?.shape.head) return;
-  const shoulder = rig.where('upperarm_r');
-  const down = placement(tool, vec(0, 0, 0), [0.2, -0.45, 0.87], [0, -1, -0.5]);
-  // The hand goes where that puts the face on the work.
-  down.at = work.sub(spotOn(rig, tool, down, tool.shape.head));
-  const raised = placement(
-    tool,
-    shoulder.add(vec(-0.19, 0.05, 0.12)),
-    [-0.3, 0.86, -0.4],
-    [0, 0.4, 0.9],
-  );
-  wield(rig, tool, between(down, raised, up), false);
+  if (tool) hammerAt(rig, tool, work, up);
 }
 
 /** Kneeling at the fire: raking at it, feeding it, and sitting back to

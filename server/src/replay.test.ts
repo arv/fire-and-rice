@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {parseReplay, type ReplayData} from '../../src/app/replay.ts';
+import {parseReplay, type ReplayData} from '../../src/protocol/replay.ts';
 import {DEFAULT_MAP_SIZE} from '../../src/shared/grid.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import {AiSeats} from '../../src/sim/aiSeats.ts';

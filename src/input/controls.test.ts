@@ -4,9 +4,9 @@
  * pixels wide, and a unit at its own spot.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import type {WorldMirror} from '../app/mirror';
 import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout';
 import {previewBuilding, snapPlayers, unitRow} from '../protocol/snapshot';
+import type {WorldMirror} from '../render/mirror';
 import type {MatchView} from '../render/viewApi';
 import type {SimCommand} from '../sim/commands';
 import {buildingDef} from '../sim/defs/buildings';

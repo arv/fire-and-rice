@@ -1,14 +1,14 @@
 import {
-  REPLAY_FORMAT,
-  serializeReplay,
-  type ReplayData,
-} from '../../src/app/replay.ts';
-import {
   MAX_SEATS,
   type LobbyConfig,
   type RoomListing,
   type SeatKind,
 } from '../../src/protocol/lobby.ts';
+import {
+  REPLAY_FORMAT,
+  serializeReplay,
+  type ReplayData,
+} from '../../src/protocol/replay.ts';
 import {landscapeMemory} from '../../src/protocol/seatMemory.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import {AiSeats} from '../../src/sim/aiSeats.ts';
@@ -145,7 +145,7 @@ export interface Room {
   /** Brains for this room's AI seats, run in-process next to the world. */
   ai?: AiSeats;
   /**
-   * The match's replay log, written as it happens (see src/app/replay.ts):
+   * The match's replay log, written as it happens (see src/protocol/replay.ts):
    * what the world booted from plus every command each tick executed, the
    * AI seats' moves included — playback never re-runs the brains, so the
    * AI is free to change between builds. Started by startMatch and carried
@@ -283,6 +283,26 @@ const SLOW_PUMP_MS = 8;
 
 function isDecided(room: Room): boolean {
   return room.world?.outcome.state === MatchState.over;
+}
+
+/**
+ * Pump a room on its clock. One that manages to throw despite the screening
+ * at the socket boundary loses its own tick, and nothing else: an uncaught
+ * error would stop the interval, and freeze every match on it.
+ */
+export function pumpSafely(room: Room, nowMs: number): void {
+  try {
+    pumpRoom(room, nowMs);
+  } catch (err) {
+    room.pumpErrors = (room.pumpErrors ?? 0) + 1;
+    // Loud the first time, then occasionally: this fires at 100 Hz.
+    if (room.pumpErrors === 1 || room.pumpErrors % 1000 === 0) {
+      console.error(
+        `[serf] room ${room.code} pump failed (x${room.pumpErrors}):`,
+        err,
+      );
+    }
+  }
 }
 
 /** Advance the world to wall-clock time and broadcast what changed. */

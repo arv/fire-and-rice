@@ -1,5 +1,4 @@
 import {For, Show, type JSX} from 'solid-js';
-import {BUILD_TABS, buildShortcut} from '../../../input/buildKeys';
 import {
   BUILDING_DEFS,
   buildingDef,
@@ -28,6 +27,7 @@ import type {
   UnitTypeId,
 } from '../../../sim/ids/types';
 import * as U from '../../../sim/ids/unitTypeIdEnum.ts';
+import {BUILD_TABS, buildShortcut} from '../../../ui/buildKeys';
 import {
   POLICY_NAMES,
   TIER_NAMES,

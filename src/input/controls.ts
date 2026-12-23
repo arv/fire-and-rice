@@ -41,14 +41,11 @@
  *   finger, and with nothing left to back out of leaves full screen
  *   (ui/fullscreen.ts).
  */
-import type {WorldMirror} from '../app/mirror';
+import {capturePointer} from '../platform/pointer';
+import {typingInto} from '../platform/typing';
 import type {BuildingSnap} from '../protocol/messages';
-import {
-  auxByte,
-  FLAG_ABILITY,
-  FLAG_COOLING,
-  type SabReader,
-} from '../protocol/sabLayout';
+import type {SabReader} from '../protocol/sabLayout';
+import type {WorldMirror} from '../render/mirror';
 import type {MatchView} from '../render/viewApi';
 import type {SimCommand} from '../sim/commands';
 import {buildingDef} from '../sim/defs/buildings';
@@ -75,10 +72,25 @@ import type {
 } from '../sim/ids/types';
 import {playMax, playMin} from '../sim/map';
 import {isAttackable, isRaidable} from '../sim/systems/combatRules';
-import {clampWorkCentre, workCentre} from '../sim/workArea';
+import {
+  BUILD_CHORD_KEY,
+  buildTab,
+  chordStep,
+  ROTATE_KEY,
+  type BuildChord,
+} from '../ui/buildKeys';
 import {buildingLock, menuBuildings, NOT_IN_MISSION} from '../ui/buildLock';
 import {cursorArt, type CursorName} from '../ui/cursorArt.ts';
 import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
+import {
+  CHARGE_KEY,
+  HOLD_KEY,
+  ORDER_KEYS,
+  SEND_OUT_KEY,
+  SPEAR_WALL_KEY,
+  STOP_KEY,
+  type OrderMode,
+} from '../ui/orderKeys';
 import {reachArea, reachOf, type ReachSubject} from '../ui/reachView';
 import {standingNow} from '../ui/standing';
 import {
@@ -97,7 +109,6 @@ import {
   setBandArm,
   setBuildChord,
   setBuildOpen,
-  setGroupChips,
   setMenuTab,
   setNotice,
   setOrderMode,
@@ -107,49 +118,28 @@ import {
   setPlacingProblem,
   setSelectedBuilding,
   setSelectedUnits,
-  setUnitFaces,
-  setUnitSummary,
-  setArmy,
-  setWorkAim,
   workAim,
-  type ArmyRow,
-  type UnitFace,
-  type UnitSummary,
 } from '../ui/store';
-import {WORK_AREA_FAR_WORDS} from '../ui/tooltipText';
 import {isVassal, isVassalOf} from '../ui/vassalView';
 import {windowIsOpen} from '../ui/Window';
-import {aimedBuilding, workPreview, type WorkAim} from '../ui/workAreaView';
-import {
-  BUILD_CHORD_KEY,
-  buildTab,
-  chordStep,
-  ROTATE_KEY,
-  type BuildChord,
-} from './buildKeys';
+import {aimedBuilding} from '../ui/workAreaView';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
-import {capturePointer} from './mouseCapture.ts';
 import {
   armedOrder,
-  CHARGE_KEY,
-  HOLD_KEY,
   keyLetter,
-  ORDER_KEYS,
   rightClickOrder,
-  SEND_OUT_KEY,
-  SPEAR_WALL_KEY,
-  STOP_KEY,
   tapOrder,
   type Aim,
   type MoveTap,
   type Order,
-  type OrderMode,
   type Pulse,
   type Squad,
 } from './orders';
+import {publishSquad} from './publishSquad';
 import {showPulse} from './pulse';
-import {combine} from './selection';
-import {typingInto} from './typing';
+import {combine, same} from './selection';
+import {UnitRows} from './unitRows';
+import {WorkAreaDrag, type Grip} from './workAreaDrag';
 
 /** A press that travels less than this is a click, not a band. */
 const CLICK_SLOP = 5;
@@ -179,12 +169,8 @@ const ENEMY_REACH_PX = 16;
 /** How often the unit card, the group bar and the army are brought up to
  * date. */
 const REFRESH_MS = 250;
-/** The most selected units the card shows one by one. */
-const MOST_FACES = 24;
 /** How often the building under the pointer is looked up for its reach. */
 const HOVER_MS = 100;
-/** How near a work area's ring, in tiles, a press takes hold of it. */
-const RING_GRIP = 0.7;
 /** How far outside the square of a pinned building, in tiles, a finger still
  * has hold of it: less than would reach the middle of the next tile, where
  * a tap moves the pin. */
@@ -224,6 +210,8 @@ interface Turning {
 
 export class Controls {
   #init: ControlsInit;
+  #units: UnitRows;
+  #area: WorkAreaDrag;
   #off = new AbortController();
   /** The left button or a finger down on the map with nothing in hand.
    * `band` is whether its drag draws the band: a mouse's does, a finger's
@@ -265,23 +253,14 @@ export class Controls {
     picked: readonly EntityId[];
     until: number;
   } | null = null;
-  /** A work area being moved, with the pointer's offset from its middle. */
-  #moving: {
-    id: EntityId;
-    button: 0 | 2;
-    dx: number;
-    dy: number;
-    /** An order for it still unanswered when this move began. */
-    ordered: WorkAim | null;
-  } | null = null;
   /** A left press on a ring, which is a click until it travels. */
-  #onRing: {id: EntityId; dx: number; dy: number} | null = null;
+  #onRing: Grip | null = null;
   #overRing = false;
-  #marksKey = '';
-  #marksAt = 0;
 
   constructor(init: ControlsInit) {
     this.#init = init;
+    this.#units = new UnitRows(init.units);
+    this.#area = new WorkAreaDrag(init, notice => this.#say(notice));
     const {canvas} = init;
     const signal = this.#off.signal;
     this.#band.className = 'select-band';
@@ -323,11 +302,10 @@ export class Controls {
     }
     this.#canvasCursor();
     this.#ghost();
-    this.#aimArea();
-    this.#showMarks(now);
+    this.#area.frame(now, this.#pointer);
     this.#showReach(now);
     const held = selectedUnits();
-    const alive = held.filter(id => this.#unitRow(id) !== undefined);
+    const alive = this.#units.alive(held);
     if (alive.length !== held.length) this.#select(alive, -1);
     if (this.#sally) this.#gatherSally(now);
     if (now - this.#refreshedAt >= REFRESH_MS) {
@@ -399,12 +377,12 @@ export class Controls {
     else if (now !== selected) setSelectedBuilding(now);
   }
 
-  /** Select a control group; the same number again goes to it. */
   /** Select a building the interface points at (a notice, a link). */
   showBuilding(id: EntityId): void {
     this.#select([], id);
   }
 
+  /** Select a control group; the same number again goes to it. */
   recall(digit: number): void {
     const group = this.#groups.get(digit);
     if (!group) return;
@@ -415,10 +393,7 @@ export class Controls {
       now - this.#lastRecall.at < REPEAT_MS;
     this.#lastRecall = again ? null : {digit, at: now};
     if ('units' in group) {
-      this.#select(
-        group.units.filter(id => this.#unitRow(id) !== undefined),
-        -1,
-      );
+      this.#select(this.#units.alive(group.units), -1);
     } else this.#select([], group.building);
     if (again) this.#goTo(group);
   }
@@ -460,7 +435,7 @@ export class Controls {
   back(): boolean {
     // A drag of ours is the first thing it calls off. A finger that only
     // rests on the map, or drags it, is not in the way of the next step.
-    if (this.#press?.band || this.#moving || this.#turning) {
+    if (this.#press?.band || this.#area.moving || this.#turning) {
       this.#abort();
       return true;
     }
@@ -501,7 +476,7 @@ export class Controls {
   pickUnit(id: EntityId, shift: boolean): void {
     // The next tap is a new order: this is another squad.
     this.#lastTap = null;
-    if (this.#unitRow(id) === undefined) return;
+    if (this.#units.row(id) === undefined) return;
     this.#select(
       shift ? selectedUnits().filter(other => other !== id) : [id],
       -1,
@@ -511,22 +486,7 @@ export class Controls {
   /** Select every soldier of yours on the map, or all of one type. */
   selectArmy(kind?: UnitTypeId): void {
     this.#lastTap = null;
-    this.#select(this.#ownSoldiers(kind), -1);
-  }
-
-  /** Your soldiers on the map, or those of one type. */
-  #ownSoldiers(kind?: UnitTypeId): EntityId[] {
-    const {latest} = this.#init.units;
-    const ids: EntityId[] = [];
-    for (let i = 0; i < latest.count; i++) {
-      const id = latest.ids[i]!;
-      if (!this.#isOwn(id)) continue;
-      const found = this.#kindOf(id)!;
-      if (unitDef(found).soldier && (kind === undefined || found === kind)) {
-        ids.push(id);
-      }
-    }
-    return ids;
+    this.#select(this.#units.ownSoldiers(kind), -1);
   }
 
   /** Everybody selected stops. */
@@ -548,7 +508,7 @@ export class Controls {
     this.#lastTap = null;
     this.#select([], -1);
     this.#sally = {
-      before: new Set(this.#ownSoldiers()),
+      before: new Set(this.#units.ownSoldiers()),
       coming: inside,
       out: new Set(),
       picked: selectedUnits(),
@@ -563,17 +523,17 @@ export class Controls {
    * a change (frame() takes them out). */
   #gatherSally(now: number): void {
     const sally = this.#sally!;
-    const living = sally.picked.filter(id => this.#unitRow(id) !== undefined);
+    const living = this.#units.alive(sally.picked);
     if (now > sally.until || !same(selectedUnits(), living)) {
       this.#sally = null;
       return;
     }
     const before = sally.out.size;
-    for (const id of this.#ownSoldiers()) {
+    for (const id of this.#units.ownSoldiers()) {
       if (!sally.before.has(id)) sally.out.add(id);
     }
     if (sally.out.size === before) return;
-    sally.picked = [...sally.out].filter(id => this.#unitRow(id) !== undefined);
+    sally.picked = this.#units.alive([...sally.out]);
     this.#select(sally.picked, -1);
     if (sally.out.size >= sally.coming) this.#sally = null;
   }
@@ -645,7 +605,7 @@ export class Controls {
   /** Those selected whose ability this is. */
   #bearers(ability: number): EntityId[] {
     return selectedUnits().filter(id => {
-      const kind = this.#kindOf(id);
+      const kind = this.#units.kindOf(id);
       return kind !== undefined && unitDef(kind).ability === ability;
     });
   }
@@ -674,7 +634,7 @@ export class Controls {
   #squad(): Squad {
     const all = selectedUnits();
     const soldiers = all.filter(id => {
-      const kind = this.#kindOf(id);
+      const kind = this.#units.kindOf(id);
       return kind !== undefined && unitDef(kind).soldier;
     });
     return {all, soldiers, gunners: this.#bearers(Ability.volley)};
@@ -700,9 +660,8 @@ export class Controls {
       py + ENEMY_REACH_PX,
     );
     for (const id of near) {
-      const i = this.#unitRow(id);
-      if (i === undefined) continue;
-      if (!this.#isFoe(auxByte(this.#init.units.latest, i, 'owner'))) continue;
+      const owner = this.#units.ownerOf(id);
+      if (owner === undefined || !this.#isFoe(owner)) continue;
       const at = view.screenOf(id);
       const distance = at ? Math.hypot(at.x - px, at.y - py) : Infinity;
       if (distance <= bestDistance) {
@@ -775,154 +734,15 @@ export class Controls {
     return found;
   }
 
-  /** The selected building, if its work area is the player's to move just
-   * now. */
-  #movable(): BuildingSnap | undefined {
-    if (!this.#init.canOrder || selectedUnits().length > 0) return undefined;
-    if (placing() !== null || orderMode() !== null) return undefined;
-    const b = this.#init.mirror.buildings.get(selectedBuilding()?.id ?? -1);
-    return b?.owner === myPlayerId() && buildingDef(b.type).movableArea
-      ? b
-      : undefined;
-  }
-
-  /** The ring's edge under a pointer, as the offset from the area's middle;
-   * null anywhere else, and on somebody or another building. */
-  #ringAt(px: number, py: number): {dx: number; dy: number} | null {
-    const b = this.#movable();
-    if (!b) return null;
-    const at = this.#init.view.pick(px, py);
-    if (!at || at.unitId >= 0) return null;
-    if (at.buildingId >= 0 && at.buildingId !== b.id) return null;
-    const area = reachArea(aimedBuilding(b, workAim()))!;
-    const dx = at.x - (area.x0 + area.x1) / 2;
-    const dy = at.y - (area.y0 + area.y1) / 2;
-    const off = Math.hypot(dx, dy) - (area.x1 - area.x0) / 2;
-    return Math.abs(off) > RING_GRIP ? null : {dx, dy};
-  }
-
-  #startMoving(
-    id: EntityId,
-    button: 0 | 2,
-    offset: {dx: number; dy: number},
-    px: number,
-    py: number,
-  ): void {
-    const b = this.#init.mirror.buildings.get(id);
-    if (!b) return;
-    const pending = workAim();
-    const shown = aimedBuilding(b, pending);
-    const ordered = pending?.buildingId === id ? pending : null;
-    this.#moving = {id, button, ...offset, ordered};
-    setWorkAim({
-      buildingId: id,
-      ...workCentre(shown),
-      moving: true,
-      clamped: false,
-      was: {workX: b.workX, workY: b.workY},
-    });
-    this.#pointer = {x: px, y: py};
-    this.#aimArea();
-  }
-
-  /** Keep the area being moved under the pointer; and let go of one that was
-   * ordered once the sim has answered. */
-  #aimArea(): void {
-    const aim = workAim();
-    if (!aim) return;
-    const {mirror, view} = this.#init;
-    const b = mirror.buildings.get(aim.buildingId);
-    const move = this.#moving;
-    if (!move) {
-      const answered =
-        !b ||
-        aim.moving ||
-        b.workX !== aim.was.workX ||
-        b.workY !== aim.was.workY ||
-        (workCentre(b).x === aim.x && workCentre(b).y === aim.y);
-      if (answered) setWorkAim(null);
-      return;
-    }
-    // Gone, or no longer the one in hand.
-    if (!b || this.#movable()?.id !== move.id) {
-      this.#dropMove();
-      return;
-    }
-    const at = this.#pointer && view.pick(this.#pointer.x, this.#pointer.y);
-    if (!at) return;
-    // The right button on the building itself means home.
-    const home = move.button === 2 && at.buildingId === b.id;
-    const wanted = home
-      ? {x: b.x, y: b.y}
-      : {x: Math.floor(at.x - move.dx), y: Math.floor(at.y - move.dy)};
-    const to = clampWorkCentre(mirror.map, b, wanted.x, wanted.y);
-    const clamped = to.x !== wanted.x || to.y !== wanted.y;
-    if (to.x === aim.x && to.y === aim.y && clamped === aim.clamped) return;
-    setWorkAim({...aim, ...to, clamped});
-  }
-
-  /** Order the area to where it has been put. */
-  #putArea(px: number, py: number): void {
-    this.#pointer = {x: px, y: py};
-    this.#aimArea();
-    const aim = workAim();
-    const b = aim && this.#init.mirror.buildings.get(aim.buildingId);
-    const ordered = this.#moving?.ordered ?? null;
-    this.#moving = null;
-    if (!aim || !b) {
-      setWorkAim(null);
-      return;
-    }
-    // Where it already is, or has last been told to go.
-    const now = ordered ?? workCentre(b);
-    if (aim.x === now.x && aim.y === now.y) {
-      setWorkAim(ordered);
-    } else {
-      setWorkAim({...aim, moving: false});
-      this.#init.send([
-        {kind: CommandKind.setWorkArea, buildingId: b.id, x: aim.x, y: aim.y},
-      ]);
-      showPulse('move', px, py);
-    }
-    if (aim.clamped) this.#say(WORK_AREA_FAR_WORDS);
-  }
-
-  #dropMove(): void {
-    this.#onRing = null;
-    if (!this.#moving) return;
-    const {ordered} = this.#moving;
-    this.#moving = null;
-    setWorkAim(ordered);
-  }
-
-  /** While an area is moved, light what it would cover. */
-  #showMarks(now: number): void {
-    const aim = workAim();
-    const b = aim?.moving && this.#init.mirror.buildings.get(aim.buildingId);
-    const key = b ? `${b.id},${aim.x},${aim.y}` : '';
-    if (key === this.#marksKey && now - this.#marksAt < REFRESH_MS) return;
-    if (key === '' && this.#marksKey === '') return;
-    this.#marksKey = key;
-    this.#marksAt = now;
-    const {map, buildings} = this.#init.mirror;
-    const preview = b
-      ? workPreview(
-          {map, buildings: buildings.values()},
-          aimedBuilding(b, aim),
-          {winter: false, bonus: 0},
-        )
-      : null;
-    this.#init.view.setWorkMarks(preview?.tiles ?? null);
-  }
-
   /** The canvas's cursor (ui/cursorArt.ts): the armed order's own, or the
    * work area's while it can be moved. Named in data-cursor too, since an
    * order's CSS falls back to a plain crosshair and the drawn cursor has to
    * tell the four apart. */
   #canvasCursor(): void {
-    const name: CursorName | null = this.#moving
+    const name: CursorName | null = this.#area.moving
       ? 'grabbing'
-      : (orderMode() ?? (this.#overRing && this.#movable() ? 'grab' : null));
+      : (orderMode() ??
+        (this.#overRing && this.#area.movable() ? 'grab' : null));
     const {canvas} = this.#init;
     if ((canvas.dataset.cursor ?? null) === name) return;
     if (name === null) {
@@ -932,28 +752,6 @@ export class Controls {
       canvas.dataset.cursor = name;
       canvas.style.cursor = `var(--cur-${name}, ${cursorArt(name).fallback})`;
     }
-  }
-
-  /** Where a living unit is in the newest publish. */
-  #unitRow(id: EntityId): number | undefined {
-    const {latest} = this.#init.units;
-    const i = latest.index.get(id);
-    return i !== undefined && auxByte(latest, i, 'hpPct') > 0 ? i : undefined;
-  }
-
-  #isOwn(id: EntityId): boolean {
-    const i = this.#unitRow(id);
-    return (
-      i !== undefined &&
-      auxByte(this.#init.units.latest, i, 'owner') === myPlayerId()
-    );
-  }
-
-  #kindOf(id: EntityId): UnitTypeId | undefined {
-    const i = this.#unitRow(id);
-    return i === undefined
-      ? undefined
-      : (auxByte(this.#init.units.latest, i, 'kind') as UnitTypeId);
   }
 
   #goTo(group: ControlGroup): void {
@@ -969,7 +767,7 @@ export class Controls {
     let y = 0;
     let n = 0;
     for (const id of group.units) {
-      const i = this.#unitRow(id);
+      const i = this.#units.row(id);
       if (i === undefined) continue;
       x += units.latest.xs[i]!;
       y += units.latest.ys[i]!;
@@ -981,117 +779,14 @@ export class Controls {
   /** A group forgets the dead. Someone merely out of sight, such as a
    * soldier inside a fort, is not published and stays in. */
   #prune(): void {
-    const {latest} = this.#init.units;
     this.#groups.prune(
-      id => {
-        const i = latest.index.get(id);
-        return i === undefined || auxByte(latest, i, 'hpPct') > 0;
-      },
+      id => !this.#units.isDead(id),
       id => this.#init.mirror.buildings.has(id),
     );
   }
 
-  /** The unit card, the army and the group bar. */
   #publish(): void {
-    const {mirror} = this.#init;
-    const selected = selectedUnits();
-    this.#publishCard(selected);
-    this.#publishArmy();
-
-    const building = selectedBuilding()?.id ?? -1;
-    const chips = this.#groups.list().map(({digit, group}) => {
-      if ('units' in group) {
-        const set = new Set(group.units);
-        return {
-          digit,
-          count: group.units.length,
-          building: null,
-          current:
-            selected.length === set.size && selected.every(id => set.has(id)),
-        };
-      }
-      return {
-        digit,
-        count: 0,
-        building: (mirror.buildings.get(group.building)?.type ??
-          null) as BuildingTypeId | null,
-        current: building === group.building,
-      };
-    });
-    setGroupChips(old => (same(old, chips) ? old : chips));
-  }
-
-  #publishCard(selected: readonly EntityId[]): void {
-    const {latest} = this.#init.units;
-    const byKind = new Map<UnitTypeId, UnitSummary>();
-    const faces: UnitFace[] = [];
-    const showFaces = selected.length > 1 && selected.length <= MOST_FACES;
-    for (const id of selected) {
-      const i = this.#unitRow(id);
-      if (i === undefined) continue;
-      const kind = this.#kindOf(id)!;
-      const row = byKind.get(kind) ?? {
-        kind,
-        count: 0,
-        health01: 0,
-        active: 0,
-        ready: 0,
-        ammo: 0,
-      };
-      const health01 = auxByte(latest, i, 'hpPct') / 255;
-      const flags = auxByte(latest, i, 'flags');
-      const ammo = auxByte(latest, i, 'ammo');
-      row.count++;
-      // A sum until every one is in.
-      row.health01 += health01;
-      row.active += flags & FLAG_ABILITY ? 1 : 0;
-      const spent = unitDef(kind).ability === Ability.volley && ammo === 0;
-      row.ready += flags & FLAG_COOLING || spent ? 0 : 1;
-      row.ammo += ammo;
-      byKind.set(kind, row);
-      if (showFaces) {
-        faces.push({id, kind, health01, rank: auxByte(latest, i, 'rank')});
-      }
-    }
-    const summary = [...byKind.values()]
-      .sort((a, b) => a.kind - b.kind)
-      .map(row => ({...row, health01: row.health01 / row.count}));
-    setUnitSummary(old => (same(old, summary) ? old : summary));
-    faces.sort((a, b) => a.kind - b.kind || a.id - b.id);
-    setUnitFaces(old => (same(old, faces) ? old : faces));
-  }
-
-  /** The watching seat's soldiers by type and rank. */
-  #publishArmy(): void {
-    const {mirror, units} = this.#init;
-    const {latest} = units;
-    const rows = new Map<UnitTypeId, ArmyRow>();
-    for (let i = 0; i < latest.count; i++) {
-      const id = latest.ids[i]!;
-      if (!this.#isOwn(id)) continue;
-      const kind = this.#kindOf(id)!;
-      const def = unitDef(kind);
-      if (!def.soldier) continue;
-      let row = rows.get(kind);
-      if (!row) {
-        row = {kind, ranks: Array.from({length: def.maxRank + 1}, () => 0)};
-        rows.set(kind, row);
-      }
-      row.ranks[Math.min(auxByte(latest, i, 'rank'), def.maxRank)]!++;
-    }
-    let inside = 0;
-    let away = 0;
-    for (const b of mirror.buildings.values()) {
-      if (b.owner !== myPlayerId()) continue;
-      inside += b.garrison;
-      away += b.away;
-    }
-    const next = {
-      rows: [...rows.values()].sort((a, b) => a.kind - b.kind),
-      inside,
-      away,
-    };
-    setArmy(old => (same(old, next) ? old : next));
+    publishSquad(this.#units, this.#init.mirror.buildings, this.#groups);
   }
 
   #ghost(): void {
@@ -1314,11 +1009,11 @@ export class Controls {
       }
       if (mode !== null) this.arm(null);
       else if (placing() !== null) setPlacing(null);
-      else if (this.#movable()) {
+      else if (this.#area.movable()) {
         this.#dropMove();
         capturePointer(this.#init.canvas, e);
-        const b = this.#movable()!;
-        this.#startMoving(b.id, 2, {dx: 0, dy: 0}, e.clientX, e.clientY);
+        const {id} = this.#area.movable()!;
+        this.#moveArea(2, {id, dx: 0, dy: 0}, e);
       } else {
         const aim = this.#aimAt(e.clientX, e.clientY);
         if (!aim) return;
@@ -1348,14 +1043,14 @@ export class Controls {
       return;
     }
     // A second button during a move is nothing.
-    if (this.#moving) return;
+    if (this.#area.moving) return;
     capturePointer(this.#init.canvas, e);
     // A finger's drag is the camera's, unless the band was armed for it.
     const finger = e.pointerType === 'touch';
     this.#press = {x: e.clientX, y: e.clientY, band: !finger || bandArm()};
     this.#claimDrag();
-    const grip = finger ? null : this.#ringAt(e.clientX, e.clientY);
-    this.#onRing = grip && {id: this.#movable()!.id, ...grip};
+    const grip = finger ? null : this.#area.ringAt(e.clientX, e.clientY);
+    this.#onRing = grip && {id: this.#area.movable()!.id, ...grip};
   }
 
   #move(e: PointerEvent): void {
@@ -1365,10 +1060,10 @@ export class Controls {
       this.#turn(e);
       return;
     }
-    if (this.#moving) return;
+    if (this.#area.moving) return;
     this.#overRing =
       !this.#press && this.#hovering
-        ? this.#ringAt(e.clientX, e.clientY) !== null
+        ? this.#area.ringAt(e.clientX, e.clientY) !== null
         : false;
     const ring = this.#onRing;
     if (ring && this.#press) {
@@ -1377,7 +1072,7 @@ export class Controls {
       this.#onRing = null;
       this.#endBand();
       this.#lastClick = null;
-      this.#startMoving(ring.id, 0, ring, e.clientX, e.clientY);
+      this.#moveArea(0, ring, e);
       return;
     }
     if (!this.#press?.band) return;
@@ -1397,6 +1092,16 @@ export class Controls {
     this.#claimDrag();
   }
 
+  #moveArea(button: 0 | 2, grip: Grip, e: PointerEvent): void {
+    this.#pointer = {x: e.clientX, y: e.clientY};
+    this.#area.start(button, grip, this.#pointer);
+  }
+
+  #dropMove(): void {
+    this.#onRing = null;
+    this.#area.drop();
+  }
+
   /** The gesture was taken away: nothing it was building up happens. */
   #abort(): void {
     this.#dropMove();
@@ -1409,8 +1114,9 @@ export class Controls {
   }
 
   #up(e: PointerEvent): void {
-    if (this.#moving && e.button === this.#moving.button) {
-      this.#putArea(e.clientX, e.clientY);
+    if (this.#area.moving?.button === e.button) {
+      this.#pointer = {x: e.clientX, y: e.clientY};
+      this.#area.put(this.#pointer);
       return;
     }
     if (e.button !== 0) return;
@@ -1450,7 +1156,7 @@ export class Controls {
       this.#lastTap = null;
       const caught = this.#init.view
         .unitsInRect(press.x, press.y, e.clientX, e.clientY)
-        .filter(id => this.#isOwn(id));
+        .filter(id => this.#units.isOwn(id));
       this.#select(combine(selectedUnits(), caught, e.shiftKey, false), -1);
       return;
     }
@@ -1459,7 +1165,7 @@ export class Controls {
       return;
     }
     const at = this.#init.view.pick(e.clientX, e.clientY);
-    if (at && at.unitId >= 0 && this.#isOwn(at.unitId)) {
+    if (at && at.unitId >= 0 && this.#units.isOwn(at.unitId)) {
       this.#pickOwn(
         at.unitId,
         e.clientX,
@@ -1498,10 +1204,12 @@ export class Controls {
       this.#select(combine(selectedUnits(), [id], shift, true), -1);
       return;
     }
-    const kind = this.#kindOf(id);
+    const kind = this.#units.kindOf(id);
     const alike = this.#init.view
       .unitsInRect(0, 0, window.innerWidth, window.innerHeight)
-      .filter(other => this.#isOwn(other) && this.#kindOf(other) === kind);
+      .filter(
+        other => this.#units.isOwn(other) && this.#units.kindOf(other) === kind,
+      );
     // The one clicked comes along even if its middle is just off the screen.
     this.#select(combine(selectedUnits(), [...alike, id], shift, false), -1);
   }
@@ -1512,7 +1220,7 @@ export class Controls {
     const {view, mirror} = this.#init;
     const at = view.pick(px, py);
     if (!at) return;
-    if (at.unitId >= 0 && this.#isOwn(at.unitId)) {
+    if (at.unitId >= 0 && this.#units.isOwn(at.unitId)) {
       this.#lastTap = null;
       this.#pickOwn(at.unitId, px, py, DOUBLE_TAP_PX, false);
       return;
@@ -1669,10 +1377,6 @@ function dragAngle(type: BuildingTypeId, dx: number, dy: number): number {
   const quarter = Math.round(angle / QUARTER_STEPS) * QUARTER_STEPS;
   const near = !turnsFreely(type) || Math.abs(angle - quarter) <= QUARTER_SNAP;
   return near ? quarter % ANGLE_STEPS : angle;
-}
-
-function same(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 function inDialog(target: EventTarget | null): boolean {

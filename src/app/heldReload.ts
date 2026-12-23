@@ -3,7 +3,7 @@
  * one of those is on the page, it waits until the router moves to a
  * screen that holds nothing a reload would lose, and reloads instead of
  * showing it. The sync asks for one when it finds the player signed out
- * (net/sync.ts): the page then reloads as the guest.
+ * (account/sync.ts): the page then reloads as the guest.
  */
 
 /** Whether the screen `key` names (see screenKey in main.ts) holds what a

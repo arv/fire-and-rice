@@ -22,7 +22,6 @@
  */
 import type {CommandOf} from '../commands.ts';
 import {buildingDef} from '../defs/buildings.ts';
-import {PRODUCTIVITY_WINDOW_TICKS} from '../defs/economy.ts';
 import {
   addGoods,
   goodCount,
@@ -85,6 +84,7 @@ import type {Need} from './peopleNeeds.ts';
 import {cargoSlice} from './shippingState.ts';
 import {workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
+import {reportWork, standing, WORKING, type Work} from './work.ts';
 
 /** By market: the good being sold. It is out of the building's inputs. */
 const sellingSlice = defineSlice(
@@ -528,24 +528,9 @@ function sell(
   player.priceCut[good] = 1 - (1 - cut) * (1 - PRICE_DROP_PER_SALE);
 }
 
-interface Trade {
-  status: Building['status'];
-  missing: Building['missing'];
-  worked: boolean;
-}
-
-function standing(
-  status: Building['status'],
-  missing: Building['missing'] = NO_GOOD,
-): Trade {
-  return {status, missing, worked: false};
-}
-
-const WORKING: Trade = {status: Status.ok, missing: NO_GOOD, worked: true};
-
 /** Take up the next trade, if there is one, and start its clock. Otherwise
  * say what holds the stall. */
-function takeUp(world: World, b: Building): Trade | undefined {
+function takeUp(world: World, b: Building): Work | undefined {
   // Coin and purchases wait at the door like any product, and stop the
   // stall.
   if (isDoorFull(b)) return standing(Status.outputFull);
@@ -575,7 +560,7 @@ function trade(
   merchant: Unit,
   ticks: (base: number) => number,
   townBonus: () => number,
-): Trade {
+): Work {
   const selling = getSlice(world, sellingSlice);
   const busy = (): boolean =>
     selling.has(b.id) ||
@@ -605,8 +590,8 @@ function trade(
 
 /** A castle town's coin, stacked at its door as a market's is. Shrines and
  * temples do not hurry it: it is a rate, not a cycle of work (guess). */
-function earn(world: World, b: Building, merchant: Unit): Trade {
-  if (totalGoods(b.outputs) >= buildingDef(b.type).outputCap) {
+function earn(world: World, b: Building, merchant: Unit): Work {
+  if (isDoorFull(b)) {
     merchant.action = Action.idle;
     return standing(Status.outputFull);
   }
@@ -665,10 +650,7 @@ function tickMarkets(world: World): void {
           base => pacedTicks(world, b, auras, base),
           () => townSaleBonus(b, towns),
         );
-    b.status = now.status;
-    b.missing = now.missing;
-    // Production has already let the average fall for this tick.
-    if (now.worked) b.productivity += 1 / PRODUCTIVITY_WINDOW_TICKS;
+    reportWork(b, now);
   }
 }
 

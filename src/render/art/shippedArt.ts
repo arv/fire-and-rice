@@ -6,7 +6,7 @@
  * This is in the page's first script, so that the download starts with the
  * page and not after the match's code; it must stay small.
  */
-import {claimBuildArt, pruneKeptArt} from '../../app/artCache.ts';
+import {claimBuildArt, pruneKeptArt} from '../../platform/artCache.ts';
 import type {ArtMessage} from './artWorker.ts';
 
 type Part = 'pack' | 'low' | 'rest' | 'atlas';

@@ -1,7 +1,11 @@
 /** The player's sound settings, remembered in this browser, and for a
- * signed-in player in their account (net/sync.ts). */
+ * signed-in player in their account (account/sync.ts). */
 import {createSignal} from 'solid-js';
-import {onSettingPulled, readSetting, writeSetting} from '../net/syncStore.ts';
+import {
+  onSettingPulled,
+  readSetting,
+  writeSetting,
+} from '../account/syncStore.ts';
 import {SETTING_KEYS} from '../protocol/sync.ts';
 
 export interface AudioSettings {

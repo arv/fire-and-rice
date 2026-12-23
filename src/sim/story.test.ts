@@ -21,6 +21,7 @@ import {
   nextMissionId,
   parseMissionId,
   type MissionDef,
+  missionConfig,
 } from './defs/missions.ts';
 import {minutes, seconds} from './defs/time.ts';
 import {unitDef} from './defs/units.ts';
@@ -54,10 +55,7 @@ const CHAPTERS = campaignMissions('crow');
 
 function boot(def: MissionDef): Promise<World> {
   return createWorldAsync({
-    seed: def.seed,
-    players: def.players.map(p => ({...p})),
-    mission: MISSION_DEFS.indexOf(def),
-    ...(def.conquestOnly ? {conquestOnly: true} : {}),
+    ...missionConfig(MISSION_DEFS.indexOf(def)),
     adminEnabled: false,
   });
 }

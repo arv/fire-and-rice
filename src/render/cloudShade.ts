@@ -18,7 +18,7 @@
  * its test holds it to.
  */
 import * as THREE from 'three';
-import {hash2} from '../shared/math.ts';
+import {hash2, latticeNoise} from '../shared/math.ts';
 
 /** The picture's side, in texels. It tiles. */
 const SIDE = 128;
@@ -39,28 +39,10 @@ export const CLOUD_DEPTH = 0.42;
 /** Tileable value noise with a few octaves, 0..1. */
 function cloudPicture(): Uint8Array {
   const out = new Uint8Array(SIDE * SIDE);
-  const octave = (
-    x: number,
-    y: number,
-    cells: number,
-    seed: number,
-  ): number => {
-    const fx = (x / SIDE) * cells;
-    const fy = (y / SIDE) * cells;
-    const x0 = Math.floor(fx);
-    const y0 = Math.floor(fy);
-    const tx = fx - x0;
-    const ty = fy - y0;
-    const sx = tx * tx * (3 - 2 * tx);
-    const sy = ty * ty * (3 - 2 * ty);
-    const h = (cx: number, cy: number): number =>
-      hash2(seed + (cx % cells) * 149, seed * 7 + (cy % cells) * 331);
-    const a = h(x0, y0);
-    const b = h(x0 + 1, y0);
-    const c = h(x0, y0 + 1);
-    const d = h(x0 + 1, y0 + 1);
-    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
-  };
+  const octave = (x: number, y: number, cells: number, seed: number): number =>
+    latticeNoise((x / SIDE) * cells, (y / SIDE) * cells, (cx, cy) =>
+      hash2(seed + (cx % cells) * 149, seed * 7 + (cy % cells) * 331),
+    );
   for (let y = 0; y < SIDE; y++) {
     for (let x = 0; x < SIDE; x++) {
       const v =

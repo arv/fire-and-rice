@@ -8,6 +8,7 @@
  * Drawn as a string, not as components: every piece moves every frame while
  * the fan opens, and one assignment is the cheapest way to say so.
  */
+import {clamp, lerp} from '../../shared/math';
 import {splitAtKey} from '../splitAtKey';
 import {outline} from './outline';
 import {
@@ -33,11 +34,9 @@ import {
   bladeSlots,
   bladeWithHead,
   catSlot,
-  clamp,
   easeOpen,
   easeShut,
   head,
-  lerp,
   litGaps,
   segment,
   type Glide,

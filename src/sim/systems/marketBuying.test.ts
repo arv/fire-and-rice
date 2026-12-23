@@ -33,12 +33,12 @@ import {deserializeWorld, serializeWorld} from '../save.ts';
 import {run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {placeBuilding, type Building, type World} from '../world.ts';
-import {flowSlice} from './history.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
 import {buyOrdersOf, buyView, priceRiseOf, priceRiseSlice} from './market.ts';
 import {stopWalking} from './movement.ts';
 import {leaveTrade} from './staffing.ts';
 import {getSlice} from './system.ts';
+import {flowSlice} from './tallies.ts';
 
 const MINUTE = 20 * 60;
 

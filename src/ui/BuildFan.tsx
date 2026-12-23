@@ -4,7 +4,7 @@
  * buildings, and a building under the pointer grows a head that says what
  * it does, costs and needs. A mission shows only its own buildings; a
  * category it leaves empty is unlit and does not open. The letter in gold
- * in a building's name is its key in the build chord (input/buildKeys.ts),
+ * in a building's name is its key in the build chord (ui/buildKeys.ts),
  * and the head spells the whole chord.
  *
  * A mouse lights a blade at once and brings its head out when it rests
@@ -25,12 +25,13 @@ import {
   untrack,
   type JSX,
 } from 'solid-js';
-import {BUILD_TABS, buildKey, buildShortcut} from '../input/buildKeys';
+import {clamp} from '../shared/math';
 import type {BuildingDef} from '../sim/defs/buildings';
 import {goodEntries} from '../sim/defs/goods';
 import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import * as G from '../sim/ids/goodIdEnum.ts';
 import type {BuildMenuTab, BuildingTypeId} from '../sim/ids/types';
+import {BUILD_TABS, buildKey, buildShortcut} from './buildKeys';
 import {
   buildingLock,
   footprintWords,
@@ -51,7 +52,6 @@ import {
   NO_GLIDE,
   bladeSlots,
   catSlot,
-  clamp,
   fanScale,
   hit,
   near,

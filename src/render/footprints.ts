@@ -29,7 +29,7 @@
  */
 import * as THREE from 'three';
 import {tileIdx, tileX, tileY} from '../shared/grid.ts';
-import {hash2} from '../shared/math.ts';
+import {hash2, smoothstep} from '../shared/math.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import type {Fog} from './fog.ts';
@@ -309,10 +309,6 @@ export function printTexture(): THREE.DataTexture {
     const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
     return round - outside - Math.min(Math.max(qx, qy), 0);
   };
-  const smooth = (a: number, b: number, v: number): number => {
-    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
   const pad = (x: number, y: number, cx: number, cy: number, r: number) =>
     Math.max(0, 1 - Math.hypot(x - cx, y - cy) / r) ** 1.5;
   for (let y = 0; y < TEX_H; y++) {
@@ -326,8 +322,8 @@ export function printTexture(): THREE.DataTexture {
         const waist = 1 - 0.12 * Math.exp(-(((py - 38) / 9) ** 2));
         const inner = px < 16 ? 0.97 : 1;
         const sole = box(px, py, 16, 34, 9.6 * waist * inner, 24, 8.5);
-        const inside = smooth(-0.5, 2.2, sole);
-        const weave = 0.08 * Math.sin(py * 1.9) * smooth(1, 3, sole);
+        const inside = smoothstep(-0.5, 2.2, sole);
+        const weave = 0.08 * Math.sin(py * 1.9) * smoothstep(1, 3, sole);
         const heel = pad(px, py, 16, 50, 7.5);
         const ball = pad(px, py, 14.5, 22, 8);
         // Toes past the front of the sole: the big one at the inner edge.
@@ -338,22 +334,23 @@ export function printTexture(): THREE.DataTexture {
         const dent = inside * (0.5 + weave + heel * 0.35 + ball * 0.25);
         // Earth pushed up round the sole, most where the toes push off.
         const lip =
-          smooth(-4.5, -0.5, sole) *
+          smoothstep(-4.5, -0.5, sole) *
           (1 - inside) *
-          (0.16 + 0.14 * smooth(30, 10, py));
+          (0.16 + 0.14 * smoothstep(30, 10, py));
         h = lip - Math.max(dent, toes * 0.55);
       } else {
         // A horse's straw shoe, round with a flat heel, deepest at the toe.
         const hx = px - half;
         const shoe = box(hx, py, 16, 33, 13, 12, 9.5);
-        const inside = smooth(-0.5, 2.5, shoe);
-        const toe = smooth(44, 22, py);
-        const weave = 0.08 * Math.sin(hx * 1.7 + py * 0.6) * smooth(1, 3, shoe);
+        const inside = smoothstep(-0.5, 2.5, shoe);
+        const toe = smoothstep(44, 22, py);
+        const weave =
+          0.08 * Math.sin(hx * 1.7 + py * 0.6) * smoothstep(1, 3, shoe);
         const dent = inside * (0.55 + toe * 0.35 + weave);
         const lip =
-          smooth(-5, -0.5, shoe) *
+          smoothstep(-5, -0.5, shoe) *
           (1 - inside) *
-          (0.15 + 0.15 * smooth(30, 18, py));
+          (0.15 + 0.15 * smoothstep(30, 18, py));
         h = lip - dent;
       }
       height[y * TEX_W + x] = h;
@@ -680,10 +677,10 @@ export class Footprints {
     // trodden snow and mud take them, if not every one.
     const cover = ribbonCover(map, px, pz);
     const soft = Math.max(
-      smooth(0.25, 0.6, this.#uSnow.value),
-      smooth(0.1, 0.6, this.#uWet.value),
+      smoothstep(0.25, 0.6, this.#uSnow.value),
+      smoothstep(0.1, 0.6, this.#uWet.value),
     );
-    const onTrail = smooth(0.05, 0.45, cover);
+    const onTrail = smoothstep(0.05, 0.45, cover);
     const strength = 1 - onTrail * (1 - soft);
     if (strength < 0.04) return;
     if (
@@ -697,7 +694,7 @@ export class Footprints {
     const earth = Math.max(
       onTrail,
       TERRAIN_BARE[map.terrain[idx]!] ?? 0,
-      smooth(0.3, 0.7, soilShare(map, px, pz)),
+      smoothstep(0.3, 0.7, soilShare(map, px, pz)),
     );
 
     const slot = this.#cursor;
@@ -749,9 +746,4 @@ export class Footprints {
     material.dispose();
     this.mesh.dispose();
   }
-}
-
-function smooth(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }

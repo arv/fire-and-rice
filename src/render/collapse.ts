@@ -10,6 +10,7 @@
  * is rougher: it shakes harder, leans further and drops lower on the way, and
  * its cloud is darker. The difference is meant to be felt, not announced.
  */
+import {ease} from '../shared/math.ts';
 
 export type CollapseStyle = 'orderly' | 'rough';
 
@@ -93,8 +94,6 @@ export interface CollapsePose {
   done: boolean;
 }
 
-const smooth = (t: number): number => t * t * (3 - 2 * t);
-
 /** One building's own numbers, 0..1, from its seed. */
 function unit(seed: number, salt: number): number {
   let h =
@@ -120,10 +119,10 @@ export function collapsePose(
   const sink = t >= 1 ? 1 : u * u;
   // The shake builds through the shudder and is gone as the drop takes over.
   const rise = Math.min(1, t / SHUDDER);
-  const fade = 1 - smooth(Math.min(1, Math.max(0, (t - SHUDDER) / 0.5)));
+  const fade = 1 - ease(Math.min(1, Math.max(0, (t - SHUDDER) / 0.5)));
   const amount = t >= 1 ? 0 : manner.shake * rise * fade;
   const phase = seconds * 58;
-  const lean = smooth(Math.min(1, Math.max(0, (t - 0.08) / 0.92)));
+  const lean = ease(Math.min(1, Math.max(0, (t - 0.08) / 0.92)));
   const angle = unit(seed, 1) * Math.PI * 2;
   const heel = manner.tilt * (0.55 + 0.45 * unit(seed, 2));
   out.sink = sink;

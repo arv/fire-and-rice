@@ -25,7 +25,7 @@
  */
 import * as THREE from 'three';
 import {hash2} from '../../shared/math.ts';
-import {BANKS, COLD, LIGHTS, flicker} from '../fireGlow.ts';
+import {FireLevels, flicker} from '../fireLevels.ts';
 import type {Fog} from '../fog.ts';
 import {HASH} from './smoke.ts';
 
@@ -50,15 +50,9 @@ const MOST_TONGUES = 40;
 const MOST_SPARKS = 8;
 const SLOTS = 1 + MOST_TONGUES + MOST_SPARKS;
 const FIRE_VECS = 4;
-const LONGEST_STEP = 0.1;
 /** The share of a fire's light drawn over the smoke, not under it: all that
  * shows of it through a puff that hides everything behind. */
 const THROUGH = 0.3;
-
-interface Fire {
-  level: number;
-  frame: number;
-}
 
 export class ForgeFire {
   readonly mesh: THREE.Mesh;
@@ -67,12 +61,8 @@ export class ForgeFire {
     uTime: {value: number};
     uPixels: {value: number};
   };
-  #fires = new Map<number, Fire>();
+  #levels = new FireLevels();
   #count = 0;
-  #frame = 0;
-  #seconds = 0;
-  #step = 0;
-  #last: number | null = null;
   #view: THREE.Frustum | null = null;
   #sphere = new THREE.Sphere();
   #size = new THREE.Vector2();
@@ -156,14 +146,8 @@ export class ForgeFire {
   /** Start a frame on the game's clock; fires outside `view` are not
    * drawn. */
   begin(nowMs: number, view: THREE.Frustum | null): void {
-    this.#step =
-      this.#last === null
-        ? 0
-        : Math.max(0, Math.min(LONGEST_STEP, (nowMs - this.#last) / 1000));
-    this.#last = nowMs;
-    this.#seconds = nowMs / 1000;
+    this.#levels.begin(nowMs);
     this.#view = view;
-    this.#frame++;
     this.#count = 0;
   }
 
@@ -180,19 +164,8 @@ export class ForgeFire {
     lit: boolean,
     bellows: number,
   ): void {
-    let fire = this.#fires.get(id);
-    if (!fire) {
-      if (!lit) return;
-      fire = {level: 0, frame: this.#frame};
-      this.#fires.set(id, fire);
-    }
-    fire.frame = this.#frame;
-    const rate = lit ? LIGHTS : BANKS;
-    fire.level += ((lit ? 1 : 0) - fire.level) * Math.min(1, this.#step * rate);
-    if (!lit && fire.level < COLD) {
-      this.#fires.delete(id);
-      return;
-    }
+    const level = this.#levels.burn(id, lit);
+    if (level === null) return;
     if (this.#count >= MOST) return;
     if (this.#view) {
       this.#sphere.center.set(at.x, at.y + hearth.flame / 2, at.z);
@@ -204,7 +177,7 @@ export class ForgeFire {
         at.x,
         at.y,
         at.z,
-        fire.level,
+        level,
         hearth.long,
         hearth.wide,
         hearth.flame,
@@ -214,7 +187,7 @@ export class ForgeFire {
         Math.min(MOST_TONGUES, hearth.tongues),
         Math.min(MOST_SPARKS, hearth.sparks),
         // The flicker of the light it casts, on its bed.
-        fire.level * flicker(this.#seconds, id),
+        level * flicker(this.#levels.seconds, id),
         0,
         0,
         0,
@@ -225,10 +198,8 @@ export class ForgeFire {
   }
 
   end(): void {
-    for (const [id, fire] of this.#fires) {
-      if (fire.frame !== this.#frame) this.#fires.delete(id);
-    }
-    this.#u.uTime.value = this.#seconds % 3600;
+    this.#levels.end();
+    this.#u.uTime.value = this.#levels.seconds % 3600;
     (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount =
       this.#count * SLOTS;
     this.mesh.visible = this.#count > 0;

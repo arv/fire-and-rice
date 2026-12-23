@@ -4,7 +4,7 @@
  * follows the skeleton, and tubes laid round a body.
  */
 import * as THREE from 'three';
-import {Painting, random, rgb} from '../paint/paintKit.ts';
+import {Painting, random, rgb} from '../../../src/render/paintKit.ts';
 import {surfaceMaterial} from './surfaces.ts';
 
 /** How much of each bone a vertex follows: pairs of a bone's index and a

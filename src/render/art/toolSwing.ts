@@ -246,7 +246,10 @@ const vector = (v: Triple): THREE.Vector3 => new THREE.Vector3(...v);
 
 /** The turn that stands for two directions: `first` exactly, and `second`
  * as near as a right angle to it allows. */
-function facing(first: THREE.Vector3, second: THREE.Vector3): THREE.Quaternion {
+export function turnFacing(
+  first: THREE.Vector3,
+  second: THREE.Vector3,
+): THREE.Quaternion {
   const x = first.clone().normalize();
   const y = second.clone().addScaledVector(x, -second.dot(x)).normalize();
   return new THREE.Quaternion().setFromRotationMatrix(
@@ -279,8 +282,8 @@ export function takeHold(
   for (let pass = 0; pass < 4; pass++) {
     const fingers = spot.clone().sub(rig.where(arm));
     const now = fistAxes(rig.root, side);
-    const wanted = facing(shaft, fingers).multiply(
-      facing(now.across, now.along).invert(),
+    const wanted = turnFacing(shaft, fingers).multiply(
+      turnFacing(now.across, now.along).invert(),
     );
     rig.orient(hand, wanted.multiply(rig.quaternion(hand)));
     const offset = fistCentre(rig.root, side).sub(rig.where(hand));
@@ -306,8 +309,8 @@ export function placement(
   const {shape} = tool;
   return {
     at,
-    turned: facing(vector(toHead), vector(edge)).multiply(
-      facing(vector(shape.toHead), vector(shape.edge)).invert(),
+    turned: turnFacing(vector(toHead), vector(edge)).multiply(
+      turnFacing(vector(shape.toHead), vector(shape.edge)).invert(),
     ),
   };
 }
@@ -539,4 +542,31 @@ export function strokePlacement(
     up,
   ).turned;
   return {at: fist, turned};
+}
+
+/** One blow of the hammer in the right hand: `up` of the way from its face
+ * on `work` to raised beside the ear, clear of the face. */
+export function hammerAt(
+  rig: Rig,
+  tool: HeldTool,
+  work: THREE.Vector3,
+  up: number,
+): void {
+  if (!tool.shape.head) return;
+  const shoulder = rig.where('upperarm_r');
+  const down = placement(
+    tool,
+    new THREE.Vector3(),
+    [0.2, -0.45, 0.87],
+    [0, -1, -0.5],
+  );
+  // The hand goes where that puts the face on the work.
+  down.at = work.clone().sub(spotOn(rig, tool, down, tool.shape.head));
+  const raised = placement(
+    tool,
+    shoulder.add(new THREE.Vector3(-0.19, 0.05, 0.12)),
+    [-0.3, 0.86, -0.4],
+    [0, 0.4, 0.9],
+  );
+  wield(rig, tool, between(down, raised, up), false);
 }

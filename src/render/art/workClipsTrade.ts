@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type {Mover} from './clips.ts';
 import {
+  bendOver,
   fromChest,
   handTo,
   mix,
@@ -71,12 +72,6 @@ export function before(
     z: Math.round((spot[1] - Math.cos(a) * reach) * 1000) / 1000,
     face,
   };
-}
-
-function bendOver(rig: Rig, back: number, headUp = back * 0.45): void {
-  rig.turn('spine_01', 'x', back * 0.65);
-  rig.turn('spine_02', 'x', back * 0.35);
-  rig.turn('neck_01', 'x', -headUp);
 }
 
 const triple = (v: THREE.Vector3): Triple => [v.x, v.y, v.z];

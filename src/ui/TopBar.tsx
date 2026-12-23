@@ -6,6 +6,7 @@
  * slate of their own, then the paces and Menu as icons on another.
  */
 import {For, Show, createMemo, createUniqueId, type JSX} from 'solid-js';
+import {fpsShown} from '../account/viewSettings.ts';
 import {
   SEASON_NAMES,
   seasonAt,
@@ -53,7 +54,6 @@ import {
   TYPHOON_WORDS,
 } from './tooltipText';
 import {varietyLabel, varietyLines} from './varietyView';
-import {fpsShown} from './viewSettings.ts';
 
 const SEASON_GLYPHS: readonly GlyphName[] = [
   'spring',

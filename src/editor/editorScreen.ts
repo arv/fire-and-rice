@@ -3,12 +3,10 @@
  * no sim: paint, move starts, undo, check, save and play-test.
  */
 import {createEffect, createRoot} from 'solid-js';
-import {artFailed} from '../app/fatalScreen';
-import {hideLoading, showLoading} from '../app/loadingScreen';
-import {goto} from '../app/router';
-import type {Screen} from '../app/screen';
-import {stashSet} from '../app/stash';
-import {LOAD_PENDING} from '../net/activeAccount';
+import {LOAD_PENDING} from '../account/activeAccount';
+import {goto} from '../platform/router';
+import type {Screen} from '../platform/screen';
+import {stashSet} from '../platform/stash';
 import type {BuildingSnap} from '../protocol/messages';
 import {SAB_BYTES, SabReader} from '../protocol/sabLayout';
 import {previewBuilding} from '../protocol/snapshot';
@@ -19,6 +17,8 @@ import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import type {StartSpot} from '../sim/map';
 import {serializeWorld} from '../sim/save';
+import {artFailed} from '../ui/fatalScreen';
+import {hideLoading, showLoading} from '../ui/loadingScreen';
 import {analyse, siteTiles, sitesFor, type SiteKind} from './analysis';
 import {applyStroke, levelTarget} from './brush';
 import {

@@ -6,8 +6,7 @@
 import * as THREE from 'three';
 import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import type {BuildingSnap, MapSnapshot} from '../../protocol/messages.ts';
-import {inBounds, tileIdx} from '../../shared/grid.ts';
-import {forEachKeptTile} from '../../sim/footprint.ts';
+import {tileIdx} from '../../shared/grid.ts';
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import type {Bridge} from '../bridge.ts';
 import {fogged, type Fog} from '../fog.ts';
@@ -46,6 +45,7 @@ import {
 } from './seasonShader.ts';
 import {FISH, RIPPLE, Shoal} from './shoal.ts';
 import {Smoke} from './smoke.ts';
+import {StaleChunks} from './staleChunks.ts';
 import {Water} from './water.ts';
 
 /** How long a felled tree's stump is shown. The sim keeps no stumps: the
@@ -99,7 +99,6 @@ export class LandscapeLayer {
    * takes, so that compiling `group` compiles that too. */
   #probe: THREE.Mesh;
   #materials: THREE.Material[];
-  #kept = new Set<number>();
   /** The map as the chunks were last filled from it. */
   #nodes: Uint8Array;
   #heights: Float32Array;
@@ -109,7 +108,7 @@ export class LandscapeLayer {
   /** By chunk: the tiles with a sulfur vent. */
   #vents: number[][];
   /** Chunks to fill again before they are drawn. */
-  #stale = new Set<number>();
+  #stale: StaleChunks;
   #tick = 0;
   /** Whether anything is shedding at this moment of the year. */
   #sheds = true;
@@ -247,11 +246,11 @@ export class LandscapeLayer {
     );
     this.#nodes = map.node.slice();
     this.#heights = map.height.slice();
-    this.#kept = keptTiles(map.size, buildings);
+    // What lies on a tile can depend on others up to two away (treeRoom).
+    this.#stale = new StaleChunks(this.#chunked, map.size, 2, buildings);
     for (let i = 0; i < map.node.length; i++) {
       if (map.node[i] === Node.sapling) this.#sow(i, null);
     }
-    for (let i = 0; i < this.#vents.length; i++) this.#stale.add(i);
     this.setTime(tick);
   }
 
@@ -266,10 +265,7 @@ export class LandscapeLayer {
     nowMs: number | null,
   ): void {
     const map = this.#map;
-    const kept = keptTiles(map.size, buildings);
-    for (const i of kept) if (!this.#kept.has(i)) this.#touch(i);
-    for (const i of this.#kept) if (!kept.has(i)) this.#touch(i);
-    this.#kept = kept;
+    this.#stale.setBuildings(buildings);
     const count = tiles?.length ?? map.node.length;
     let moved = false;
     for (let n = 0; n < count; n++) {
@@ -289,7 +285,7 @@ export class LandscapeLayer {
       else if (!tiles || nowMs === null) this.#sow(i, null);
       else if (was !== Node.sapling) this.#sow(i, this.#tick);
       if (node !== Node.none || !tiles) this.#stumps.delete(i);
-      this.#touch(i);
+      this.#stale.addRound(i);
     }
     this.falling.touch();
     if (moved) this.water.sound();
@@ -298,16 +294,16 @@ export class LandscapeLayer {
   /** The bridges over the rivers' fords (bridge.ts), now. */
   setBridges(bridges: readonly Bridge[]): void {
     for (const list of [this.#bridges, bridges]) {
-      for (const b of list) this.#stale.add(this.#chunkAt(b.x, b.z));
+      for (const b of list) this.#stale.add(this.#tileAt(b.x, b.z));
     }
     this.#bridges = bridges;
   }
 
-  #chunkAt(x: number, z: number): number {
+  #tileAt(x: number, z: number): number {
     const {size} = this.#map;
     const tx = Math.min(size - 1, Math.max(0, Math.floor(x)));
     const tz = Math.min(size - 1, Math.max(0, Math.floor(z)));
-    return this.#chunked.chunkOf(tileIdx(tx, tz, size));
+    return tileIdx(tx, tz, size);
   }
 
   /** The sim's clock, by which saplings grow. */
@@ -322,7 +318,7 @@ export class LandscapeLayer {
       const stage = stageSince(sapling.planted, tick);
       if (stage === sapling.stage) continue;
       sapling.stage = stage;
-      this.#stale.add(this.#chunked.chunkOf(i));
+      this.#stale.add(i);
     }
   }
 
@@ -336,10 +332,9 @@ export class LandscapeLayer {
     for (const [i, since] of this.#stumps) {
       if (nowMs - since < STUMP_MS) continue;
       this.#stumps.delete(i);
-      this.#stale.add(this.#chunked.chunkOf(i));
+      this.#stale.add(i);
     }
-    for (const chunk of this.#stale) this.#fill(chunk);
-    this.#stale.clear();
+    this.#stale.refill(chunk => this.#fill(chunk));
     this.#chunked.show(frustum);
     this.water.frame(nowMs);
     this.#shoal.frame(nowMs);
@@ -372,20 +367,6 @@ export class LandscapeLayer {
     });
   }
 
-  /** A tile's chunk is stale, and those of the tiles round it: what lies on
-   * a tile can depend on others up to two away (treeRoom). */
-  #touch(idx: number): void {
-    const {size} = this.#map;
-    const x = idx % size;
-    const y = (idx / size) | 0;
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        if (!inBounds(x + dx, y + dy, size)) continue;
-        this.#stale.add(this.#chunked.chunkOf(tileIdx(x + dx, y + dy, size)));
-      }
-    }
-  }
-
   #fill(chunk: number): void {
     const map = this.#map;
     const vents = this.#vents[chunk]!;
@@ -404,16 +385,17 @@ export class LandscapeLayer {
         if (node === Node.sulfurVent) vents.push(i);
         continue;
       }
-      if (this.#stumps.has(i) && isOpen(map, i, this.#kept)) {
+      if (this.#stumps.has(i) && isOpen(map, i, this.#stale.kept)) {
         this.#add(chunk, stumpAt(map.size, i));
         continue;
       }
-      for (const placed of scatterAt(map, i, this.#kept)) {
+      for (const placed of scatterAt(map, i, this.#stale.kept)) {
         this.#add(chunk, placed);
       }
     }
     for (const b of this.#bridges) {
-      if (this.#chunkAt(b.x, b.z) === chunk) this.#addBridge(chunk, b);
+      if (this.#chunked.chunkOf(this.#tileAt(b.x, b.z)) === chunk)
+        this.#addBridge(chunk, b);
     }
     this.#chunked.close(chunk);
   }
@@ -495,19 +477,4 @@ export class LandscapeLayer {
       }
     }
   }
-}
-
-/** The tiles in front of the buildings' doors, and along the sides of the
- * turned ones. */
-function keptTiles(
-  size: number,
-  buildings: ReadonlyMap<number, BuildingSnap>,
-): Set<number> {
-  const out = new Set<number>();
-  for (const b of buildings.values()) {
-    forEachKeptTile(b, (x, y) => {
-      if (inBounds(x, y, size)) out.add(tileIdx(x, y, size));
-    });
-  }
-  return out;
 }

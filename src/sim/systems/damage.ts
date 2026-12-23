@@ -26,11 +26,11 @@ import {
   type World,
 } from '../world.ts';
 import {behindStoneWalls, isBraced} from './combatRules.ts';
-import {noteFallen} from './history.ts';
 import {leaveGoods} from './logisticsHeaps.ts';
 import {atRank} from './ranks.ts';
 import {isUnpaid} from './stipendArrears.ts';
 import {defineSlice, getSlice} from './system.ts';
+import {noteFallen} from './tallies.ts';
 
 /** When each seat was last told it was under attack. */
 export const alertsSlice = defineSlice(

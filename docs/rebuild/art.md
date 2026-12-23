@@ -105,7 +105,7 @@ What makes the right-hand side:
 | Warm, strong light: exposure 1.34, hemisphere 1.25, sun `#ffe6bd` at 2.95 | `lib/stage.ts` (`japan`'s numbers) |
 | Painted grass and worn earth, with grass tufts | `paint/ground.ts` (from `japan`), `lib/paintedGround.ts` |
 | Amber thatch that swells and frays, a swept ridge beam, crossed gable timbers | `lib/sweptRoof.ts` |
-| Painted straw, grain and boards on code-built parts | `paint/paintKit.ts`, `paint/surfacePaint.ts` (from `japan`) |
+| Painted straw, grain and boards on code-built parts | `src/render/paintKit.ts`, `paint/surfacePaint.ts` (from `japan`) |
 | Pack pieces and people warmed, grained and darkened at the foot; leaves left alone | `lib/paintOver.ts` |
 | Its own shape: raised house, gable to the front, saw shed, log stack, axe in the block | `recipes/styled.ts` |
 | Bushes, ferns, grass, rocks and a bucket from the pack | `recipes/styled.ts` |

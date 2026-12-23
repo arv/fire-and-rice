@@ -31,6 +31,7 @@ import {
   type Leg,
   type Vec,
 } from '../../../tools/art/lib/horseRig.ts';
+import {smoothstep} from '../../shared/math.ts';
 import type {PosedClip} from '../walker/bakeBones.ts';
 
 export type HorseGaitName = 'Walk' | 'Trot' | 'Gallop';
@@ -461,10 +462,6 @@ export function setPose(skeleton: THREE.Skeleton, pose: HorsePose): void {
 /* ------------------------------------------------------------- the gaits */
 
 const wrap = (x: number): number => x - Math.floor(x);
-const smooth = (from: number, to: number, x: number): number => {
-  const t = clamp((x - from) / (to - from), 0, 1);
-  return t * t * (3 - 2 * t);
-};
 /** A wave `times` a cycle, at its height at `at`. */
 const wave = (t: number, at: number, times = 1): number =>
   Math.cos(TAU * times * (t - at));
@@ -488,7 +485,7 @@ function hoofIn(gait: HorseGait, leg: Leg, t: number): Step {
       pastern: gait.sink * Math.sin(Math.PI * u),
       hoof: 0,
       reach: 0,
-      bears: smooth(0, 0.1, u) * smooth(1, 0.9, u),
+      bears: smoothstep(0, 0.1, u) * smoothstep(1, 0.9, u),
     };
   }
   const u = (q - duty) / (1 - duty);
@@ -505,8 +502,8 @@ function hoofIn(gait: HorseGait, leg: Leg, t: number): Step {
   // Highest early on, as the leg folds, and reaching out before it lands.
   const high = Math.sin(Math.PI * u ** 0.64) ** 1.25;
   const tuck =
-    Math.sin(Math.PI * Math.min(1, u * 1.18) ** 0.62) * smooth(1, 0.86, u);
-  const out = Math.sin(Math.PI * smooth(0.62, 1, u));
+    Math.sin(Math.PI * Math.min(1, u * 1.18) ** 0.62) * smoothstep(1, 0.86, u);
+  const out = Math.sin(Math.PI * smoothstep(0.62, 1, u));
   return {
     ahead,
     // Up off the ground at once and down onto it at once: a hoof that
@@ -612,7 +609,7 @@ function gaitPose(name: HorseGaitName, t: number): HorsePose {
 
 /** Up and down again between `from` and `to`, holding at the top. */
 const during = (t: number, from: number, to: number, ease = 0.05): number =>
-  smooth(from, from + ease, t) * smooth(to, to - ease, t);
+  smoothstep(from, from + ease, t) * smoothstep(to, to - ease, t);
 
 /** A quick flick at `at`, `wide` cycles long: out and back. */
 const flick = (t: number, at: number, wide: number): number => {
@@ -757,7 +754,9 @@ function keyed(
   let before = keys[0]!;
   for (const key of keys) {
     if (t < key[0]) {
-      return before[1] + (key[1] - before[1]) * smooth(before[0], key[0], t);
+      return (
+        before[1] + (key[1] - before[1]) * smoothstep(before[0], key[0], t)
+      );
     }
     before = key;
   }

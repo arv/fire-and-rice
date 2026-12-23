@@ -23,21 +23,23 @@ import {
   type JSX,
 } from 'solid-js';
 import {render} from 'solid-js/web';
-import {BUILD_LABEL} from '../app/buildInfo';
-import {missionUrl, soloUrl} from '../app/gameConfig';
-import {dropNote, importDropped} from '../app/importDrop';
+import {completedMissions} from '../account/campaignProgress';
+import {onFilesChanged} from '../account/fileIndex';
+import {dropNote, importDropped} from '../account/importDrop';
 import {
   cloudReplays,
   deleteCloudReplay,
   deleteReplayFile,
   fetchReplay,
   listReplayFiles,
-} from '../app/replayStore';
-import {backClick, cameFrom, goto, onAddressChange} from '../app/router';
-import {deleteSaveFile, listSaveFiles} from '../app/saveStore';
-import {setUpdateStage} from '../app/serviceWorker';
-import {onFilesChanged} from '../net/fileIndex';
+} from '../account/replayStore';
+import {deleteSaveFile, listSaveFiles} from '../account/saveStore';
+import {fpsShown} from '../account/viewSettings.ts';
 import type {LobbyRequest, LobbyResult} from '../net/lobbyClient';
+import {BUILD_LABEL} from '../platform/buildInfo';
+import {backClick, cameFrom, goto, onAddressChange} from '../platform/router';
+import {setUpdateStage} from '../platform/serviceWorker';
+import {missionUrl, soloUrl} from '../protocol/gameConfig';
 import {defaultLobbyConfig} from '../protocol/lobby';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {
@@ -57,24 +59,23 @@ import {HOME_LAYOUTS} from '../sim/defs/variety.ts';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import type {DifficultyId as DifficultyIdType} from '../sim/ids/types';
 import {accountControl} from './Account';
-import {campaignRows, completedMissions} from './campaign';
+import {campaignRows} from './campaign';
 import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
 import {Lobby} from './Lobby';
 import {OpenGames} from './OpenGames';
 import {SharingLine} from './ReplayNotice.tsx';
 import {SETTINGS_DIALOG, SettingsDialog} from './SettingsDialog.tsx';
-import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import './theme.css';
 import './menu.css';
 import './menu-slate.css';
+import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import {frameReading} from './store';
 import {ProvinceMap} from './story/StoryArt';
 import {Info, TipButton} from './Tooltip';
 import {LOCKED_MISSION_WORDS} from './tooltipText';
 import {VarietyFields} from './VarietyFields';
 import {omensOfChoice} from './varietyView';
-import {fpsShown} from './viewSettings.ts';
 
 interface Row {
   name: string;

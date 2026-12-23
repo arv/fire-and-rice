@@ -13,19 +13,12 @@
  * ground in sight now, so no fire shows where the fog of war hides it.
  */
 import * as THREE from 'three';
-import {hash2} from '../shared/math.ts';
 import {hearthSide, hearthWarmth, roofSnow} from './art/seasonShader.ts';
+import {FireLevels, flicker} from './fireLevels.ts';
 import type {Fog} from './fog.ts';
 
-/** How fast the light comes up as a fire lights, and goes as it banks, as
- * shares of what is left, a second: the smoke's (art/smoke.ts), and the
- * flames' (art/forgeFire.ts). */
-export const LIGHTS = 1.6;
-export const BANKS = 0.55;
-export const COLD = 0.02;
 /** The most pools drawn at once: two a workshop. */
 const MOST = 256;
-const LONGEST_STEP = 0.1;
 /** Pools lie this far over the ground, so as not to flicker into it. */
 const LIFT = 0.03;
 
@@ -35,11 +28,6 @@ const EMBER = new THREE.Color(0.42, 0.13, 0.02);
 /** Radii, in tiles, of the pool at the door and the one round the hearth. */
 const DOOR_REACH = 0.85;
 const HEARTH_REACH = 0.7;
-
-interface Fire {
-  level: number;
-  frame: number;
-}
 
 /** How fast a roof over a hearth warms as the fire is lit, and cools after
  * it banks, as shares a second: slowly, as snow melts and settles again. */
@@ -56,12 +44,8 @@ interface Warmth {
 export class FireGlow {
   readonly mesh: THREE.InstancedMesh;
   #fade: THREE.InstancedBufferAttribute;
-  #fires = new Map<number, Fire>();
+  #levels = new FireLevels();
   #count = 0;
-  #frame = 0;
-  #seconds = 0;
-  #step = 0;
-  #last: number | null = null;
   #view: THREE.Frustum | null = null;
   #sphere = new THREE.Sphere();
   #matrix = new THREE.Matrix4();
@@ -163,14 +147,8 @@ uniform float uSnow;`,
   /** Start a frame, at the game's time; pools outside `view` are not
    * drawn. */
   begin(nowMs: number, view: THREE.Frustum | null): void {
-    this.#step =
-      this.#last === null
-        ? 0
-        : Math.max(0, Math.min(LONGEST_STEP, (nowMs - this.#last) / 1000));
-    this.#last = nowMs;
-    this.#seconds = nowMs / 1000;
+    this.#levels.begin(nowMs);
     this.#view = view;
-    this.#frame++;
     this.#count = 0;
   }
 
@@ -187,28 +165,15 @@ uniform float uSnow;`,
     lit: boolean,
   ): void {
     this.#warmHearth(id, hearth, lit);
-    let fire = this.#fires.get(id);
-    if (!fire) {
-      if (!lit) return;
-      fire = {level: 0, frame: this.#frame};
-      this.#fires.set(id, fire);
-    }
-    fire.frame = this.#frame;
-    const rate = lit ? LIGHTS : BANKS;
-    fire.level += ((lit ? 1 : 0) - fire.level) * Math.min(1, this.#step * rate);
-    if (!lit && fire.level < COLD) {
-      this.#fires.delete(id);
-      return;
-    }
-    const level = fire.level * flicker(this.#seconds, id);
+    const burns = this.#levels.burn(id, lit);
+    if (burns === null) return;
+    const level = burns * flicker(this.#levels.seconds, id);
     this.#pool(door.x, floor, door.z, DOOR_REACH, level);
     this.#pool(hearth.x, floor, hearth.z, HEARTH_REACH, level * 0.8);
   }
 
   end(): void {
-    for (const [id, fire] of this.#fires) {
-      if (fire.frame !== this.#frame) this.#fires.delete(id);
-    }
+    this.#levels.end();
     this.#paintWarmth();
     const n = this.#count;
     this.mesh.count = n;
@@ -241,13 +206,13 @@ uniform float uSnow;`,
     let warm = this.#warm.get(id);
     if (!warm) {
       if (!lit) return;
-      warm = {tile: y * this.#side + x, level: 1, frame: this.#frame};
+      warm = {tile: y * this.#side + x, level: 1, frame: this.#levels.frame};
       this.#warm.set(id, warm);
     }
-    warm.frame = this.#frame;
+    warm.frame = this.#levels.frame;
     warm.level = lit
-      ? Math.min(1, warm.level + this.#step * WARMS)
-      : Math.max(0, warm.level - this.#step * COOLS);
+      ? Math.min(1, warm.level + this.#levels.step * WARMS)
+      : Math.max(0, warm.level - this.#levels.step * COOLS);
   }
 
   /** Write the hearths' warmth into its picture, sent again only when a
@@ -256,7 +221,7 @@ uniform float uSnow;`,
     const pixels = this.#warmth.image.data as Uint8Array;
     const next = new Map<number, number>();
     for (const [id, warm] of this.#warm) {
-      if (warm.frame !== this.#frame || warm.level <= 0) {
+      if (warm.frame !== this.#levels.frame || warm.level <= 0) {
         this.#warm.delete(id);
         continue;
       }
@@ -296,17 +261,4 @@ uniform float uSnow;`,
     this.#fade.array[this.#count] = level;
     this.#count++;
   }
-}
-
-/** A fire's flicker, 0.7..1: a slow breath and two quicker licks, each fire
- * its own. */
-export function flicker(seconds: number, id: number): number {
-  const seed = hash2(id, 59) * 40;
-  const t = seconds + seed;
-  return (
-    0.85 +
-    0.07 * Math.sin(t * 1.7) +
-    0.05 * Math.sin(t * 7.3 + seed) +
-    0.03 * Math.sin(t * 13.1 + seed * 2.1)
-  );
 }

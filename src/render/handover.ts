@@ -10,6 +10,7 @@
  */
 import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import {PILE_APPROACH} from '../protocol/snapshot.ts';
+import {ease} from '../shared/math.ts';
 import {NO_GOOD} from '../sim/defs/goods.ts';
 import {
   handlingOf,
@@ -232,8 +233,6 @@ function fresh(): Hand {
   };
 }
 
-export const smooth = (u: number): number => u * u * (3 - 2 * u);
-
 /**
  * The share of the hoist (art/carryClips.ts) for one `down` of the way from
  * standing with its load to having it on the pile, where the hoist is at
@@ -243,8 +242,8 @@ export const smooth = (u: number): number => u * u * (3 - 2 * u);
  */
 export function hoistAt(top: number, down: number, body: number): number {
   return down <= body
-    ? HOIST_DOWN * smooth(down / body)
-    : HOIST_DOWN + (top - HOIST_DOWN) * smooth((down - body) / (1 - body));
+    ? HOIST_DOWN * ease(down / body)
+    : HOIST_DOWN + (top - HOIST_DOWN) * ease((down - body) / (1 - body));
 }
 
 /** Ticks from the rows of `tick`, the first to say that it sets the good
@@ -620,7 +619,7 @@ export class Handover {
     const slot = h.slots[0]!;
     const feet = ground ? slot.y : this.#ground(slot.standX, slot.standZ);
     const up = (slot.y - feet + this.#height(h.good)) * METRES_PER_TILE;
-    h.lift = found ? smooth(h.down) : 0;
+    h.lift = found ? ease(h.down) : 0;
     // A horse is led off as it stands: nobody bends for it.
     const led = h.good === Good.horse;
     h.stoop = held || led ? 0 : stoopFor(up) * h.lift;

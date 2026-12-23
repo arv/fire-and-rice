@@ -8,7 +8,7 @@
  * and for a page that never has them.
  */
 
-import {claimBuildArt, readKeptArt} from '../app/artCache.ts';
+import {claimBuildArt, readKeptArt} from '../platform/artCache.ts';
 
 declare const __UI_ART__: string;
 

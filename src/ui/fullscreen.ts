@@ -3,11 +3,11 @@
  * for a phone's match, and what Esc means inside it.
  *
  * A browser grants it only from a click or a keypress, and a reload drops it.
- * Screens change in place (app/router.ts), so it lasts from the menu into a
+ * Screens change in place (platform/router.ts), so it lasts from the menu into a
  * match and back. The whole document goes full screen: the HUD and the menu
  * sit beside the canvas, and would be left behind by a full-screen canvas.
  */
-import {typingInto} from '../input/typing';
+import {typingInto} from '../platform/typing';
 
 /** The shortcut, written as on a PC; keys.ts spells it for the player's
  * keyboard. Change it with the test below. */

@@ -4,9 +4,9 @@
  */
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import type {WebSocket} from 'ws';
-import {parseReplay} from '../../src/app/replay.ts';
 import type {LobbyConfig} from '../../src/protocol/lobby.ts';
 import type {OutcomeSnap, PlayerSnap} from '../../src/protocol/messages.ts';
+import {parseReplay} from '../../src/protocol/replay.ts';
 import {decodeState} from '../../src/protocol/state.ts';
 import type {StatsUpdate} from '../../src/protocol/statsFeed.ts';
 import {DEFAULT_MAP_SIZE, tileCount} from '../../src/shared/grid.ts';

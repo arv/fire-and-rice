@@ -6,11 +6,11 @@
  */
 import {createHash} from 'node:crypto';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {installOpfs, type OpfsMock} from '../../src/app/opfsMock.ts';
-import {REPLAY_FORMAT, serializeReplay} from '../../src/app/replay.ts';
-import {envelopeSave} from '../../src/app/saveEnvelope.ts';
-import {encodeFile} from '../../src/net/fileCodec.ts';
+import {encodeFile} from '../../src/account/fileCodec.ts';
+import {envelopeSave} from '../../src/account/saveEnvelope.ts';
+import {installOpfs, type OpfsMock} from '../../src/platform/opfsMock.ts';
 import {QUOTA_BYTES, fileKey} from '../../src/protocol/files.ts';
+import {REPLAY_FORMAT, serializeReplay} from '../../src/protocol/replay.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import * as K from '../../src/sim/ids/commandKindEnum.ts';
 import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
@@ -127,11 +127,11 @@ async function device(
   use();
   vi.resetModules();
   const mods = {
-    sync: await import('../../src/net/sync.ts'),
-    saves: await import('../../src/app/saveStore.ts'),
-    replays: await import('../../src/app/replayStore.ts'),
-    index: await import('../../src/net/fileIndex.ts'),
-    guest: await import('../../src/net/guestData.ts'),
+    sync: await import('../../src/account/sync.ts'),
+    saves: await import('../../src/account/saveStore.ts'),
+    replays: await import('../../src/account/replayStore.ts'),
+    index: await import('../../src/account/fileIndex.ts'),
+    guest: await import('../../src/account/guestData.ts'),
   };
   return {
     local,

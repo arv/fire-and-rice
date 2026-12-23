@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import {packExplored, unpackExplored} from '../account/saveEnvelope';
 import {BuildingFeed} from '../protocol/buildingFeed';
 import * as MainToWorkerKind from '../protocol/mainToWorkerKindEnum.ts';
 import type {
@@ -8,6 +9,11 @@ import type {
   WorkerToMain,
 } from '../protocol/messages';
 import {missionSnap} from '../protocol/missionSnap';
+import {
+  REPLAY_FORMAT,
+  serializeReplay,
+  type ReplayData,
+} from '../protocol/replay';
 import {SAB_BYTES, SabWriter} from '../protocol/sabLayout';
 import {
   snapCargo,
@@ -30,8 +36,6 @@ import {varietyOf} from '../sim/systems/variety';
 import {weatherOf} from '../sim/systems/weather';
 import {TICK_MS, tickWorld, type PlayerCommand} from '../sim/tick';
 import type {World} from '../sim/world';
-import {REPLAY_FORMAT, serializeReplay, type ReplayData} from './replay';
-import {packExplored, unpackExplored} from './saveEnvelope';
 import {SoloWatch} from './soloWatch';
 
 /** Ticks between structural frames when the seat watching has no news of

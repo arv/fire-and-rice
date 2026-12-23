@@ -24,6 +24,7 @@ import {
   type CampaignBody,
   type SettingsBody,
 } from '../../src/protocol/sync.ts';
+import {cappedBody} from './body.ts';
 import {
   SESSION_COOKIE,
   readCookie,
@@ -73,38 +74,15 @@ function segment(raw: string): string | null {
   }
 }
 
-/** The body as text, or null past `max` bytes. A declared Content-Length
- * past it is refused before a byte is read (a browser declares one for
- * every body it sends here); an undeclared length is counted as it
- * streams, so a body is refused at most a chunk past `max`. */
+/** The body as text, or null past `max` bytes. */
 async function cappedText(
   request: Request,
   max: number,
 ): Promise<string | null> {
-  const declared = request.headers.get('content-length');
-  if (declared !== null && !(Number(declared) <= max)) return null;
-  if (!request.body) return '';
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const {done, value} = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let at = 0;
-  for (const c of chunks) {
-    bytes.set(c, at);
-    at += c.byteLength;
-  }
-  return new TextDecoder('utf-8', {fatal: true, ignoreBOM: false}).decode(
-    bytes,
+  const bytes = await cappedBody(request, max);
+  return (
+    bytes &&
+    new TextDecoder('utf-8', {fatal: true, ignoreBOM: false}).decode(bytes)
   );
 }
 

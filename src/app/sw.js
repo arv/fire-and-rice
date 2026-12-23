@@ -155,7 +155,7 @@ self.addEventListener('fetch', event => {
   if (MOVED || url.origin !== self.location.origin) return;
   if (request.headers.has('range')) return;
   // The finished art: tens of MB, named by what it is made from, kept by the
-  // page itself (src/app/artCache.ts), never here. Answered through here,
+  // page itself (src/platform/artCache.ts), never here. Answered through here,
   // its download would be an event in flight on this worker, and a new
   // version told to take over would wait for it to finish, with the loading
   // screen saying so.

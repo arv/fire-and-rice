@@ -19,6 +19,7 @@ import {
   missionAllowsPolicies,
   parseMissionId,
   type MissionDef,
+  missionConfig,
 } from './defs/missions.ts';
 import {minutes} from './defs/time.ts';
 import {placementProblem} from './footprint.ts';
@@ -43,12 +44,7 @@ import type {Building, World} from './world.ts';
 const LONG = 300_000;
 
 function boot(def: MissionDef): Promise<World> {
-  return createWorldAsync({
-    seed: def.seed,
-    players: def.players.map(p => ({...p})),
-    mission: LESSON_DEFS.indexOf(def),
-    ...(def.conquestOnly ? {conquestOnly: true} : {}),
-  });
+  return createWorldAsync(missionConfig(LESSON_DEFS.indexOf(def)));
 }
 
 const cases = LESSON_DEFS.map(def => [def.key, def] as const);

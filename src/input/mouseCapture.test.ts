@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
+import {capturePointer} from '../platform/pointer.ts';
 import {
   boundary,
-  capturePointer,
   commonAncestor,
   hoverAlias,
   mirrorRules,

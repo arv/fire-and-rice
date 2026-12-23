@@ -5,7 +5,7 @@
  * one instead of sparkling.
  */
 import * as THREE from 'three';
-import {hash2} from '../shared/math.ts';
+import {hash2, latticeNoise} from '../shared/math.ts';
 
 const PIXELS = 256;
 /** Tiles one repeat covers. */
@@ -23,21 +23,9 @@ const OCTAVES = [
 
 /** Value noise with `cells` steps to the repeat, at (u, v) in 0..1. */
 function wrapped(seed: number, cells: number, u: number, v: number): number {
-  const x = u * cells;
-  const y = v * cells;
-  const x0 = Math.floor(x);
-  const y0 = Math.floor(y);
-  const tx = x - x0;
-  const ty = y - y0;
-  const sx = tx * tx * (3 - 2 * tx);
-  const sy = ty * ty * (3 - 2 * ty);
-  const at = (cx: number, cy: number): number =>
-    hash2(seed + (cx % cells) * 149, seed * 11 + (cy % cells) * 331);
-  const a = at(x0, y0);
-  const b = at(x0 + 1, y0);
-  const c = at(x0, y0 + 1);
-  const d = at(x0 + 1, y0 + 1);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  return latticeNoise(u * cells, v * cells, (cx, cy) =>
+    hash2(seed + (cx % cells) * 149, seed * 11 + (cy % cells) * 331),
+  );
 }
 
 function paint(): THREE.DataTexture {

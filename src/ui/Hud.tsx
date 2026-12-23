@@ -12,16 +12,6 @@ import {
   onCleanup,
   type JSX,
 } from 'solid-js';
-import {ROTATE_KEY} from '../input/buildKeys';
-import {
-  CHARGE_KEY,
-  HOLD_KEY,
-  ORDER_KEYS,
-  SEND_OUT_KEY,
-  SPEAR_WALL_KEY,
-  STOP_KEY,
-  type OrderMode,
-} from '../input/orders';
 import * as NetState from '../protocol/netStateEnum.ts';
 import {healthBand} from '../render/healthBar.ts';
 import {buildingDef} from '../sim/defs/buildings';
@@ -29,9 +19,10 @@ import {unitDef} from '../sim/defs/units';
 import type {UnitTypeId as UnitType} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {Alerts} from './Alerts';
-import './stack.css';
 import {BuildFan} from './BuildFan';
 import {BuildingPanel} from './BuildingPanel';
+import './stack.css';
+import {ROTATE_KEY} from './buildKeys';
 import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {DistributionWindow} from './Distribution';
 import {EndScreen, SurrenderDialog} from './EndScreen';
@@ -41,6 +32,15 @@ import {Glyph, type GlyphName} from './icons';
 import {keys} from './keys';
 import {Minimap} from './Minimap';
 import {MissionBriefing, MissionPanel} from './MissionPanel';
+import {
+  CHARGE_KEY,
+  HOLD_KEY,
+  ORDER_KEYS,
+  SEND_OUT_KEY,
+  SPEAR_WALL_KEY,
+  STOP_KEY,
+  type OrderMode,
+} from './orderKeys';
 import {coarsePointer, compactScreen} from './screen';
 import {SettingsDialog} from './SettingsDialog.tsx';
 import {splitAtKey} from './splitAtKey';

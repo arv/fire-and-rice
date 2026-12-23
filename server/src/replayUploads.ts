@@ -10,7 +10,7 @@
  *
  * Nothing about this is load-bearing for play. The client uploads without
  * telling the player and without caring whether it worked (see
- * src/app/replayUpload.ts), so every limit below is free to refuse: a
+ * src/account/replayUpload.ts), so every limit below is free to refuse: a
  * refused upload costs an observation, never a game.
  *
  * On disk, under `<state dir>/replays`, two files per recording:
@@ -40,7 +40,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import {join} from 'node:path';
-import {parseReplay, serializeReplay} from '../../src/app/replay.ts';
+import {parseReplay, serializeReplay} from '../../src/protocol/replay.ts';
 import type {GeoLocation} from './geo.ts';
 import {stateDir} from './persist.ts';
 import {
