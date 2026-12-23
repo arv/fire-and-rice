@@ -1,6 +1,14 @@
 import {describe, expect, test} from 'vitest';
 import {homeLayoutId, omenId} from '../sim/defs/variety';
-import {varietyAlert, varietyLabel, varietyLines} from './varietyView';
+import {HOME_LAYOUTS, OMENS} from '../sim/defs/variety';
+import {
+  choiceBlurb,
+  omenChoice,
+  omensOfChoice,
+  varietyAlert,
+  varietyLabel,
+  varietyLines,
+} from './varietyView';
 
 const omen = (key: string): number => omenId(key)!;
 const home = (key: string): number => homeLayoutId(key)!;
@@ -49,5 +57,31 @@ describe('the omens on the screen', () => {
     const v = {home: 0, omens: [99]};
     expect(varietyLines(v)).toEqual([]);
     expect(varietyLabel(v)).toBe('');
+  });
+});
+
+describe("the settings' omen select", () => {
+  test('reads back what it asks for', () => {
+    for (const choice of ['none', 'random', ...OMENS.map(o => o.key)]) {
+      expect(omenChoice(omensOfChoice(choice))).toBe(choice);
+    }
+    expect(omensOfChoice('none')).toBeUndefined();
+    expect(omensOfChoice('storms')).toEqual(['storms']);
+  });
+
+  test('shows the first of several omens, and none for an empty list', () => {
+    expect(omenChoice(['lean', 'vein'])).toBe('lean');
+    expect(omenChoice([])).toBe('none');
+  });
+
+  test('says what each choice does', () => {
+    for (const h of HOME_LAYOUTS) {
+      for (const o of OMENS) {
+        expect(choiceBlurb(h.key, o.key)).toBe(`${h.about} ${o.about}`);
+      }
+    }
+    expect(choiceBlurb('random', 'none')).toBe(
+      'A home ground drawn by chance. No omen: the years run as they always have.',
+    );
   });
 });
