@@ -1,6 +1,6 @@
 import type {WorldConfig} from '../sim/create';
 import {difficultyDef, parseDifficultyId} from '../sim/defs/difficulty';
-import {missionDef, parseMissionId} from '../sim/defs/missions';
+import {missionDef, parseMissionId, missionConfig} from '../sim/defs/missions';
 import {DEADLINE_CHOICES} from '../sim/defs/prestige';
 import {HOME_LAYOUTS} from '../sim/defs/variety.ts';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
@@ -65,13 +65,9 @@ export function configFromUrl(search: string): GameConfig {
   const difficulty = parseDifficultyId(params.get('difficulty'));
   const mission = parseMissionId(params.get('mission'));
   if (mission !== undefined) {
-    const def = missionDef(mission)!;
-    // The mission is the whole recipe; stray ?seed or ?ai lose.
+    // Stray ?seed or ?ai lose.
     return {
-      seed: def.seed,
-      players: def.players.map(p => ({...p})),
-      mission,
-      ...(def.conquestOnly ? {conquestOnly: true} : {}),
+      ...missionConfig(mission),
       ...(difficulty ? {difficulty} : {}),
       myPlayerId: 0,
       adminEnabled: true,

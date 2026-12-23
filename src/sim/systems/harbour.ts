@@ -14,8 +14,7 @@
  * what it has paid in and not yet spent, in tenths of a coin.
  */
 import {buildingDef} from '../defs/buildings.ts';
-import {PRODUCTIVITY_WINDOW_TICKS} from '../defs/economy.ts';
-import {addGoods, goodCount, NO_GOOD} from '../defs/goods.ts';
+import {addGoods, goodCount} from '../defs/goods.ts';
 import {
   HARBOUR_COIN_ON_HAND,
   IMPORT_TICKS,
@@ -54,6 +53,7 @@ import type {Need} from './peopleNeeds.ts';
 import {aboard, boatsByHome, lyingAtHome} from './shippingState.ts';
 import {workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
+import {reportWork, standing, WORKING, type Work} from './work.ts';
 
 /** By harbour: coin paid in and not yet spent, in tenths. */
 const creditSlice = defineSlice(
@@ -200,26 +200,13 @@ function pay(world: World, b: Building): boolean {
   return true;
 }
 
-interface Trade {
-  status: Building['status'];
-  missing: Building['missing'];
-  worked: boolean;
-}
-
-function standing(
-  status: Building['status'],
-  missing: Building['missing'] = NO_GOOD,
-): Trade {
-  return {status, missing, worked: false};
-}
-
 function trade(
   world: World,
   b: Building,
   master: Unit | undefined,
   ticks: () => number,
   boatAway: boolean,
-): Trade {
+): Work {
   if (b.cycleTicks === 0) {
     if (master) master.action = Action.idle;
     if (saltpetreShort(world, b.owner) === 0) return standing(Status.ok);
@@ -239,7 +226,7 @@ function trade(
     b.progress = 0;
     b.cycleTicks = 0;
   }
-  return {status: Status.ok, missing: NO_GOOD, worked: true};
+  return WORKING;
 }
 
 function tickHarbours(world: World): void {
@@ -264,10 +251,7 @@ function tickHarbours(world: World): void {
     );
     if (boat) voyage(world, b, boat.unit);
     if (!master) continue;
-    b.status = now.status;
-    b.missing = now.missing;
-    // Production has already let the average fall for this tick.
-    if (now.worked) b.productivity += 1 / PRODUCTIVITY_WINDOW_TICKS;
+    reportWork(b, now);
   }
 }
 

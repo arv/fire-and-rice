@@ -748,6 +748,19 @@ export function missionDef(id: number): MissionDef | undefined {
   return MISSION_DEFS[id];
 }
 
+/** The world a mission is played in (create.ts, `WorldConfig`): the mission
+ * is the whole recipe. */
+export function missionConfig(id: number) {
+  const def = missionDef(id);
+  if (!def) throw new Error(`no mission ${id}`);
+  return {
+    seed: def.seed,
+    players: def.players.map(p => ({...p})),
+    mission: id,
+    ...(def.conquestOnly ? {conquestOnly: true} : {}),
+  };
+}
+
 /** Whether the mission lets a seat have a building of this type built. A
  * match that is no mission allows every one. */
 export function missionAllows(

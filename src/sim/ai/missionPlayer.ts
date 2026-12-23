@@ -11,7 +11,7 @@ import type {SimCommand} from '../commands.ts';
 import {createWorldAsync} from '../create.ts';
 import {aiProfile, type AiPlanStep, type AiProfile} from '../defs/ai.ts';
 import {buildingDef} from '../defs/buildings.ts';
-import {MISSION_DEFS, MISSION_SEAT} from '../defs/missions.ts';
+import {MISSION_DEFS, MISSION_SEAT, missionConfig} from '../defs/missions.ts';
 import {minutes} from '../defs/time.ts';
 import {placementProblem} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
@@ -213,10 +213,7 @@ export interface MissionRun {
 export async function playMission(id: number): Promise<MissionRun> {
   const def = MISSION_DEFS[id]!;
   const world = await createWorldAsync({
-    seed: def.seed,
-    players: def.players.map(p => ({...p})),
-    mission: id,
-    ...(def.conquestOnly ? {conquestOnly: true} : {}),
+    ...missionConfig(id),
     adminEnabled: false,
   });
   const player = PLAYERS[def.key]!();

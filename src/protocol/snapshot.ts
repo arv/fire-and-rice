@@ -230,45 +230,23 @@ export function snapBuilding(
   };
 }
 
-/** A finished building that belongs to no world, for screens that only draw
- * one (the editor's start markers). Kept here so that a new snapshot field
- * is filled in here and nowhere else. */
-export function previewBuilding(
-  id: EntityId,
-  type: BuildingTypeId,
-  owner: Owner,
-  x: number,
-  y: number,
-): BuildingSnap {
+/** What only a building's owner is told of it, with nothing told: a rival's
+ * is sent with these (server/src/sync.ts), and one of no world has no more to
+ * say. A new field of a snapshot that a rival may not know goes here. */
+export function untold() {
   return {
-    id,
-    type,
-    owner,
-    x,
-    y,
-    facing: 0,
-    angle: 0,
-    state: BuildingState.built,
-    hp: 1,
-    maxHp: 1,
     paused: false,
     priority: false,
     workX: -1,
     workY: -1,
     mixStone: 1,
     mixSulfur: 1,
-    upgrade: 0,
-    upgrades: [],
-    surveyed: false,
-    sales: [],
-    buying: NOT_BUYING,
     needs: {},
     refund: {},
     inputs: {},
-    outputs: {},
-    quay: {},
     stock: {},
-    build01: 1,
+    sales: [],
+    buying: NOT_BUYING,
     recipe: -1,
     progress01: 0,
     forge: noForgePlan(),
@@ -281,9 +259,40 @@ export function previewBuilding(
     training: [],
     keepGarrisons: false,
     away: 0,
+    spoilTick: -1,
+  } satisfies Partial<BuildingSnap>;
+}
+
+/** A finished building that belongs to no world, for screens that only draw
+ * one (the editor's start markers). Kept here so that a new snapshot field
+ * is filled in here and nowhere else. */
+export function previewBuilding(
+  id: EntityId,
+  type: BuildingTypeId,
+  owner: Owner,
+  x: number,
+  y: number,
+): BuildingSnap {
+  return {
+    ...untold(),
+    id,
+    type,
+    owner,
+    x,
+    y,
+    facing: 0,
+    angle: 0,
+    state: BuildingState.built,
+    hp: 1,
+    maxHp: 1,
+    upgrade: 0,
+    upgrades: [],
+    surveyed: false,
+    outputs: {},
+    quay: {},
+    build01: 1,
     crop: Crop.fallow,
     cropLoads: 0,
-    spoilTick: -1,
   };
 }
 

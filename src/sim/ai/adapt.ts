@@ -198,24 +198,20 @@ function before(
   order: readonly AiPlanStep[],
   move: (s: AiPlanStep) => boolean,
   anchor: (s: AiPlanStep) => boolean,
+  past = 0,
 ): readonly AiPlanStep[] {
   const moved = order.filter(move);
   const rest = order.filter(s => !move(s));
   const at = rest.findIndex(anchor);
   if (moved.length === 0 || at < 0) return order;
-  return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
+  return [...rest.slice(0, at + past), ...moved, ...rest.slice(at + past)];
 }
 
-/** The steps `move` picks, just after the first step `anchor` picks (and
- * where they were if none does). */
+/** The same, just after it. */
 function after(
   order: readonly AiPlanStep[],
   move: (s: AiPlanStep) => boolean,
   anchor: (s: AiPlanStep) => boolean,
 ): readonly AiPlanStep[] {
-  const moved = order.filter(move);
-  const rest = order.filter(s => !move(s));
-  const at = rest.findIndex(anchor);
-  if (moved.length === 0 || at < 0) return order;
-  return [...rest.slice(0, at + 1), ...moved, ...rest.slice(at + 1)];
+  return before(order, move, anchor, 1);
 }
