@@ -3,7 +3,12 @@
  * look; they are in fan/draw.ts with the shapes they fill. */
 .hud .build-fan {
   position: absolute;
-  inset: 0;
+  /* Hubbed in the corner of the screen's safe area, not under a notch or
+     the home indicator. Inside the fan's zoom a px is the window's again,
+     so it reads the raw insets, not the HUD's restated ones. Its hub, its
+     drawing and what answers the pointer all follow its box (BuildFan.tsx). */
+  inset: var(--safe-top-raw, 0px) var(--safe-right-raw, 0px)
+    var(--safe-bottom-raw, 0px) var(--safe-left-raw, 0px);
   z-index: 2;
   /* At the window's scale, not the HUD's smaller one: its sizes were chosen
      for the pointer and the thumb. */
@@ -15,6 +20,8 @@
     inset: 0;
     width: 100%;
     height: 100%;
+    /* The seal may reach into the screen's unsafe margin (shape.ts). */
+    overflow: visible;
   }
 
   text {

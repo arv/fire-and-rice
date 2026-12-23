@@ -96,9 +96,25 @@ export function segment(
   );
 }
 
-/** The seal: a disc on the hub, which the screen's corner cuts off. Only
- * the part near the screen is drawn. */
-export const SEAL_PATH = `M${at(SEAL, -20)}A${SEAL} ${SEAL} 0 0 1 ${at(SEAL, 110)}L-40 40Z`;
+/** The seal: a whole disc on the hub, in quarters (outline.ts flattens no
+ * arc past a half turn). It may reach past the fan's box into the screen's
+ * unsafe margin, under a notch, and the screen's own edge cuts it off. */
+export const SEAL_PATH =
+  `M${at(SEAL, 0)}` +
+  [90, 180, 270, 360]
+    .map(a => `A${SEAL} ${SEAL} 0 0 1 ${at(SEAL, a)}`)
+    .join('') +
+  'Z';
+
+/** Where the seal's ink goes: the middle of what shows of it, with `left`
+ * and `below` the screen the hub has beside it and under it. In the bare
+ * corner that is up and to the right of the hub; a seal with room for its
+ * whole disc has it on the hub. */
+export function sealInk(left: number, below: number): [x: number, y: number] {
+  const cut = (room: number): number =>
+    clamp((SEAL - room) / (SEAL - HUB), 0, 1);
+  return [18 * cut(left), 0 - 19.5 * cut(below)];
+}
 
 export interface Slot {
   /** The angles it lies between, and their middle. */
@@ -236,6 +252,9 @@ export interface Layout {
   cats: readonly boolean[];
   /** The open category's blades, or none while they are folded away. */
   blades: readonly Slot[];
+  /** No category is chosen, so no buildings are on their way either: not
+   * the moment one category's fold away for another's. */
+  bare?: boolean | undefined;
   /** Which of them are locked: those end sooner. */
   locked: readonly boolean[];
   /** The lit blade and its head, if a head is out. */
@@ -250,6 +269,12 @@ export type Hit =
 /** How far out the seal and the categories' ring are pressed. */
 const SEAL_REACH = 64;
 const CAT_REACH = 178;
+
+/** How far out a category answers: to its ring while buildings lie past
+ * it or are coming, and across the buildings' whole ground while no
+ * category is chosen, where a finger finds a wedge more than twice as wide
+ * as the ring. */
+const catReach = (l: Layout): number => (l.bare ? NECK : CAT_REACH);
 
 /** The thread that joins a head wholly to one side of its blade to it
  * (`bladeWithHead`): the angles it runs between along the tips, or null
@@ -275,7 +300,7 @@ export function hit(x: number, y: number, l: Layout): Hit | null {
   const a = Math.atan2(x, y) * DEG;
   if (r < SEAL_REACH) return {kind: 'seal'};
   if (!l.open) return null;
-  if (r < CAT_REACH) {
+  if (r < catReach(l)) {
     const n = l.cats.length;
     const index = clamp(Math.floor((a * n) / SWEEP), 0, n - 1);
     return l.cats[index] ? {kind: 'cat', index} : null;
@@ -307,10 +332,15 @@ const slice = (r: number, a0: number, a1: number): string =>
 
 /** Everything `hit` answers to, and no more, as one path for the pointer to
  * find: the map behind the rest of the corner is still the map's. The
- * corner's margin is the seal's. */
+ * corner's margin is the seal's, and so is its whole disc. */
 export function reach(l: Layout): string {
-  const r = l.open ? CAT_REACH : SEAL_REACH;
-  let d = `M${-HUB} ${HUB}V${-r}H0A${r} ${r} 0 0 1 ${r} 0V${HUB}Z`;
+  const r = l.open ? catReach(l) : SEAL_REACH;
+  // Up the margin, round the ring, down to the margin under it, and back
+  // the long way round the seal's disc.
+  const k = Math.round(Math.sqrt(SEAL_REACH ** 2 - HUB ** 2) * 100) / 100;
+  let d =
+    `M${-HUB} ${-r}H0A${r} ${r} 0 0 1 ${r} 0V${HUB}H${k}` +
+    `A${SEAL_REACH} ${SEAL_REACH} 0 1 1 ${-HUB} ${-k}Z`;
   if (!l.open) return d;
   l.blades.forEach((s, i) => {
     d += slice(l.locked[i] ? LOCKED_TIP + 6 : NECK, s.a0, s.a1);
