@@ -46,8 +46,7 @@ describe('a computer seat is never stuck, Easy or Hard', () => {
 
   it('Hard alone does not stall on the way to its muskets', () => {
     const match = createMatch({
-      // As warrior-farmers: a warrior class seldom gets to them.
-      seed: 8,
+      seed: 7,
       seats: 1,
       mapSize: 80,
       difficulty: Difficulty.hard,

@@ -657,15 +657,11 @@ describe('Hard at its market', () => {
 });
 
 describe('Hard builds the powder line', () => {
-  /** Hard alone for half an hour: which of these it has, and its market. */
-  function halfAnHour(seed: number) {
-    const match = createMatch({
-      seed,
-      seats: 1,
-      mapSize: 80,
-      difficulty: Difficulty.hard,
-    });
-    match.run(minutes(30));
+  const alone = (seed: number) =>
+    createMatch({seed, seats: 1, mapSize: 80, difficulty: Difficulty.hard});
+
+  /** What the only seat of a match has now. */
+  function town(match: ReturnType<typeof alone>) {
     const own = [...match.world.buildings.values()].filter(
       b => b.owner === 0 && !b.dead,
     );
@@ -684,7 +680,9 @@ describe('Hard builds the powder line', () => {
   }
 
   it('has it all by minute 30 as warrior-farmers', () => {
-    const {policy, has, sulfur, sells} = halfAnHour(8);
+    const match = alone(8);
+    match.run(minutes(30));
+    const {policy, has, sulfur, sells} = town(match);
     expect(policy).toBe(Policy.warriorFarmers);
     for (const type of [B.market, B.powderMill, B.harbour, B.castle]) {
       expect(has(type)).toBe(true);
@@ -695,20 +693,28 @@ describe('Hard builds the powder line', () => {
     expect(sells).toEqual([Good.steel, Good.horse]);
   }, 600_000);
 
-  // The line costs a warrior class more than it gives: it went before the
-  // soldiers its paddies could pay (Erik, 2026-12-23).
-  it('waits with it as a warrior class short of an army', () => {
-    const {policy, soldiers, has, sells} = halfAnHour(7);
-    expect(policy).toBe(Policy.warriorClass);
-    expect(soldiers).toBeLessThan(18);
-    expect(has(B.powderMill)).toBe(false);
-    expect(has(B.harbour)).toBe(false);
-    // The town itself it waits with for nobody.
-    for (const type of [B.market, B.castle, B.teaPlantation]) {
-      expect(has(type)).toBe(true);
+  // Before the soldiers its paddies can pay, the line costs a warrior class
+  // more than it gives (Erik, 2026-12-23).
+  it('waits with it for an army as a warrior class, and then has it all', () => {
+    const match = alone(7);
+    match.run(minutes(22));
+    const before = town(match);
+    expect(before.policy).toBe(Policy.warriorClass);
+    expect(before.soldiers).toBeLessThan(14);
+    expect(before.has(B.powderMill)).toBe(false);
+    expect(before.has(B.harbour)).toBe(false);
+    // The town itself waits for nobody.
+    expect(before.has(B.market)).toBe(true);
+    expect(before.has(B.castle)).toBe(true);
+
+    match.run(minutes(18));
+    const after = town(match);
+    for (const type of [B.powderMill, B.harbour, B.teaPlantation]) {
+      expect(after.has(type)).toBe(true);
     }
+    expect(after.sulfur).toBeGreaterThan(0);
     // Its steel and horses are for its samurai.
-    expect(sells).toEqual([]);
+    expect(after.sells).toEqual([]);
   }, 600_000);
 });
 

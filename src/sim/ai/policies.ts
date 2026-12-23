@@ -69,11 +69,12 @@ export function isPlanned(ctx: AiContext, step: AiPlanStep): boolean {
  * and the soldiers it waits for (AiPlanStep.army). */
 export function isDue(ctx: AiContext, step: AiPlanStep): boolean {
   const {census} = ctx;
+  const {army = 0, classArmy = army} = step;
   return (
     isPlanned(ctx, step) &&
     census.tier >= step.from &&
-    (census.soldiers.length >= (step.army ?? 0) ||
-      (step.armyUnless !== undefined && holds(ctx, step.armyUnless)))
+    census.soldiers.length >=
+      (holds(ctx, Policy.warriorClass) ? classArmy : army)
   );
 }
 

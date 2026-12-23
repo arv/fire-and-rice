@@ -46,8 +46,9 @@ export interface AiPlanStep {
    * before a charcoal kiln does, so a town that goes on growing forges no
    * spears. */
   army?: number;
-  /** ...unless it holds this policy. */
-  armyUnless?: PolicyId;
+  /** The same for a warrior class, where it differs: it has only the soldiers
+   * its paddies can pay. */
+  classArmy?: number;
 }
 
 /** The odds, from 0 to 1, that a seat takes the second of each pair of
@@ -203,21 +204,14 @@ function under(policy: PolicyId, step: AiPlanStep): AiPlanStep {
   return {...step, policy};
 }
 
-/** Steps that wait until the seat has so many soldiers. */
-function behind(army: number, steps: readonly AiPlanStep[]): AiPlanStep[] {
-  return steps.map(step => ({...step, army}));
-}
-
-/** Steps a warrior class does not wait with: its army is what its paddies can
- * pay, and a town that waited would never grow. */
-function behindUnlessClass(
+/** Steps that wait until the seat has so many soldiers, or so many as a
+ * warrior class. */
+function behind(
   army: number,
+  classArmy: number,
   steps: readonly AiPlanStep[],
 ): AiPlanStep[] {
-  return behind(army, steps).map(step => ({
-    ...step,
-    armyUnless: Policy.warriorClass,
-  }));
+  return steps.map(step => ({...step, army, classArmy}));
 }
 
 function village(building: BuildingTypeId, count: number): AiPlanStep {
@@ -330,9 +324,11 @@ function easy(): AiProfile {
 }
 
 /** Soldiers Hard has before it builds more of a town than arms them, and
- * before its line for muskets. */
+ * before its line for muskets. A warrior class does not wait with its town,
+ * which would never grow, and its paddies pay for 16 or 17 at most. */
 const HARD_ARMY = 16;
 const HARD_ARMY_FOR_MUSKETS = 18;
+const HARD_CLASS_ARMY_FOR_MUSKETS = 14;
 
 /** What a warrior class builds before a second smithy: it arms only whom its
  * paddies can pay, so its town comes first. */
@@ -375,7 +371,7 @@ const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
   domain(B.smithy, 2),
   domain(B.woodcutter, 6),
   domain(B.ricePaddy, 5),
-  ...behindUnlessClass(HARD_ARMY, [
+  ...behind(HARD_ARMY, 0, [
     domain(B.forester, 2),
     domain(B.scribeHouse, 1),
     domain(B.fishery, 2),
@@ -391,12 +387,12 @@ const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
   // on a sulfur vent, a powder mill, and a harbour to buy saltpetre from with
   // the coin the market has made. It costs more than it gives a seat that is
   // not yet ahead.
-  ...behind(HARD_ARMY_FOR_MUSKETS, [
+  ...behind(HARD_ARMY_FOR_MUSKETS, HARD_CLASS_ARMY_FOR_MUSKETS, [
     province(B.quarry, 3, true),
     province(B.powderMill, 1),
     province(B.harbour, 1),
   ]),
-  ...behindUnlessClass(HARD_ARMY_FOR_MUSKETS, TEA_LINE),
+  ...behind(HARD_ARMY_FOR_MUSKETS, 0, TEA_LINE),
   ...SAMURAI_LINE,
 ];
 
