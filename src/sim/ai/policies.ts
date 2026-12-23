@@ -66,13 +66,14 @@ export function isPlanned(ctx: AiContext, step: AiPlanStep): boolean {
 }
 
 /** Whether a step of its plan is to be looked at now: the seat has the tier
- * and the soldiers it waits for. */
+ * and the soldiers it waits for (AiPlanStep.army). */
 export function isDue(ctx: AiContext, step: AiPlanStep): boolean {
   const {census} = ctx;
   return (
     isPlanned(ctx, step) &&
     census.tier >= step.from &&
-    census.soldiers.length >= (step.army ?? 0)
+    (census.soldiers.length >= (step.army ?? 0) ||
+      holds(ctx, Policy.warriorClass))
   );
 }
 

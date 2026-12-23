@@ -94,9 +94,12 @@ export function adaptProfile(
   // forester's and the iron-sand digger's, and without the digger there is
   // no smithy), and none until the iron is going where they are deep.
   if (home.lie.woods === 'thin') {
+    const second = (s: AiPlanStep): boolean =>
+      s.building === B.forester && s.count === 2;
+    // It waits for the smithy only, not for an army.
     order = after(
-      order,
-      s => s.building === B.forester && s.count === 2,
+      order.map(s => (second(s) ? {...s, army: 0} : s)),
+      second,
       s => s.building === B.smithy,
     );
     why.push('thin woods: a second forester once the smithy stands');

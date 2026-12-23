@@ -44,7 +44,8 @@ export interface AiPlanStep {
   policy?: PolicyId;
   /** Not looked at while the seat has fewer soldiers: a site takes logs
    * before a charcoal kiln does, so a town that goes on growing forges no
-   * spears. */
+   * spears. A warrior class does not wait: its army is what its paddies can
+   * pay, and a town that waited would never grow. */
   army?: number;
 }
 
@@ -320,18 +321,8 @@ function easy(): AiProfile {
 const HARD_ARMY = 16;
 const HARD_ARMY_FOR_MUSKETS = 18;
 
-/** The line for muskets, once a castle has opened the third tier: a quarry
- * on a sulfur vent, a powder mill, and a harbour to buy saltpetre from with
- * the coin the market has made. It costs more than it gives a seat that is
- * not yet ahead. */
-const MUSKET_LINE: readonly AiPlanStep[] = [
-  province(B.quarry, 3, true),
-  province(B.powderMill, 1),
-  province(B.harbour, 1),
-];
-
-/** What a warrior class does not wait for an army with: it arms only whom
- * its paddies can pay, and a town that waited would never grow. */
+/** What a warrior class builds before a second smithy: it arms only whom its
+ * paddies can pay, so its town comes first. */
 const HARD_CLASS_TOWN: readonly AiPlanStep[] = [
   domain(B.forester, 2),
   domain(B.scribeHouse, 1),
@@ -342,7 +333,6 @@ const HARD_CLASS_TOWN: readonly AiPlanStep[] = [
   domain(B.shrine, 1),
   domain(B.sakeBrewery, 1),
   domain(B.market, 1),
-  ...MUSKET_LINE,
 ];
 
 /** Soldiers first: a fort and an ironworks at once, then a second smithy and
@@ -351,6 +341,8 @@ const HARD_CLASS_TOWN: readonly AiPlanStep[] = [
  * shortest of. */
 const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
   village(B.woodcutter, 2),
+  // On its own, so that an empty granary can put it first (adapt.ts).
+  village(B.ricePaddy, 1),
   village(B.ricePaddy, 2),
   village(B.quarry, 1),
   village(B.woodcutter, 3),
@@ -382,7 +374,16 @@ const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
     domain(B.shrine, 1),
     domain(B.sakeBrewery, 1),
   ]),
-  ...behind(HARD_ARMY_FOR_MUSKETS, [...MUSKET_LINE, ...TEA_LINE]),
+  // The line for muskets, once a castle has opened the third tier: a quarry
+  // on a sulfur vent, a powder mill, and a harbour to buy saltpetre from with
+  // the coin the market has made. It costs more than it gives a seat that is
+  // not yet ahead.
+  ...behind(HARD_ARMY_FOR_MUSKETS, [
+    province(B.quarry, 3, true),
+    province(B.powderMill, 1),
+    province(B.harbour, 1),
+    ...TEA_LINE,
+  ]),
   ...SAMURAI_LINE,
 ];
 
