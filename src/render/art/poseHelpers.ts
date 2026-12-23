@@ -3,6 +3,7 @@
  * that stay on the ground, and taking a hand to a spot.
  */
 import * as THREE from 'three';
+import {smoothstep} from '../../shared/math.ts';
 import type {Rig} from './rig.ts';
 
 export type Side = 'l' | 'r';
@@ -12,8 +13,7 @@ export const vec = (x: number, y: number, z: number): THREE.Vector3 =>
 
 /** 0 before `from`, 1 after `to`, and eased between. */
 export function ramp(t: number, from: number, to: number): number {
-  const u = Math.min(1, Math.max(0, (t - from) / (to - from)));
-  return u * u * (3 - 2 * u);
+  return smoothstep(from, to, t);
 }
 
 /** Up from 0 between the first two moments, held, and down again between the
@@ -140,4 +140,23 @@ export function fromChest(
     .lerp(r, 0.5)
     .addScaledVector(across, left)
     .add(vec(-across.z * ahead, up, across.x * ahead));
+}
+
+/** The back bent forward from the hips, the head held up to see. */
+export function bendOver(rig: Rig, back: number, headUp = back * 0.45): void {
+  rig.turn('spine_01', 'x', back * 0.65);
+  rig.turn('spine_02', 'x', back * 0.35);
+  rig.turn('neck_01', 'x', -headUp);
+}
+
+/** Down on the right knee, the left foot forward, `u` of the way; `yaw` as a
+ * stance's. */
+export function kneel(rig: Rig, u: number, yaw = 0): void {
+  stance(rig, {
+    hips: [0, -0.44 * u, -0.04 * u],
+    yaw,
+    l: [0.03 * u, 0.24 * u],
+    r: [-0.02 * u, -0.34 * u, 0.04 * u],
+    toes: [0, 0],
+  });
 }

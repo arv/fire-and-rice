@@ -14,8 +14,10 @@ import * as THREE from 'three';
 import {FIRE_WORK} from '../../../tools/art/recipes/fireWork.ts';
 import type {Mover} from './clips.ts';
 import {
+  bendOver,
   fromChest,
   handTo,
+  kneel,
   mix,
   pulse,
   ramp,
@@ -27,11 +29,13 @@ import type {Rig} from './rig.ts';
 import {
   aboveGround,
   between,
+  hammerAt,
   headFrom,
   placement,
   putTool,
   spotOn,
   takeHold,
+  turnFacing,
   wield,
   type HeldTool,
   type Placement,
@@ -80,16 +84,6 @@ type Triple = readonly [number, number, number];
 const TAU = Math.PI * 2;
 const spot = ([x, y, z]: Triple): THREE.Vector3 => vec(x, y, z);
 
-/** The turn that stands for two directions: `first` exactly, and `second`
- * as near as a right angle to it allows. */
-function basis(first: THREE.Vector3, second: THREE.Vector3): THREE.Quaternion {
-  const x = first.clone().normalize();
-  const y = second.clone().addScaledVector(x, -second.dot(x)).normalize();
-  return new THREE.Quaternion().setFromRotationMatrix(
-    new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)),
-  );
-}
-
 /** 0 on the work, up to 1 between `start` and `top`, hung there a moment, and
  * down faster and faster to land at `land`. */
 export function blow(
@@ -119,22 +113,6 @@ function track(
     if (t >= from && t <= to) return mix(a, b, ramp(t, from, to));
   }
   return keys[0]![1];
-}
-
-function bendOver(rig: Rig, back: number, headUp = back * 0.45): void {
-  rig.turn('spine_01', 'x', back * 0.65);
-  rig.turn('spine_02', 'x', back * 0.35);
-  rig.turn('neck_01', 'x', -headUp);
-}
-
-/** Down on the right knee, the left foot forward, `u` of the way. */
-function kneel(rig: Rig, u: number): void {
-  stance(rig, {
-    hips: [0, -0.44 * u, -0.04 * u],
-    l: [0.03 * u, 0.24 * u],
-    r: [-0.02 * u, -0.34 * u, 0.04 * u],
-    toes: [0, 0],
-  });
 }
 
 // What a design fixed in a hand.
@@ -225,8 +203,8 @@ function bring(
   {at, to, facing}: Aim,
   elbow = ELBOW[side],
 ): void {
-  const turned = basis(to, facing).multiply(
-    basis(spot(hold.axis), spot(hold.side)).invert(),
+  const turned = turnFacing(to, facing).multiply(
+    turnFacing(spot(hold.axis), spot(hold.side)).invert(),
   );
   const scale = new THREE.Vector3().setFromMatrixScale(
     thingNow(rig, side, inHand),
@@ -273,30 +251,6 @@ function layDown(
 /** The bar in the smith's tongs is made by code: its middle, the way it runs on from
  * the tongs, and its top. */
 const BAR: Hold = {point: [0, 0.0225, 0], axis: [0, 0, 1], side: [0, 1, 0]};
-
-/**
- * One blow of the hammer in the right hand: `up` of the way from its face
- * on `work` to raised beside the ear, clear of the face.
- */
-function hammerAt(
-  rig: Rig,
-  tool: HeldTool,
-  work: THREE.Vector3,
-  up: number,
-): void {
-  if (!tool.shape.head) return;
-  const shoulder = rig.where('upperarm_r');
-  const down = placement(tool, vec(0, 0, 0), [0.2, -0.45, 0.87], [0, -1, -0.5]);
-  // The hand goes where that puts the face on the work.
-  down.at = work.clone().sub(spotOn(rig, tool, down, tool.shape.head));
-  const raised = placement(
-    tool,
-    shoulder.add(vec(-0.19, 0.05, 0.12)),
-    [-0.3, 0.86, -0.4],
-    [0, 0.4, 0.9],
-  );
-  wield(rig, tool, between(down, raised, up), false);
-}
 
 /** The moments of the smith's two blows: each raised from, at its top, and
  * landed. */

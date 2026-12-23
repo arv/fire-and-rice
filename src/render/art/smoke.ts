@@ -33,7 +33,7 @@
  * the smelters, added light.
  */
 import * as THREE from 'three';
-import {hash2} from '../../shared/math.ts';
+import {hash2, smoothstep} from '../../shared/math.ts';
 import {fogged, type Fog} from '../fog.ts';
 
 export type SmokeKind =
@@ -790,8 +790,8 @@ export function puffAtlas(): THREE.DataTexture {
         const n = Math.hypot(nx, ny, 1);
         const x = ((u + 0.5) / CELL) * 2 - 1;
         const y = ((v + 0.5) / CELL) * 2 - 1;
-        const edge = 1 - smooth(0.7, 0.95, Math.hypot(x, y));
-        const thick = smooth(0, 0.16, h) * edge;
+        const edge = 1 - smoothstep(0.7, 0.95, Math.hypot(x, y));
+        const thick = smoothstep(0, 0.16, h) * edge;
         const grain = fbm(x * 5, y * 5, cell * 7 + 3);
         const i = ((cy + v) * side + cx + u) * 4;
         data[i] = Math.round(thick * 255);
@@ -812,11 +812,6 @@ export function puffAtlas(): THREE.DataTexture {
 /** `a` modulo `n`, never negative. */
 function mod(a: number, n: number): number {
   return ((a % n) + n) % n;
-}
-
-function smooth(from: number, to: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return t * t * (3 - 2 * t);
 }
 
 function noise(x: number, y: number, seed: number): number {

@@ -12,6 +12,7 @@
  */
 import {FIRE_WORK} from '../../tools/art/recipes/fireWork.ts';
 import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
+import {ease} from '../shared/math.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {goodEntries} from '../sim/defs/goods.ts';
 import {handlingOf, isHeavy} from '../sim/defs/handling.ts';
@@ -27,7 +28,7 @@ import type {
   PileId,
 } from '../sim/ids/types.ts';
 import {hoistFor, stoopFor} from './art/carryClips.ts';
-import {hoistAt, smooth, type Hands} from './handover.ts';
+import {hoistAt, type Hands} from './handover.ts';
 import {emptySlot, REACH, type PileSlot} from './pileSlot.ts';
 import type {PostSpot} from './postSpot.ts';
 
@@ -480,7 +481,7 @@ export class CarryOut {
         : this.#ground(slot.standX, slot.standZ);
     const up = (slot.y - feet + this.#height(t.good)) * METRES_PER_TILE;
     const body = isHeavy(t.good) ? BODY_HEAVY : BODY;
-    t.lift = smooth(t.down);
+    t.lift = ease(t.down);
     t.stoop = held ? 0 : stoopFor(up) * t.lift;
     t.hoist = held ? hoistAt(hoistFor(up), t.down, body) : 0;
     if (t.phase === REACHING) t.taken = 0;

@@ -4,7 +4,7 @@
  * Here each is painted straight over a color and used as a plain map.
  */
 import * as THREE from 'three';
-import {Painting, pick, random, rgb} from './paintKit.ts';
+import {Painting, pick, random, rgb} from '../../../src/render/paintKit.ts';
 
 const PIXELS = 256;
 type Paint = (art: Painting, next: () => number) => void;

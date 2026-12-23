@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {NET_GATHERED} from '../../../tools/art/lib/castNet.ts';
 import type {Mover} from './clips.ts';
 import {
+  bendOver,
   fromChest,
   handTo,
   mix,
@@ -90,13 +91,6 @@ export function fieldsSeconds(style: FieldsStyle): number {
 }
 
 type Triple = readonly [number, number, number];
-
-/** The back bent forward from the hips, the head held up to see. */
-function bendOver(rig: Rig, back: number, headUp = back * 0.45): void {
-  rig.turn('spine_01', 'x', back * 0.65);
-  rig.turn('spine_02', 'x', back * 0.35);
-  rig.turn('neck_01', 'x', -headUp);
-}
 
 /** How a joint has turned since the design's pose, given how it stood
  * then. */

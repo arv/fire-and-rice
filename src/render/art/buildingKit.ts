@@ -186,7 +186,13 @@ export class BuildingKit {
   /** Null in a production build, which has no pieces. */
   #library: Promise<ArtLibrary> | null;
   #atlas: ArtAtlas;
-  #recipes = new Map<BuildingTypeId, BuildingRecipe>();
+  #recipes: ReadonlyMap<BuildingTypeId, BuildingRecipe> = new Map(
+    BUILDING_DEFS.map(def => {
+      const recipe = BUILDING_RECIPES.find(r => r.key === def.key);
+      if (!recipe) throw new Error(`no design for ${def.key}`);
+      return [def.id, recipe];
+    }),
+  );
   #models: Map<string, ArtModel> = new Map<string, ArtModel>();
   #stakes: ArtModel[] = [];
   #jetty: {deck: ArtModel; pile: ArtModel} | null = null;
@@ -227,11 +233,6 @@ export class BuildingKit {
     atlas: ArtAtlas,
   ): BuildingKit {
     const kit = new BuildingKit(library, atlas);
-    for (const def of BUILDING_DEFS) {
-      const recipe = BUILDING_RECIPES.find(r => r.key === def.key);
-      if (!recipe) throw new Error(`no design for ${def.key}`);
-      kit.#recipes.set(def.id, recipe);
-    }
     kit.#models = new Map(snap.models);
     kit.#stakes = snap.stakes;
     kit.#jetty = snap.jetty;
@@ -245,11 +246,6 @@ export class BuildingKit {
     atlas: ArtAtlas,
   ): Promise<BuildingKit> {
     const kit = new BuildingKit(Promise.resolve(library), atlas);
-    for (const def of BUILDING_DEFS) {
-      const recipe = BUILDING_RECIPES.find(r => r.key === def.key);
-      if (!recipe) throw new Error(`no design for ${def.key}`);
-      kit.#recipes.set(def.id, recipe);
-    }
     const built = await kit.#build(
       BUILDING_DEFS.map(def => kit.#recipes.get(def.id)!),
     );

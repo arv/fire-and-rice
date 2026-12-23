@@ -5,6 +5,7 @@
  * the ground is softer. Worked out from the view's four ground corners, so
  * the camera need tell nothing more, not even which way it looks.
  */
+import {clamp} from '../shared/math';
 
 export interface Point {
   x: number;
@@ -104,8 +105,4 @@ export function lean(listener: Listener, at: Point): number {
     y: at.y - listener.y,
   }).x;
   return clamp(across / (listener.halfWidth * 2 + 1), -1, 1) * 0.5;
-}
-
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
 }

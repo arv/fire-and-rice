@@ -25,6 +25,7 @@ import {
   untrack,
   type JSX,
 } from 'solid-js';
+import {clamp} from '../shared/math';
 import type {BuildingDef} from '../sim/defs/buildings';
 import {goodEntries} from '../sim/defs/goods';
 import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
@@ -51,7 +52,6 @@ import {
   NO_GLIDE,
   bladeSlots,
   catSlot,
-  clamp,
   fanScale,
   hit,
   near,

@@ -9,6 +9,7 @@
  * snow, with no skin over the ground to float or flicker.
  */
 import * as THREE from 'three';
+import {smoothstep} from '../shared/math.ts';
 import {ribbonCover, type PathMap, type TileLines} from './pathRibbon.ts';
 
 /** A square of tiles a building stands on. */
@@ -190,12 +191,13 @@ export class PathPaint {
               y.y + y.side - qy,
             );
             const d = outside > 0 ? outside : -Math.max(inside, 0);
-            const yard = 1 - smooth(0.05, YARD_FEATHER, d);
+            const yard = 1 - smoothstep(0.05, YARD_FEATHER, d);
             packed = Math.max(packed, yard);
             busy = Math.max(busy, yard * (y.busy ?? 0));
             shade = Math.max(
               shade,
-              (1 - smooth(-0.1, SHADE_OUT, d)) * smooth(-SHADE_IN, -0.1, d),
+              (1 - smoothstep(-0.1, SHADE_OUT, d)) *
+                smoothstep(-SHADE_IN, -0.1, d),
             );
           }
           const texel = v * side + u;
@@ -334,7 +336,7 @@ export class PathPaint {
         sum += weight * Math.max(0, 1 - d / BUSY_REACH);
       }
     }
-    return smooth(BUSY_LONE, BUSY_MOST, sum);
+    return smoothstep(BUSY_LONE, BUSY_MOST, sum);
   }
 
   #trailNear(tx: number, ty: number): boolean {
@@ -347,9 +349,4 @@ export class PathPaint {
     }
     return false;
   }
-}
-
-function smooth(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }

@@ -17,11 +17,11 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {BuildingSnap, MapSnapshot} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {hash2} from '../shared/math.ts';
-import {forEachKeptTile} from '../sim/footprint.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {Chunked} from './art/chunked.ts';
 import {bloomsAt, isOpen, KIKYO, NANOHANA, RENGE} from './art/landscapePlan.ts';
 import {SNOW_ALBEDO, SNOW_UNIFORM, snowTint} from './art/seasonShader.ts';
+import {StaleChunks} from './art/staleChunks.ts';
 import {fogged, type Fog} from './fog.ts';
 import {fordWater, heightAt} from './heights.ts';
 import {meadowAt, meadowColour, soilShare} from './meadow.ts';
@@ -99,8 +99,7 @@ export class GrassField {
     geometry: THREE.BufferGeometry;
     materials: THREE.Material[];
   };
-  #kept = new Set<number>();
-  #stale = new Set<number>();
+  #stale: StaleChunks;
 
   constructor(
     map: MapSnapshot,
@@ -277,12 +276,8 @@ vLying = 0.0;
       ]),
     );
     this.group.add(this.#chunked.group);
-    this.#kept = keptTiles(map.size, buildings);
-    for (let i = 0; i < this.#chunkCount; i++) this.#stale.add(i);
-  }
-
-  get #chunkCount(): number {
-    return this.#chunked.across ** 2;
+    // A path or a yard a tile away takes clumps from this one.
+    this.#stale = new StaleChunks(this.#chunked, map.size, 1, buildings);
   }
 
   /** After a change to the world: these tiles (all of them when null). */
@@ -290,20 +285,13 @@ vLying = 0.0;
     tiles: readonly number[] | null,
     buildings: ReadonlyMap<number, BuildingSnap>,
   ): void {
-    const kept = keptTiles(this.#map.size, buildings);
-    for (const i of kept) if (!this.#kept.has(i)) this.#touch(i);
-    for (const i of this.#kept) if (!kept.has(i)) this.#touch(i);
-    this.#kept = kept;
-    if (tiles === null) {
-      for (let i = 0; i < this.#chunkCount; i++) this.#stale.add(i);
-      return;
-    }
-    for (const i of tiles) this.#touch(i);
+    this.#stale.setBuildings(buildings);
+    if (tiles === null) this.#stale.addAll();
+    else for (const i of tiles) this.#stale.addRound(i);
   }
 
   frame(frustum: THREE.Frustum, camera: THREE.Camera): void {
-    for (const chunk of this.#stale) this.#fill(chunk);
-    this.#stale.clear();
+    this.#stale.refill(chunk => this.#fill(chunk));
     this.#chunked.show(frustum);
     // The blades reach only so far: their chunks past that are not drawn.
     near.copy(frustum);
@@ -328,20 +316,6 @@ vLying = 0.0;
     for (const material of this.#blooms.materials) material.dispose();
     this.#sprite.dispose();
     this.#material.dispose();
-  }
-
-  /** A tile's chunk is stale, and the chunks of the tiles beside it: a path
-   * or a yard a tile away takes clumps from this one. */
-  #touch(idx: number): void {
-    const {size} = this.#map;
-    const x = idx % size;
-    const y = (idx / size) | 0;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        if (!inBounds(x + dx, y + dy, size)) continue;
-        this.#stale.add(this.#chunked.chunkOf(tileIdx(x + dx, y + dy, size)));
-      }
-    }
   }
 
   #fill(chunk: number): void {
@@ -408,7 +382,7 @@ vLying = 0.0;
         this.#blades.add(this.#blades.chunkOf(i), CLUMP, matrix, tint);
       }
       // Flowers standing in it, their heads just over the grass.
-      for (const b of bloomsAt(map, i, this.#kept)) {
+      for (const b of bloomsAt(map, i, this.#stale.kept)) {
         if (this.#onPath(b.x, b.z) || soilShare(map, b.x, b.z) > 0.35) continue;
         const bloom = BLOOMS[b.kind]!;
         const size =
@@ -435,7 +409,7 @@ vLying = 0.0;
     if (terrain !== Terrain.flat && terrain !== Terrain.wetFlat) return false;
     // Nor in the river over a ford.
     if (fordWater(map, i)) return false;
-    if (!isOpen(map, i, this.#kept)) return false;
+    if (!isOpen(map, i, this.#stale.kept)) return false;
     // Nor on the packed earth round a building, which reaches most of a
     // tile past its footprint.
     const x = i % map.size;
@@ -455,21 +429,6 @@ vLying = 0.0;
   #onPath(x: number, z: number): boolean {
     return ribbonCover(this.#map, x, z) > 0.35;
   }
-}
-
-/** The tiles in front of the buildings' doors, and along the sides of the
- * turned ones. */
-function keptTiles(
-  size: number,
-  buildings: ReadonlyMap<number, BuildingSnap>,
-): Set<number> {
-  const out = new Set<number>();
-  for (const b of buildings.values()) {
-    forEachKeptTile(b, (x, y) => {
-      if (inBounds(x, y, size)) out.add(tileIdx(x, y, size));
-    });
-  }
-  return out;
 }
 
 /**

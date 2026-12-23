@@ -1,5 +1,5 @@
 import {inBounds, tileIdx} from '../shared/grid.ts';
-import {clamp, hash2} from '../shared/math.ts';
+import {clamp, hash2, latticeNoise} from '../shared/math.ts';
 import {WILD_WOOD_DENSITY} from '../sim/defs/mapGen.ts';
 import {
   LAND_HEIGHT,
@@ -88,21 +88,9 @@ function localNoise(
   scale: number,
   salt: number,
 ): number {
-  const fx = qx / scale;
-  const fy = qy / scale;
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const tx = fx - x0;
-  const ty = fy - y0;
-  const sx = tx * tx * (3 - 2 * tx);
-  const sy = ty * ty * (3 - 2 * ty);
-  const h = (cx: number, cy: number): number =>
-    hash2(cx * 373 + salt * 17, cy * 179 - salt * 41);
-  const a = h(x0, y0);
-  const b = h(x0 + 1, y0);
-  const c = h(x0, y0 + 1);
-  const d = h(x0 + 1, y0 + 1);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  return latticeNoise(qx / scale, qy / scale, (cx, cy) =>
+    hash2(cx * 373 + salt * 17, cy * 179 - salt * 41),
+  );
 }
 
 /**
