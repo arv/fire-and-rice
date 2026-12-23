@@ -3,38 +3,42 @@ import {
   activeAccountId,
   followAccountSwitches,
   LOAD_PENDING,
-} from '../net/activeAccount';
+} from '../account/activeAccount';
+import {readReplayFile, readStagedReplay} from '../account/replayStore';
+import {fetchUploadedReplay} from '../account/replayUpload';
+import {readSaveWorldVersion, splitSave} from '../account/saveEnvelope';
+import {readSaveFile} from '../account/saveStore';
 import type {LobbyResult} from '../net/lobbyClient';
+import {startRouter} from '../platform/router';
+import type {Screen} from '../platform/screen';
+import {registerServiceWorker, setUpdateStage} from '../platform/serviceWorker';
+import {stashGet, stashSet} from '../platform/stash';
+import {configFromUrl, type GameConfig} from '../protocol/gameConfig';
+import {parseReplay} from '../protocol/replay';
 import {fetchShippedArt, SHIPPED_ART} from '../render/art/shippedArt.ts';
 import {groundBytes} from '../render/groundBytes.ts';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import {installCursors} from '../ui/cursorArt.ts';
+import {clearFatal, fatal, showFatal} from '../ui/fatalScreen';
 import {
   bindFullscreenKeys,
   bindFullscreenTouch,
   fillScreen,
   fingerLifted,
 } from '../ui/fullscreen';
+import {
+  hideLoading,
+  showLoading,
+  showLoadingNewVersion,
+} from '../ui/loadingScreen';
 import {mountMenu, unmountMenu} from '../ui/MenuApp';
 import {coarsePointer} from '../ui/screen';
 import {resetMatchState} from '../ui/store';
 import {loadUiArt} from '../ui/uiArt';
-import {clearFatal, fatal, showFatal} from './fatalScreen';
-import {configFromUrl, type GameConfig} from './gameConfig';
 import {heldReload} from './heldReload';
-import {hideLoading, showLoading, showLoadingNewVersion} from './loadingScreen';
 import type {MatchOptions} from './matchScreen';
-import {parseReplay} from './replay';
-import {readReplayFile, readStagedReplay} from './replayStore';
-import {fetchUploadedReplay} from './replayUpload';
-import {startRouter} from './router';
-import {readSaveWorldVersion, splitSave} from './saveEnvelope';
-import {readSaveFile} from './saveStore';
-import type {Screen} from './screen';
-import {registerServiceWorker, setUpdateStage} from './serviceWorker';
-import {stashGet, stashSet} from './stash';
 
 /**
  * The app's entry point: the boot handshake, and the router that decides
@@ -107,7 +111,7 @@ function screenKey(): string {
   return gameChosen(params) ? `match:${location.search}` : 'menu';
 }
 
-/** What is on the page right now; see app/screen.ts. */
+/** What is on the page right now; see platform/screen.ts. */
 let current: Screen | null = null;
 
 /** The reload that makes a signed-out player's page the guest's: never in
@@ -271,12 +275,12 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   // ?rewatch: the same screen over the scratch slot instead of the shelf —
   // the end card's "Watch replay" before the match is decided (a solo seat
   // out while the computers fight on), or when the shelf would not take the
-  // finished match (app/replayStore.ts, keepFinishedMatch). It has
+  // finished match (account/replayStore.ts, keepFinishedMatch). It has
   // no name because there is only ever one; ?replay= wins if both are
   // somehow in the URL, since that one names a file the player kept.
   //
   // ?uploaded=<id>: the same screen over a recording the server holds —
-  // one of the matches clients file when they end (app/replayUpload.ts),
+  // one of the matches clients file when they end (account/replayUpload.ts),
   // which the shelf at /all-replays lists. ?key= rides along where the server
   // was started with one. Ranked below ?replay= for the same reason
   // ?rewatch is: a file the player kept is the more deliberate ask.
@@ -531,7 +535,7 @@ async function boot(): Promise<void> {
   // a guest's page loads nothing for it.
   void activeAccount().catch(() => undefined);
   if (activeAccountId() !== null)
-    void import('../net/sync').then(
+    void import('../account/sync').then(
       sync =>
         sync.startSync({
           signedOut: () => signedOutReload.request(current?.key ?? null),

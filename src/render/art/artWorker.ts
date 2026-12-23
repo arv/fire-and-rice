@@ -7,7 +7,7 @@
  * gives back the decoder's memory.
  */
 import {ZSTDDecoder} from 'three/examples/jsm/libs/zstddec.module.js';
-import {readKeptArt, type KeptArt} from '../../app/artCache.ts';
+import {readKeptArt, type KeptArt} from '../../platform/artCache.ts';
 import {restore, unframe} from './shipCodec.ts';
 
 export type ArtMessage =

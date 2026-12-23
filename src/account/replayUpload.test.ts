@@ -1,6 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {TICK_MS} from '../sim/defs/time';
-import {changeViewSettings} from '../ui/viewSettings';
 import {
   MIN_ABANDONED_TICKS,
   apiOrigin,
@@ -9,6 +8,7 @@ import {
   uploadReplay,
   worthUploading,
 } from './replayUpload';
+import {changeViewSettings} from './viewSettings';
 
 /**
  * The client half of the replay shelf.

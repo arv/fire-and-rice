@@ -1,4 +1,4 @@
-import {accountKey} from '../net/activeAccount.ts';
+import {accountKey} from '../account/activeAccount.ts';
 import type {EditorMapState} from './editorMap.ts';
 import {parseEditorMap, serializeEditorMap} from './format.ts';
 

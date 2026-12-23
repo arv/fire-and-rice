@@ -1,7 +1,7 @@
 /**
  * What is on the page, and how to take it off again.
  *
- * Screens change in this document now (see app/router.ts), so exactly one
+ * Screens change in this document now (see platform/router.ts), so exactly one
  * of these is mounted at a time and the previous one is disposed before the
  * next is built — the canvas, the WebGL context and the #ui overlay are
  * singular, and two screens cannot share them.

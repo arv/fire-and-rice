@@ -1,6 +1,6 @@
 import {For, Match, Show, Switch, createSignal, type JSX} from 'solid-js';
 import {render} from 'solid-js/web';
-import {backClick, goto} from '../../app/router';
+import {backClick, goto} from '../../platform/router';
 import {BUILDING_DEFS, buildingDef} from '../../sim/defs/buildings';
 import {GOOD_DEFS, goodDef} from '../../sim/defs/goods';
 import {UNIT_DEFS, unitDef} from '../../sim/defs/units';
@@ -300,7 +300,7 @@ export function mountDocs(): {dispose(): void; onRouteChange(): void} {
   };
   showAnchor();
   revealEntry();
-  /** A move within the page is the browser's (app/router.ts leaves it be),
+  /** A move within the page is the browser's (platform/router.ts leaves it be),
    * which scrolls to a place but, back to none, restores only the window's
    * scroll, not the guide's: the page's top is put back here. */
   const onHash = (): void => {

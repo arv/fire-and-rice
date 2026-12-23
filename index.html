@@ -538,7 +538,7 @@
         z-index: 10;
       }
       /* The loading screen: in front of everything while a match gathers
-         its art (src/app/loadingScreen.ts). It is the page's own colour, so
+         its art (src/ui/loadingScreen.ts). It is the page's own colour, so
          that it fades in over nothing, and only after a beat, so a match
          whose art is cached never shows it. Every part keeps its size
          whatever the words say, and nothing moves when the bar fills. */
@@ -765,7 +765,7 @@
         </p>
         <progress max="1" value="0"></progress>
       </div>
-      <!-- Filled in by src/app/loadingScreen.ts, from the bundle's own
+      <!-- Filled in by src/ui/loadingScreen.ts, from the bundle's own
            build stamp. -->
       <p class="build"></p>
     </div>

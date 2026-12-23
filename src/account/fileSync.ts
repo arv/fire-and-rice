@@ -24,7 +24,7 @@
  * A failure that may pass (offline, a busy file, too many uploads at once)
  * throws, and sync.ts tries the whole sync again later.
  */
-import {HEAD_BYTES, nameOfItsOwn} from '../app/fileStore';
+import {HEAD_BYTES, nameOfItsOwn} from '../platform/fileStore';
 import {
   FILE_HEADERS,
   type FileAnswerBody,

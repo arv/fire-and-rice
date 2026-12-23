@@ -54,7 +54,7 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const INCLUDE = [
   /^src\/sim\/.*\.(ts|json)$/,
   /^src\/shared\/[^/]+\.ts$/,
-  /^src\/app\/replay\.ts$/,
+  /^src\/protocol\/replay\.ts$/,
 ];
 const EXCLUDE = [
   /\.test\.ts$/,
@@ -138,7 +138,7 @@ describe('replay version', () => {
     const files = surface();
     expect(files).toContain('src/sim/tick.ts');
     expect(files).toContain('src/shared/rng.ts');
-    expect(files).toContain('src/app/replay.ts');
+    expect(files).toContain('src/protocol/replay.ts');
     expect(files.length).toBeGreaterThan(30);
   });
 

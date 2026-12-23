@@ -8,6 +8,7 @@
  * match (server/src/sync.ts). What the sim holds is read out of a save.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {packExplored} from '../account/saveEnvelope.ts';
 import * as MainToWorkerKind from '../protocol/mainToWorkerKindEnum.ts';
 import type {
   BuildingSnap,
@@ -16,8 +17,10 @@ import type {
   StructuralUpdate,
   WorkerToMain,
 } from '../protocol/messages.ts';
+import {parseReplay, type ReplayData} from '../protocol/replay.ts';
 import {snapBuildings, snapMap} from '../protocol/snapshot.ts';
 import * as WorkerToMainKind from '../protocol/workerToMainKindEnum.ts';
+import {WorldMirror} from '../render/mirror.ts';
 import {tileIdx} from '../shared/grid.ts';
 import type {SimCommand} from '../sim/commands.ts';
 import type {WorldConfig} from '../sim/create.ts';
@@ -43,9 +46,6 @@ import {seesBuilding, seesSite} from '../sim/systems/sight.ts';
 import type {Variety} from '../sim/systems/variety.ts';
 import {TICK_MS} from '../sim/tick.ts';
 import type {Building, World} from '../sim/world.ts';
-import {WorldMirror} from './mirror.ts';
-import {parseReplay, type ReplayData} from './replay.ts';
-import {packExplored} from './saveEnvelope.ts';
 
 /** Three seats that are people, so that nothing moves but what a test
  * orders: the one watching, a rival, and a third to do the rival harm. */

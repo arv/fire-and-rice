@@ -1,3 +1,4 @@
+import type {GameConfig} from '../protocol/gameConfig';
 import * as MainToWorkerKind from '../protocol/mainToWorkerKindEnum.ts';
 import type {
   BuildingSnap,
@@ -8,12 +9,11 @@ import type {
   WorkerToMain,
 } from '../protocol/messages';
 import type {NetInfo} from '../protocol/messages';
+import type {ReplayData} from '../protocol/replay';
 import {SabReader} from '../protocol/sabLayout';
 import * as WorkerToMainKind from '../protocol/workerToMainKindEnum.ts';
 import type {SimCommand} from '../sim/commands';
 import type {Owner} from '../sim/ids/types';
-import type {GameConfig} from './gameConfig';
-import type {ReplayData} from './replay';
 
 export interface SimInit {
   reader: SabReader;

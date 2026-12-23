@@ -7,13 +7,13 @@
  *
  * Nothing about this is load-bearing for play. The client uploads without
  * interrupting the player and without caring whether it worked (see
- * src/app/replayUpload.ts), so every limit below is free to refuse: a
+ * src/account/replayUpload.ts), so every limit below is free to refuse: a
  * refused upload costs an observation, never a game. The limits are also
  * promises: the replay notice (src/ui/ReplayNotice.tsx) states them to
  * players, and build/licensing.test.ts holds the two to each other.
  */
 
-import type {ReplayData} from '../../src/app/replay.ts';
+import type {ReplayData} from '../../src/protocol/replay.ts';
 import {difficultyDef} from '../../src/sim/defs/difficulty.ts';
 import {missionDef} from '../../src/sim/defs/missions.ts';
 import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';

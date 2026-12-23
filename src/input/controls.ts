@@ -41,7 +41,8 @@
  *   finger, and with nothing left to back out of leaves full screen
  *   (ui/fullscreen.ts).
  */
-import type {WorldMirror} from '../app/mirror';
+import {capturePointer} from '../platform/pointer';
+import {typingInto} from '../platform/typing';
 import type {BuildingSnap} from '../protocol/messages';
 import {
   auxByte,
@@ -49,6 +50,7 @@ import {
   FLAG_COOLING,
   type SabReader,
 } from '../protocol/sabLayout';
+import type {WorldMirror} from '../render/mirror';
 import type {MatchView} from '../render/viewApi';
 import type {SimCommand} from '../sim/commands';
 import {buildingDef} from '../sim/defs/buildings';
@@ -76,9 +78,25 @@ import type {
 import {playMax, playMin} from '../sim/map';
 import {isAttackable, isRaidable} from '../sim/systems/combatRules';
 import {clampWorkCentre, workCentre} from '../sim/workArea';
+import {
+  BUILD_CHORD_KEY,
+  buildTab,
+  chordStep,
+  ROTATE_KEY,
+  type BuildChord,
+} from '../ui/buildKeys';
 import {buildingLock, menuBuildings, NOT_IN_MISSION} from '../ui/buildLock';
 import {cursorArt, type CursorName} from '../ui/cursorArt.ts';
 import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
+import {
+  CHARGE_KEY,
+  HOLD_KEY,
+  ORDER_KEYS,
+  SEND_OUT_KEY,
+  SPEAR_WALL_KEY,
+  STOP_KEY,
+  type OrderMode,
+} from '../ui/orderKeys';
 import {reachArea, reachOf, type ReachSubject} from '../ui/reachView';
 import {standingNow} from '../ui/standing';
 import {
@@ -120,36 +138,20 @@ import {WORK_AREA_FAR_WORDS} from '../ui/tooltipText';
 import {isVassal, isVassalOf} from '../ui/vassalView';
 import {windowIsOpen} from '../ui/Window';
 import {aimedBuilding, workPreview, type WorkAim} from '../ui/workAreaView';
-import {
-  BUILD_CHORD_KEY,
-  buildTab,
-  chordStep,
-  ROTATE_KEY,
-  type BuildChord,
-} from './buildKeys';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
-import {capturePointer} from './mouseCapture.ts';
 import {
   armedOrder,
-  CHARGE_KEY,
-  HOLD_KEY,
   keyLetter,
-  ORDER_KEYS,
   rightClickOrder,
-  SEND_OUT_KEY,
-  SPEAR_WALL_KEY,
-  STOP_KEY,
   tapOrder,
   type Aim,
   type MoveTap,
   type Order,
-  type OrderMode,
   type Pulse,
   type Squad,
 } from './orders';
 import {showPulse} from './pulse';
 import {combine} from './selection';
-import {typingInto} from './typing';
 
 /** A press that travels less than this is a click, not a band. */
 const CLICK_SLOP = 5;

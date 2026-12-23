@@ -1,6 +1,6 @@
+import {goto} from '../platform/router';
+import {stashSet} from '../platform/stash';
 import {hideLoading} from './loadingScreen';
-import {goto} from './router';
-import {stashSet} from './stash';
 
 /**
  * The card the app puts up when a screen cannot be built: raw DOM over
@@ -76,7 +76,7 @@ export function showFatal(
   }
   if (opts?.menu) {
     // A screen that failed is no longer the end of the session: screens
-    // change in this document now (app/router.ts), so the start menu is one
+    // change in this document now (platform/router.ts), so the start menu is one
     // navigation away and the card comes down on the way (see clearFatal).
     // Without this a save the sim refuses — a village from an older build,
     // say — took the whole page with it and left nothing to press.

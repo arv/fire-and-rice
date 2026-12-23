@@ -10,6 +10,7 @@
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
   "ignorePatterns": ["dist/**", ".gallery-build/**", "runs/**", "synty/**"],
   "rules": {
+    "import/no-cycle": ["warn", {"ignoreTypes": true}],
     // A leading underscore is how this codebase says "on purpose".
     "no-unused-vars": [
       "warn",

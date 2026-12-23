@@ -2,33 +2,33 @@
  * One kind of file the player keeps (saved games, replays), as an account
  * syncs it (docs/login.md, "Syncing"): this page's directory of them, the
  * account's or the guest's ("Each account has its own local copy"), with
- * every write and delete marked in the sync index (net/fileIndex.ts), the
+ * every write and delete marked in the sync index (account/fileIndex.ts), the
  * shelf the sync reads and writes through, and the guest's files on this
- * device, which a first sign-in may copy in (net/guestData.ts).
+ * device, which a first sign-in may copy in (account/guestData.ts).
  *
  * What makes a file a save or a replay (its head, the screening of an
  * import) stays in saveStore.ts and replayStore.ts.
  */
-import {accountDir} from '../net/activeAccount';
+import {
+  createFileStore,
+  nameOfItsOwn,
+  type FileStore,
+  type StoredFileInfo,
+} from '../platform/fileStore';
+import type {FileKind} from '../protocol/files';
+import {accountDir} from './activeAccount';
 import {
   fileRemoved,
   fileRemoving,
   fileWritten,
   withFiles,
   type Shelf,
-} from '../net/fileIndex';
-import type {FileKind} from '../protocol/files';
-import {
-  createFileStore,
-  nameOfItsOwn,
-  type FileStore,
-  type StoredFileInfo,
-} from './fileStore';
+} from './fileIndex';
 
 export interface AccountFiles {
   /** This page's files: the account's own, or the guest's. */
   store: FileStore;
-  /** The files as the sync sees them (net/fileSync.ts): what it writes and
+  /** The files as the sync sees them (account/fileSync.ts): what it writes and
    * deletes on the account's behalf is no change of the player's to send
    * back. */
   shelf: Shelf;

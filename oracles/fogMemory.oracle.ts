@@ -93,13 +93,13 @@ import {
  */
 import fc from 'fast-check';
 import * as THREE from 'three';
-import {WorldMirror} from '../src/app/mirror.ts';
 import {SoloWatch} from '../src/app/soloWatch.ts';
 import {BuildingFeed} from '../src/protocol/buildingFeed.ts';
 import type {BuildingSnap, StructuralUpdate} from '../src/protocol/messages.ts';
 import {snapBuilding} from '../src/protocol/snapshot.ts';
 import {Buildings} from '../src/render/buildings.ts';
 import {Fog} from '../src/render/fog.ts';
+import {WorldMirror} from '../src/render/mirror.ts';
 import {buildingOn} from '../src/render/picking.ts';
 import type {ViewWorld} from '../src/render/viewApi.ts';
 import {tileIdx} from '../src/shared/grid.ts';

@@ -1,7 +1,3 @@
-// Explicit .ts extensions: the server compiles this file too (it records
-// multiplayer replays), and node/nodenext resolution insists on them the
-// way the rest of the shared sim tree already does.
-import {sanitizeChatText} from '../protocol/chat.ts';
 import {sanitizeCommand} from '../sim/commands.ts';
 import type {WorldConfig} from '../sim/create.ts';
 import {DIFFICULTY_IDS} from '../sim/defs/difficulty.ts';
@@ -12,6 +8,10 @@ import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import type {DifficultyId} from '../sim/ids/types.ts';
 import {screenVariety} from '../sim/systems/variety.ts';
 import type {PlayerCommand} from '../sim/tick.ts';
+// Explicit .ts extensions: the server compiles this file too (it records
+// multiplayer replays), and node/nodenext resolution insists on them the
+// way the rest of the shared sim tree already does.
+import {sanitizeChatText} from './chat.ts';
 
 /**
  * A replay is the sim's whole diet, written down: the world recipe (and the

@@ -20,7 +20,7 @@ const {version} = JSON.parse(
 // CI hosts that export the sha are believed before we shell out to git.
 /** When this build's code was made, in ms: its commit's time, so that a
  * build made twice is the same bytes; 0 where there is no history to ask
- * (src/app/artCache.ts then keeps every build's art). */
+ * (src/platform/artCache.ts then keeps every build's art). */
 function builtAt(): number {
   try {
     const seconds = execFileSync('git', ['log', '-1', '--format=%ct'], {
@@ -138,7 +138,7 @@ export default defineConfig({
     __GIT_COMMIT__: JSON.stringify(gitCommit()),
     __GIT_BRANCH__: JSON.stringify(branch),
     __BUILD_CHANNEL__: JSON.stringify(identity.channel),
-    // Which of two builds is the newer (src/app/artCache.ts).
+    // Which of two builds is the newer (src/platform/artCache.ts).
     __BUILD_TIME__: JSON.stringify(builtAt()),
   },
   build: {

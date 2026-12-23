@@ -1,5 +1,5 @@
 import {For, Show, type JSX} from 'solid-js';
-import {routeClick} from '../../app/router';
+import {routeClick} from '../../platform/router';
 import {buildingDef} from '../../sim/defs/buildings';
 import {goodDef, goodEntries, type GoodAmounts} from '../../sim/defs/goods';
 import {unitDef} from '../../sim/defs/units';
@@ -17,7 +17,7 @@ import {buildingHref, goodHref, unitHref} from './routes';
 /**
  * A link inside the guide: a real anchor, so a middle click opens a tab and
  * the address can be copied, with the plain click turned into a page turn in
- * this document (app/router.ts).
+ * this document (platform/router.ts).
  */
 export function DocLink(props: {
   href: string;

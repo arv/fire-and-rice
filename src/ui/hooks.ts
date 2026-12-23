@@ -1,4 +1,3 @@
-import type {OrderMode} from '../input/orders';
 import type {SimCommand} from '../sim/commands';
 import type {
   BuildingTypeId,
@@ -7,6 +6,7 @@ import type {
   UnitTypeId,
 } from '../sim/ids/types';
 import type {MinimapSource} from './Minimap';
+import type {OrderMode} from './orderKeys';
 
 /** What the HUD asks of the match screen. */
 export interface HudHooks {

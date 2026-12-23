@@ -13,7 +13,7 @@
  * in the world or its saves knows it.
  */
 import * as THREE from 'three';
-import {capturePointer} from '../input/mouseCapture.ts';
+import {capturePointer} from '../platform/pointer.ts';
 import {MAX_HEIGHT, WATER_BED_MIN} from '../sim/defs/terrain.ts';
 import type {PlayArea} from '../sim/map.ts';
 import {playMax, playMin} from '../sim/map.ts';

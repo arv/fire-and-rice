@@ -1,5 +1,6 @@
+import {viewSettings} from '../account/viewSettings.ts';
+import {holdPointersWith, type PointerHolder} from '../platform/pointer.ts';
 import {cursorArt, cursorNamed, type CursorName} from '../ui/cursorArt.ts';
-import {viewSettings} from '../ui/viewSettings.ts';
 import {
   BarRepeat,
   dragThumb,
@@ -338,7 +339,7 @@ function shapeAt(el: Element | null): CursorName {
  * that connects the two. Built by installMouseCapture for the life of a
  * match; nothing here outlives the world it steers.
  */
-class MouseCapture {
+class MouseCapture implements PointerHolder {
   readonly #doc: Document;
   readonly #root: HTMLElement;
   readonly #off = new AbortController();
@@ -531,7 +532,7 @@ class MouseCapture {
    * Aim the rest of this gesture at `el`, whatever the drawn cursor goes
    * on to stand over — the capture the platform would have granted, kept
    * here instead because it will not grant one while it is locked. See
-   * capturePointer, the only caller.
+   * capturePointer (platform/pointer.ts), the only caller.
    */
   hold(el: Element, pointerId: number): void {
     this.#held = el;
@@ -1397,62 +1398,6 @@ function capturable(): boolean {
 let live: MouseCapture | null = null;
 
 /**
- * Take the pointer for the length of a gesture: aim everything that
- * follows at `el`, wherever the pointer wanders, until the button comes
- * back up.
- *
- * `Element.setPointerCapture` is the platform's own answer, and it cannot
- * be the only one here. Blink throws InvalidStateError from it for as long
- * as a pointer lock is engaged — whoever asks, and whether the event is
- * the browser's or one of ours — so every drag that reached for a capture
- * lost the rest of its handler to the throw the moment full screen started
- * capturing the mouse. The selection band was the visible half of that:
- * `display = 'block'` sits on the line after the capture, so the lasso
- * stopped being drawn while the selection it made went on working.
- *
- * Locked, the capture is this module's to keep — #held is the same
- * redirection by hand, and the relay already aims a held gesture's moves
- * and its release at the holder. Unlocked, the platform still does it, and
- * a refusal is swallowed: a capture is what a drag would like, never what
- * it needs, and no drag should end because one was declined.
- */
-export function capturePointer(el: Element, e: PointerEvent): void {
-  // A finger or a pen on the same machine keeps its own coordinates and is
-  // none of this module's business (see `relayable`), so it is left to ask
-  // the platform even while the mouse is ours.
-  if (
-    live?.engaged === true &&
-    e.pointerType !== 'touch' &&
-    e.pointerType !== 'pen'
-  ) {
-    live.hold(el, e.pointerId);
-    return;
-  }
-  try {
-    el.setPointerCapture(e.pointerId);
-  } catch {
-    /* no capture to be had; the gesture goes on without one */
-  }
-}
-
-/**
-/**
- * Whether `el` has the pointer for the rest of this press: the platform's
- * capture, or the one capturePointer keeps by hand while the mouse is
- * locked.
- */
-export function pointerHeld(el: Element, e: PointerEvent): boolean {
-  if (live?.engaged === true && live.holding(el)) return true;
-  return el.hasPointerCapture(e.pointerId);
-}
-
-/** The setting changed: take the pointer or give it back. Called from the
- * change itself, which is the gesture a lock has to be asked for from. */
-export function syncMouseCapture(): void {
-  live?.rearm();
-}
-
-/**
  * Wire capture up for a match; the returned function takes it all down
  * again. One at a time — the second install would be a second drawn cursor
  * fighting the first for the same lock.
@@ -1461,9 +1406,13 @@ export function installMouseCapture(doc: Document = document): () => void {
   live?.dispose();
   const capture = new MouseCapture(doc);
   live = capture;
+  holdPointersWith(capture);
   capture.sync();
   return () => {
-    if (live === capture) live = null;
+    if (live === capture) {
+      live = null;
+      holdPointersWith(null);
+    }
     capture.dispose();
   };
 }

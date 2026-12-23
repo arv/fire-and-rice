@@ -16,18 +16,18 @@
  * when the shelf will not take the file.
  */
 
-import {REPLAY_SCRATCH} from '../net/activeAccount';
-import {cloudFiles, deleteCloudFile} from '../net/fileIndex';
-import type {Fetched} from '../net/fileSync';
-import {accountFiles} from './accountFiles';
 import {
   createFileStore,
   stampName,
   HEAD_BYTES,
   type ImportResult,
   type StoredFileInfo,
-} from './fileStore';
-import {parseReplay, readReplayVersion} from './replay';
+} from '../platform/fileStore';
+import {parseReplay, readReplayVersion} from '../protocol/replay';
+import {accountFiles} from './accountFiles';
+import {REPLAY_SCRATCH} from './activeAccount';
+import {cloudFiles, deleteCloudFile} from './fileIndex';
+import type {Fetched} from './fileSync';
 import {uploadReplay, type ReplaySource} from './replayUpload';
 
 /** What an account's row of a replay shows: its version, the one thing
@@ -47,7 +47,7 @@ const replays = accountFiles('replay', 'replays', {
 });
 const store = replays.store;
 
-/** The replays as the sync sees them (net/fileSync.ts). */
+/** The replays as the sync sees them (account/fileSync.ts). */
 export const replayShelf = replays.shelf;
 
 export interface ReplayFileInfo extends StoredFileInfo {
@@ -157,7 +157,7 @@ export function cloudReplays(): CloudReplayInfo[] {
 export async function fetchReplay(id: string): Promise<Fetched> {
   // Loaded only once one is opened: the sync, and all it brings, is no
   // part of a guest's menu.
-  const {fetchFromAccount} = await import('../net/sync');
+  const {fetchFromAccount} = await import('./sync');
   return fetchFromAccount(replayShelf, id);
 }
 
@@ -166,7 +166,7 @@ export async function deleteCloudReplay(id: string): Promise<void> {
   await deleteCloudFile('replay', id);
 }
 
-/** Whether the guest has replays on this device (net/guestData.ts); null
+/** Whether the guest has replays on this device (account/guestData.ts); null
  * where they cannot be read. */
 export const guestHasReplays = replays.guestHas;
 
@@ -188,7 +188,7 @@ export interface KeptMatch {
  * "Watch replay" before leaving. Where OPFS is missing or full the match
  * is still watched once, through the scratch slot.
  *
- * It goes up to the server's shelf too (app/replayUpload.ts), unless the
+ * It goes up to the server's shelf too (account/replayUpload.ts), unless the
  * player turned sharing off, quietly and without being waited on: a player
  * with no network keeps the same replay.
  * `origin` is the relay the match was played against, taken while the
@@ -225,7 +225,7 @@ const SCRATCH_NAME = 'last match';
 
 /**
  * The staged recording, also held here. Navigation costs no document
- * (app/router.ts), so this is what the handoff actually reads back a
+ * (platform/router.ts), so this is what the handoff actually reads back a
  * moment later — and it is the answer where OPFS is unavailable or
  * refuses, which would otherwise make "Watch replay" a button that does
  * nothing. The file is what makes a *reload* of ?rewatch come back into

@@ -2,7 +2,7 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
-import {parseReplay, serializeReplay} from '../../src/app/replay.ts';
+import {parseReplay, serializeReplay} from '../../src/protocol/replay.ts';
 import {computerBrain} from '../../src/sim/ai/brain.ts';
 import {takeCensus} from '../../src/sim/ai/census.ts';
 import {newMemory} from '../../src/sim/ai/context.ts';

@@ -4,8 +4,8 @@ import type {
   MapSnapshot,
   StructuralUpdate,
 } from '../protocol/messages';
-import type {ViewChanges, ViewWorld} from '../render/viewApi';
 import {MIRRORED_GRIDS} from '../sim/map';
+import type {ViewChanges, ViewWorld} from './viewApi';
 
 /**
  * The main thread's copy of the slow state: the map grids (for picking and

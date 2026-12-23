@@ -20,18 +20,18 @@
  * reloads as the guest once that loses nothing (startSync). A guest never
  * syncs.
  */
-import {replayShelf} from '../app/replayStore';
-import {saveShelf} from '../app/saveStore';
 import {
   ACCOUNT_HEADER,
   isSettingKey,
   type CampaignBody,
   type SettingsBody,
 } from '../protocol/sync';
-import {mergeMissions} from '../ui/campaign';
 import {activeAccount, activeAccountId} from './activeAccount';
+import {mergeMissions} from './campaignProgress';
 import type {Shelf} from './fileIndex';
 import {fetchCloudFile, syncFiles, type Fetched} from './fileSync';
+import {replayShelf} from './replayStore';
+import {saveShelf} from './saveStore';
 import {
   dirtySettings,
   missionTaken,

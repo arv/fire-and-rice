@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {installOpfs} from '../platform/opfsMock';
 import {dropNote, importDropped} from './importDrop';
-import {installOpfs} from './opfsMock';
 
 afterEach(() => vi.unstubAllGlobals());
 

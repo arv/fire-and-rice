@@ -13,7 +13,7 @@
  * touched. Then who asks, as for settings (syncRoutes.ts): a session, and
  * the X-Account header naming its account (409 otherwise).
  *
- * The bytes are compressed by the client (src/net/fileCodec.ts) and stored
+ * The bytes are compressed by the client (src/account/fileCodec.ts) and stored
  * as they come. The size, the hash and the quota all count those bytes;
  * the server never decompresses a file.
  *

@@ -9,15 +9,15 @@
  * was drawn to).
  */
 import type {JSX} from 'solid-js';
+import {changeViewSettings, viewSettings} from '../account/viewSettings.ts';
 import {SoundOptions} from '../audio/SoundOptions.tsx';
-import {syncMouseCapture} from '../input/mouseCapture.ts';
+import {syncMouseCapture} from '../platform/pointer.ts';
 import {Glyph} from './icons.tsx';
 import {
   REPLAY_NOTICE,
   ReplayNotice,
   ShareReplaysToggle,
 } from './ReplayNotice.tsx';
-import {changeViewSettings, viewSettings} from './viewSettings.ts';
 import './settingsDialog.css';
 
 declare module 'solid-js' {

@@ -29,9 +29,9 @@
  * areas/replays puts it on a page at /all-replays.
  */
 
-import {relayUrl} from '../net/lobbyClient';
+import {relayUrl} from '../protocol/relayUrl';
 import {TICK_MS} from '../sim/defs/time';
-import {viewSettings} from '../ui/viewSettings';
+import {viewSettings} from './viewSettings';
 
 /** What the client calls a recording's origin when it files one. Solo and
  * networked matches produce identical documents — a one-human room looks

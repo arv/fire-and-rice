@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {webLocks} from '../app/webLocksMock.ts';
+import {webLocks} from '../platform/webLocksMock.ts';
 import type {Me} from '../protocol/account.ts';
 import type {CampaignBody, SettingsBody} from '../protocol/sync.ts';
 
@@ -101,32 +101,35 @@ async function page(
 ) {
   if (active !== null) local.setItem('active-account', active);
   const reload = vi.fn();
-  const listeners = new Map<string, (event?: unknown) => void>();
+  type Listener = (event?: unknown) => void;
+  const listeners = new Map<string, Set<Listener>>();
+  const fire = (type: string, event?: unknown) => {
+    for (const fn of listeners.get(type) ?? []) fn(event);
+  };
   vi.stubGlobal('fetch', vi.fn(server.fetch));
   vi.stubGlobal('localStorage', local);
   vi.stubGlobal('sessionStorage', new MemoryStorage());
   vi.stubGlobal('location', {reload, search: ''});
   vi.stubGlobal('navigator', {locks: webLocks()});
-  vi.stubGlobal(
-    'addEventListener',
-    (type: string, fn: (event?: unknown) => void) => listeners.set(type, fn),
-  );
-  vi.stubGlobal('removeEventListener', (type: string) =>
-    listeners.delete(type),
+  vi.stubGlobal('addEventListener', (type: string, fn: Listener) => {
+    listeners.set(type, (listeners.get(type) ?? new Set()).add(fn));
+  });
+  vi.stubGlobal('removeEventListener', (type: string, fn: Listener) =>
+    listeners.get(type)?.delete(fn),
   );
   vi.resetModules();
   return {
     local,
     reload,
-    online: () => listeners.get('online')?.(),
+    online: () => fire('online'),
     /** Another tab wrote `key` (null: cleared the store) in `area`. */
     storage: (key: string | null, area: unknown = local) =>
-      listeners.get('storage')?.({key, storageArea: area}),
+      fire('storage', {key, storageArea: area}),
     sync: await import('./sync.ts'),
     store: await import('./syncStore.ts'),
-    view: await import('../ui/viewSettings.ts'),
+    view: await import('./viewSettings.ts'),
     audio: await import('../audio/settings.ts'),
-    campaign: await import('../ui/campaign.ts'),
+    campaign: await import('./campaignProgress.ts'),
     guest: await import('./guestData.ts'),
   };
 }

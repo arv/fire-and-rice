@@ -7,7 +7,7 @@
  *   GET  /api/all-replays/<id>               one recording, as playback reads it
  *
  * The upload is deliberately the least ceremonious thing here. The client
- * sends it quietly and never looks at the answer (src/app/replayUpload.ts),
+ * sends it quietly and never looks at the answer (src/account/replayUpload.ts),
  * so the status codes below are for whoever is reading the logs, not for
  * the game — nothing a refusal says ever reaches a player.
  *

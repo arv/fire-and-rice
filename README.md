@@ -79,7 +79,7 @@ pnpm smoke
 - `pnpm smoke` boots a world in the server's process and ticks it.
 
 **Replays are pinned.** `src/shared/replayVersion.test.ts` fails when the
-playback code (`src/sim`, `src/shared`, `src/app/replay.ts`) or a scripted
+playback code (`src/sim`, `src/shared`, `src/protocol/replay.ts`) or a scripted
 match no longer matches `src/shared/replayPin.json`. If the sim's behaviour
 or the format moved, raise `REPLAY_VERSION`; either way, pin again with:
 
@@ -116,16 +116,30 @@ the art repository, and put that commit in `synty.lock.json`
 
 ## Layout
 
+From the bottom up; a directory imports only what is above it in this list
+(`src/shared/layers.lint.test.ts` holds it to that):
+
+- `src/shared`: arithmetic, the grid and other small things with no opinions.
+- `src/platform`: the browser's services: storage, files, the address and the
+  service worker. It knows nothing of the game.
 - `src/sim`: the world and its rules, pure and deterministic; it runs in a
   worker, or on the server in multiplayer. Game data is in `src/sim/defs`.
+- `src/protocol`: the messages and shared memory between the sim and the
+  rest, and over the wire, and the replay format.
+- `src/account`: what the player owns (saves, replays, settings, campaign
+  progress), kept here and synced to the server.
+- `src/net`: the lobby's socket, and prediction in multiplayer.
 - `src/render`: the three.js view: ground, buildings, people, goods and the
   camera.
+- `src/audio`: the sounds, the music and where they are heard from.
 - `src/ui`: the interface in SolidJS: menus, the HUD and the panels.
 - `src/input`: pointer, touch and keys into selection and orders.
-- `src/protocol`: the messages and shared memory between the sim and the
-  rest, and over the wire.
-- `src/app`: starts the page, the match loop, saves and replays.
 - `src/editor`: the map editor.
+- `src/areas`: the pages beside the game: the docs and the replay shelf.
+- `src/app`: starts the page and runs the match loop.
+
+Beside them:
+
 - `server`: the Node server: serves the build and runs the multiplayer
   rooms, with the computer players in process.
 - `tools/art`: the art preview and recipes, and `shipArt.mjs`.

@@ -4,7 +4,7 @@
  * without accounts (the Node server, Vite's dev server) answers /api/me
  * with something that is not one, and then there is simply no sign-in.
  */
-import {loadPage} from '../app/router';
+import {loadPage} from '../platform/router';
 import type {Me, NameCheck, SignedIn, SignedUp} from '../protocol/account';
 
 /** How long the page waits to learn who is signed in: the account control

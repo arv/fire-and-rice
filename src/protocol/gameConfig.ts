@@ -1,4 +1,3 @@
-import {DEFAULT_SEED, MAX_SEATS} from '../protocol/lobby';
 import type {WorldConfig} from '../sim/create';
 import {difficultyDef, parseDifficultyId} from '../sim/defs/difficulty';
 import {missionDef, parseMissionId} from '../sim/defs/missions';
@@ -7,6 +6,7 @@ import {HOME_LAYOUTS} from '../sim/defs/variety.ts';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import type {DifficultyId} from '../sim/ids/types';
 import {screenVariety} from '../sim/systems/variety.ts';
+import {DEFAULT_SEED, MAX_SEATS} from './lobby';
 
 /** What a client needs to boot a game: the world's recipe and which seat it
  * plays. */

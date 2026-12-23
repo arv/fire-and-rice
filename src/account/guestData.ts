@@ -9,12 +9,12 @@
  * What is offered is the settings, the campaign progress, the saved games
  * and the replays.
  */
-import {copyGuestReplays, guestHasReplays} from '../app/replayStore';
-import {copyGuestSaves, guestHasSaves} from '../app/saveStore';
-import {stashGet, stashSet} from '../app/stash';
+import {stashGet, stashSet} from '../platform/stash';
 import {SETTING_KEYS} from '../protocol/sync';
-import {CAMPAIGN_KEY, mergeMissions, missionsAt} from '../ui/campaign';
 import {accountKey, activeAccountId} from './activeAccount';
+import {CAMPAIGN_KEY, mergeMissions, missionsAt} from './campaignProgress';
+import {copyGuestReplays, guestHasReplays} from './replayStore';
+import {copyGuestSaves, guestHasSaves} from './saveStore';
 import {adoptSetting, queueMission} from './syncStore';
 
 /** Set, under the account's prefix, once the question is answered: for
@@ -90,7 +90,7 @@ export async function answerGuestData(
   }
   // A file that could not be copied keeps its kind's question open, so
   // it is offered again; those copied are not copied twice (copyGuest in
-  // app/accountFiles.ts). Not offered: answered only where there are none
+  // account/accountFiles.ts). Not offered: answered only where there are none
   // (unread, they are offered once they can be read).
   const answered = [ANSWERED];
   for (const key of FILE_KEYS) {

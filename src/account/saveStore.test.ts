@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {installOpfs} from '../platform/opfsMock';
 import {DEFAULT_MAP_SIZE, tileCount} from '../shared/grid';
 import {WORLD_SAVE_VERSION} from '../shared/saveVersion';
-import {installOpfs} from './opfsMock';
 import {envelopeSave, type SaveMeta} from './saveEnvelope';
 import {
   deleteSaveFile,

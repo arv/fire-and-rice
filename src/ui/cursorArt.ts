@@ -179,7 +179,7 @@ const TIP = [3, 2] as const;
 
 /** Every cursor, by the name a stylesheet or the canvas asks for it by. The
  * first six are CSS's own keywords; the rest are the armed orders
- * (input/orders.ts). */
+ * (ui/orderKeys.ts). */
 const CURSORS = {
   default: {
     svg: washi('cur-d', 23, 32, [ARROW], {dip: ARROW_DIP}),

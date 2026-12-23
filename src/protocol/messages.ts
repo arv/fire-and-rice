@@ -228,7 +228,7 @@ export type MainToWorker =
       net?: NetInfo;
       /** Play back a recorded match: the sim feeds itself from the log and
        * ignores incoming commands. config and loadData are ignored. */
-      replay?: import('../app/replay.ts').ReplayData;
+      replay?: import('./replay.ts').ReplayData;
     }
   | {type: MainToWorkerKindNs.commands; commands: PlayerCommand[]}
   | {type: MainToWorkerKindNs.setSpeed; speed: number}
@@ -301,7 +301,7 @@ export interface StructuralUpdate {
   weather?: Weather;
   /** The match's home layout and omens, which never change: sent with the
    * first frame. Only a solo match or its replay draws them
-   * (app/gameConfig.ts); the server's matches are the classic valley
+   * (protocol/gameConfig.ts); the server's matches are the classic valley
    * under no omen and send none. */
   variety?: Variety;
   /** Every loaded boat and every loaded or led pack horse the seat may

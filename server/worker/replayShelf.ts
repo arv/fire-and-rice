@@ -7,7 +7,7 @@
  *   GET  /api/all-replays/<id>               one recording, as playback reads it
  *
  * The game posts its recordings without being asked and never looks at the
- * answer (src/app/replayUpload.ts), so the statuses are for the logs, not
+ * answer (src/account/replayUpload.ts), so the statuses are for the logs, not
  * for a player. Nothing here belongs to an account and no cookie is read.
  *
  * A recording is screened with parseReplay, the same gate playback runs a
@@ -33,8 +33,8 @@
  * the game would have to carry the secret.
  */
 import {constants, zstdCompressSync, zstdDecompressSync} from 'node:zlib';
-import {parseReplay, serializeReplay} from '../../src/app/replay.ts';
 import {ZSTD_LEVEL} from '../../src/protocol/files.ts';
+import {parseReplay, serializeReplay} from '../../src/protocol/replay.ts';
 import {budgetAddress} from '../src/address.ts';
 import {logEvent} from '../src/event.ts';
 import type {GeoLocation} from '../src/geo.ts';

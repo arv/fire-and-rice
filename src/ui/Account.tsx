@@ -21,8 +21,6 @@ import {
   onMount,
   type JSX,
 } from 'solid-js';
-import {replayShelf} from '../app/replayStore';
-import {saveShelf} from '../app/saveStore';
 import {
   herePath,
   landAt,
@@ -32,12 +30,12 @@ import {
   signOut,
   signUp,
   type Named,
-} from '../net/account';
+} from '../account/account';
 import {
   activeAccount,
   clearShortLived,
   switchAccount,
-} from '../net/activeAccount';
+} from '../account/activeAccount';
 import {
   answerAsked,
   filesToAsk,
@@ -45,12 +43,14 @@ import {
   roomRefused,
   type Room,
   type Shelf,
-} from '../net/fileIndex';
+} from '../account/fileIndex';
 import {
   answerGuestData,
   guestDataOffered,
   type GuestOffer,
-} from '../net/guestData';
+} from '../account/guestData';
+import {replayShelf} from '../account/replayStore';
+import {saveShelf} from '../account/saveStore';
 import {
   checkName,
   NAME_INPUT_MAX,
@@ -64,7 +64,7 @@ const ACCOUNT_MENU = 'account-menu';
 const NAME_DIALOG = 'name-dialog';
 
 /** What a guest keeps on a device that an account can take in, as far as
- * the account has yet to be asked about it (net/guestData.ts). */
+ * the account has yet to be asked about it (account/guestData.ts). */
 function guestData(offer: GuestOffer): string {
   const parts = [
     ...(offer.saves ? ['saved games'] : []),
@@ -257,7 +257,7 @@ function NameDialog(props: {
 }
 
 /** Asked once, at the first sign-in on a device a guest has played on:
- * whether the guest's data goes into the account (net/guestData.ts).
+ * whether the guest's data goes into the account (account/guestData.ts).
  * Dismissed without an answer, it asks again on the next visit. */
 function GuestDataDialog(props: {
   offer: GuestOffer;
@@ -312,7 +312,7 @@ export function roomNote(rooms: Rooms): string {
 
 /** Files the account no longer has, found by a full listing: they may
  * have been deleted on another device, so they are neither uploaded nor
- * deleted until the player says (net/fileSync.ts). */
+ * deleted until the player says (account/fileSync.ts). */
 function PutBackDialog(props: {files: Asked[]; onClose(): void}): JSX.Element {
   let dialog!: HTMLDialogElement;
   const answer = async (putBack: boolean): Promise<void> => {

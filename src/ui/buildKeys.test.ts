@@ -2,7 +2,6 @@ import {describe, expect, it} from 'vitest';
 import {BUILDING_DEFS, buildingDef} from '../sim/defs/buildings';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
-import {splitAtKey} from '../ui/splitAtKey';
 import {
   BUILD_CHORD_KEY,
   BUILD_KEYS,
@@ -11,6 +10,7 @@ import {
   buildShortcut,
   chordStep,
 } from './buildKeys';
+import {splitAtKey} from './splitAtKey';
 
 const offered = BUILDING_DEFS.filter(d => d.buildable);
 

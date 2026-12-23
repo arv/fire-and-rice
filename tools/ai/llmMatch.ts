@@ -3,13 +3,13 @@
  * think, and both think at once about the same moment, so a slow model loses
  * nothing by it. Every order is written down as a replay the game can play.
  */
+import {sanitizeChatText} from '../../src/protocol/chat.ts';
 import {
   REPLAY_FORMAT,
   type ReplayChatEntry,
   type ReplayCommandEntry,
   type ReplayData,
-} from '../../src/app/replay.ts';
-import {sanitizeChatText} from '../../src/protocol/chat.ts';
+} from '../../src/protocol/replay.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import {computerBrain} from '../../src/sim/ai/brain.ts';
 import {createMatch, type AiMatch} from '../../src/sim/ai/match.ts';

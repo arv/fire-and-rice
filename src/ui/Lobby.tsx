@@ -18,7 +18,6 @@ import {
   type JSX,
 } from 'solid-js';
 import {
-  relayUrl,
   runLobby,
   type LobbyHooks,
   type LobbyRequest,
@@ -26,6 +25,7 @@ import {
 } from '../net/lobbyClient';
 import {MAX_CHAT_CHARS, sanitizeChatText} from '../protocol/chat';
 import {MAX_SEATS, type LobbySeat} from '../protocol/lobby';
+import {relayUrl} from '../protocol/relayUrl';
 import {
   DIFFICULTY_DEFS,
   difficultyDef,

@@ -1,9 +1,9 @@
 /** The player's settings for the picture, the mouse and the replay shelf,
  * remembered in this browser, and for a signed-in player in their account
- * (net/sync.ts). */
+ * (account/sync.ts). */
 import {createSignal} from 'solid-js';
-import {onSettingPulled, readSetting, writeSetting} from '../net/syncStore.ts';
 import {SETTING_KEYS} from '../protocol/sync.ts';
+import {onSettingPulled, readSetting, writeSetting} from './syncStore.ts';
 
 export interface ViewSettings {
   /** Show how many frames a second are being drawn. */
@@ -12,7 +12,7 @@ export interface ViewSettings {
    * (input/mouseCapture.ts). */
   captureMouse: boolean;
   /** Send each finished match's replay to the public replay shelf
-   * (app/replayUpload.ts). On unless the player turns it off: the start
+   * (account/replayUpload.ts). On unless the player turns it off: the start
    * menu and the replay notice (ReplayNotice.tsx) say what it sends. */
   shareReplays: boolean;
 }

@@ -18,10 +18,10 @@ import * as State from '../ids/buildingStateEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {isDead, type World} from '../world.ts';
-import {flowSlice} from './history.ts';
 import {populationOf} from './population.ts';
 import {countsAsDefeated} from './submission.ts';
 import {getSlice} from './system.ts';
+import {flowSlice} from './tallies.ts';
 
 export interface Progress {
   have: number;

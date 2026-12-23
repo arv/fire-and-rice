@@ -35,7 +35,7 @@ export function isFileCodec(codec: string): codec is FileCodec {
 }
 
 /** The zstd level files are written with (docs/login.md, "Compression"):
- * by the client's wasm codec (src/net/fileCodec.ts), and by the Worker's
+ * by the client's wasm codec (src/account/fileCodec.ts), and by the Worker's
  * native one for the anonymous replay shelf. */
 export const ZSTD_LEVEL = 9;
 
@@ -53,7 +53,7 @@ export const FILE_ROW_LIMIT = 2000;
 /** The most rows one page of GET /api/files answers. */
 export const FILE_PAGE = 500;
 
-/** A file's display name: what fileStore names files by (src/app/fileStore.ts). */
+/** A file's display name: what fileStore names files by (src/platform/fileStore.ts). */
 export const FILE_NAME = /^[\w .()-]{1,64}$/;
 
 /** The most bytes of the head a row shows (JSON). */

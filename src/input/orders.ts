@@ -7,11 +7,7 @@ import type {SimCommand} from '../sim/commands';
 import * as Ability from '../sim/ids/abilityIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {EntityId} from '../sim/ids/types';
-
-/** An order armed on a key or a button, waiting for the click that names its
- * spot: attack-move (A), move (M), patrol (P), the musketeers' volley (V) or
- * a raid for rice (R, which turns a building while one is being placed). */
-export type OrderMode = 'attack' | 'move' | 'patrol' | 'volley' | 'raid';
+import type {OrderMode} from '../ui/orderKeys';
 
 /** How people are sent to a spot. `half` is the tap's: it walks the first
  * half of the way past everything and fights for the rest. */
@@ -215,18 +211,3 @@ export function keyLetter(e: {key: string; code: string}): string {
   }
   return e.code.startsWith('Key') ? e.code.slice(3) : '';
 }
-
-export const ORDER_KEYS: Readonly<Record<OrderMode, string>> = {
-  attack: 'A',
-  move: 'M',
-  patrol: 'P',
-  volley: 'V',
-  raid: 'R',
-};
-/** The abilities used on the spot, without a click to aim them. */
-export const SPEAR_WALL_KEY = 'W';
-export const CHARGE_KEY = 'C';
-export const HOLD_KEY = 'H';
-export const STOP_KEY = 'S';
-/** Every soldier out of every building of yours. Needs nobody selected. */
-export const SEND_OUT_KEY = 'O';

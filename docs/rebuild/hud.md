@@ -247,7 +247,7 @@ The build menu is a fan in the screen's lower left corner (`src/ui/BuildFan.tsx`
 - A click builds. A finger's first tap brings the head out and a second on
   the same blade builds. Picking a building closes the menu.
 - B opens it, a category's letter opens that category and a building's
-  letter picks it (`src/input/buildKeys.ts`). The building's letter is gold
+  letter picks it (`src/ui/buildKeys.ts`). The building's letter is gold
   in its name, and a key cap while the chord waits for it. Escape goes back a
   step. No keys are shown where nothing points finely.
 - A locked building is a shorter, darker blade with a lock; its head says

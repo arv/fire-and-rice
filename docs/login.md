@@ -20,11 +20,11 @@ replays. Passkeys are not.
 
 | Data | Where | Shape |
 | --- | --- | --- |
-| View and audio settings | localStorage via `stashGet`/`stashSet` (`src/ui/viewSettings.ts`, `src/audio/settings.ts`) | one JSON value per key |
+| View and audio settings | localStorage via `stashGet`/`stashSet` (`src/account/viewSettings.ts`, `src/audio/settings.ts`) | one JSON value per key |
 | Campaign progress | localStorage (`src/ui/campaign.ts`) | a JSON list of finished mission keys; only ever grows |
-| Saved games | OPFS `/saves` (`src/app/saveStore.ts`) | one file per save, named by the time it was written, never rewritten |
-| Replays | OPFS `/replays` (`src/app/replayStore.ts`) | same: one immutable file each |
-| Anonymous replay upload | `src/app/replayUpload.ts` → the Worker's `server/worker/replayShelf.ts` | silent, best effort; see "The anonymous replay shelf" |
+| Saved games | OPFS `/saves` (`src/account/saveStore.ts`) | one file per save, named by the time it was written, never rewritten |
+| Replays | OPFS `/replays` (`src/account/replayStore.ts`) | same: one immutable file each |
+| Anonymous replay upload | `src/account/replayUpload.ts` → the Worker's `server/worker/replayShelf.ts` | silent, best effort; see "The anonymous replay shelf" |
 
 Every piece is either a small value or an immutable, timestamp-named file.
 That makes syncing simple: files are copied, never merged.
@@ -171,7 +171,7 @@ and `/health`. Login adds `/auth/*` and `/api/*` there, and
 `server/worker/index.ts` dispatches them to the auth and API handlers
 before its fall-through to `ASSETS`; an unknown `/api/*` path answers 404
 JSON, never the app shell. The exception is `/api/all-replays` and below,
-the anonymous replay shelf (`src/app/replayUpload.ts`,
+the anonymous replay shelf (`src/account/replayUpload.ts`,
 `server/worker/replayShelf.ts`): the Worker dispatches that prefix to the
 shelf, ahead of the account API, never to the account routes' 404. It reads
 no cookie and belongs to no account (see "The anonymous replay shelf").
@@ -515,7 +515,7 @@ player's shelf. A signed-in player's replays also go to their account.
 Every match a client plays to a decision, and every solo match walked out
 of after 30 seconds, posts its recording to `/api/all-replays`, signed in
 or not, silently and without waiting for the answer
-(`src/app/replayUpload.ts`). It ran on Railway (`server/src/replayApi.ts`)
+(`src/account/replayUpload.ts`). It ran on Railway (`server/src/replayApi.ts`)
 and is ported to the Worker (`server/worker/replayShelf.ts`) with the same
 routes, bodies and answers: the client did not change.
 
@@ -532,7 +532,7 @@ shared with the Node server.
 
 **Storage.** The recording is compressed with zstd at level 9, the level
 account files use (see "Compression"), and stored in R2 at `shelf/<id>`. The
-client's codec (`src/net/fileCodec.ts`) is wasm, and a Worker may not
+client's codec (`src/account/fileCodec.ts`) is wasm, and a Worker may not
 compile WebAssembly from bytes, so the Worker compresses with the runtime's
 own zstd (`node:zlib`); the frames are the same format. The shelf hands a
 recording back decompressed, as plain JSON, as Railway did. A recording at

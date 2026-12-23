@@ -1,6 +1,10 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {
+  completedMissions,
+  markMissionComplete,
+} from '../account/campaignProgress';
 import type {MissionDef} from '../sim/defs/missions';
-import {campaignRows, completedMissions, markMissionComplete} from './campaign';
+import {campaignRows} from './campaign';
 
 const KEY = 'sengoku-campaign';
 const stored = new Map<string, string>();

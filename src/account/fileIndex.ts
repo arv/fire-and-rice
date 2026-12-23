@@ -20,9 +20,9 @@
  * is synced.
  *
  * No network here: the file stores mark their writes and deletes through
- * it (app/accountFiles.ts).
+ * it (account/accountFiles.ts).
  */
-import {stashGet, stashSet} from '../app/stash';
+import {stashGet, stashSet} from '../platform/stash';
 import type {FileKind} from '../protocol/files';
 import {accountKey, activeAccountId} from './activeAccount';
 import {localChanged} from './syncStore';

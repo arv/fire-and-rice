@@ -168,20 +168,20 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
   lobby has it; the HUD has no line for it.
 - **Replay uploads are on, and disclosed.** Every decided match, and a solo
   match quit after half a minute (`worthUploading`), goes to the public
-  shelf (`app/replayUpload.ts`, `server/worker/replayShelf.ts`: R2 under
+  shelf (`account/replayUpload.ts`, `server/worker/replayShelf.ts`: R2 under
   `shelf/`, 500 replays or 256 MB, readable by anyone at `/all-replays`).
   The start page says so in one line under the ways in, as does the lobby
   (an invitation's link opens it past the start page), and the line opens
   the replay notice (`ui/ReplayNotice.tsx`, also reached from the settings):
   what a replay holds, the location the server adds, who can read it, that
   pruning is not deletion, and that it may be used as training data. The
-  setting `shareReplays` (`ui/viewSettings.ts`, on by default) is read by
+  setting `shareReplays` (`account/viewSettings.ts`, on by default) is read by
   `uploadReplay` itself, so off means nothing is sent from that browser.
   A change to what is uploaded, kept or published is a change to that
   notice's words in the same commit.
 - **Replays are pinned, and the pin is strict.** `shared/replayVersion.test.ts`
   fails when the git-tracked playback surface (`src/sim`, `src/shared`,
-  `app/replay.ts`, never a directory glob, so strays cannot move it) or a
+  `protocol/replay.ts`, never a directory glob, so strays cannot move it) or a
   scripted 20-minute three-seat match (`hashWorld`) no longer matches
   `shared/replayPin.json`. Decide whether sim behaviour or the format moved;
   if so bump `REPLAY_VERSION`; either way re-pin with

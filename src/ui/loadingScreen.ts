@@ -8,7 +8,7 @@
  * would have shown, and nothing flashes.
  */
 
-import {BUILD_LABEL} from './buildInfo';
+import {BUILD_LABEL} from '../platform/buildInfo';
 
 function element(): HTMLElement | null {
   return typeof document === 'undefined'

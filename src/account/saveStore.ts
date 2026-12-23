@@ -13,14 +13,14 @@
  * imported file has to pass.
  */
 
-import {roomRefused} from '../net/fileIndex';
-import {accountFiles} from './accountFiles';
 import {
   stampName,
   HEAD_BYTES,
   type ImportResult,
   type StoredFileInfo,
-} from './fileStore';
+} from '../platform/fileStore';
+import {accountFiles} from './accountFiles';
+import {roomRefused} from './fileIndex';
 import {
   looksLikeSave,
   readSaveMeta,
@@ -38,7 +38,7 @@ const saves = accountFiles('save', 'saves', {
 });
 const store = saves.store;
 
-/** The saves as the sync sees them (net/fileSync.ts). */
+/** The saves as the sync sees them (account/fileSync.ts). */
 export const saveShelf = saves.shelf;
 
 export interface SaveFileInfo extends StoredFileInfo {
@@ -130,7 +130,7 @@ export function deleteSaveFile(name: string): Promise<void> {
   return saves.remove(name);
 }
 
-/** Whether the guest has saves on this device (net/guestData.ts); null
+/** Whether the guest has saves on this device (account/guestData.ts); null
  * where they cannot be read, which neither offers them nor answers for
  * them. */
 export const guestHasSaves = saves.guestHas;

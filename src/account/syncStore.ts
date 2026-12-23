@@ -8,7 +8,7 @@
  *
  * No network here: the settings modules load it at boot.
  */
-import {stashGet, stashSet} from '../app/stash';
+import {stashGet, stashSet} from '../platform/stash';
 import {
   MISSION_KEYS,
   SETTING_KEYS,
@@ -88,7 +88,7 @@ function changed(): void {
 }
 
 /** Something else owed to the server changed here (a saved game written
- * or deleted, net/fileIndex.ts): sync once changes pause. */
+ * or deleted, account/fileIndex.ts): sync once changes pause. */
 export function localChanged(): void {
   changed();
 }

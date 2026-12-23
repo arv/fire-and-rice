@@ -21,7 +21,7 @@
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {serializeReplay} from '../../src/app/replay.ts';
+import {serializeReplay} from '../../src/protocol/replay.ts';
 import {parseDifficultyId} from '../../src/sim/defs/difficulty.ts';
 import {TICKS_PER_SECOND} from '../../src/sim/defs/time.ts';
 import * as Match from '../../src/sim/ids/matchStateEnum.ts';

@@ -10,7 +10,7 @@
 export const ACCOUNT_HEADER = 'x-account';
 
 /** The settings that follow a player between devices: the view settings
- * (src/ui/viewSettings.ts) and the sound settings (src/audio/settings.ts),
+ * (src/account/viewSettings.ts) and the sound settings (src/audio/settings.ts),
  * by the keys localStorage keeps them under. */
 export const SETTING_KEYS = {view: 'serf-view', audio: 'serf-audio'} as const;
 

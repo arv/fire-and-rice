@@ -4,16 +4,33 @@
  * loop.
  */
 import {batch} from 'solid-js';
+import {markMissionComplete} from '../account/campaignProgress';
+import {
+  keepFinishedMatch,
+  saveReplayFile,
+  stageReplay,
+  type KeptMatch,
+} from '../account/replayStore';
+import {apiOrigin, uploadReplay, worthUploading} from '../account/replayUpload';
+import {envelopeSave} from '../account/saveEnvelope';
+import {saveWithNotice} from '../account/saveStore';
 import {createMatchAudio} from '../audio/matchAudio';
 import {Controls} from '../input/controls';
 import {installMouseCapture} from '../input/mouseCapture';
+import {stampName} from '../platform/fileStore';
+import {goto} from '../platform/router';
+import type {Screen} from '../platform/screen';
+import {matchReady} from '../platform/serviceWorker';
+import {missionUrl, type GameConfig} from '../protocol/gameConfig';
 import type {NetInfo, StructuralUpdate} from '../protocol/messages';
+import type {ReplayData} from '../protocol/replay';
 import {readRow} from '../protocol/sabLayout';
 import {applyStats} from '../protocol/statsFeed';
 import {ART_STEPS, loadWholeArt, watchArtProgress} from '../render/art/gameArt';
 import {FrameMeter} from '../render/frameMeter';
 import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, VIEW_STEPS} from '../render/matchView';
+import {WorldMirror} from '../render/mirror';
 import {startMark} from '../render/startMark';
 import {START_HEADING} from '../render/viewApi';
 import {inBounds, tileIdx} from '../shared/grid';
@@ -36,13 +53,14 @@ import {
   type Spot,
 } from '../ui/alertView';
 import {TIER_NAMES} from '../ui/buildLock';
-import {markMissionComplete} from '../ui/campaign';
 import {
   countdownNews,
   lapseNews,
   stillPlaying,
   timeLimitOf,
 } from '../ui/endView';
+import {artFailed, showFatal} from '../ui/fatalScreen';
+import {hideLoading, progressLoading, showLoading} from '../ui/loadingScreen';
 import {mountHud} from '../ui/mount';
 import {
   mission,
@@ -74,26 +92,8 @@ import {
 } from '../ui/store';
 import {varietyAlert} from '../ui/varietyView';
 import {seatLabel} from '../ui/vassalView';
-import {artFailed, showFatal} from './fatalScreen';
-import {stampName} from './fileStore';
 import {frameLoop} from './frameLoop';
-import {missionUrl, type GameConfig} from './gameConfig';
 import {HiddenSync} from './hiddenSync';
-import {hideLoading, progressLoading, showLoading} from './loadingScreen';
-import {WorldMirror} from './mirror';
-import type {ReplayData} from './replay';
-import {
-  keepFinishedMatch,
-  saveReplayFile,
-  stageReplay,
-  type KeptMatch,
-} from './replayStore';
-import {apiOrigin, uploadReplay, worthUploading} from './replayUpload';
-import {goto} from './router';
-import {envelopeSave} from './saveEnvelope';
-import {saveWithNotice} from './saveStore';
-import type {Screen} from './screen';
-import {matchReady} from './serviceWorker';
 import {WorkerSimHost} from './simHost';
 import {createWakeLock, domWakeLockPort} from './wakeLock';
 import {coolDown, takeWarm, warmUp} from './warmStart';

@@ -4,8 +4,6 @@
  * (selection, the building being placed).
  */
 import {createSignal} from 'solid-js';
-import type {BuildChord} from '../input/buildKeys';
-import type {OrderMode} from '../input/orders';
 import type {
   BuildingSnap,
   MissionSnap,
@@ -25,7 +23,9 @@ import type {
 import type {Variety} from '../sim/systems/variety';
 import type {Weather} from '../sim/systems/weather';
 import {setAlerts} from './alertView';
+import type {BuildChord} from './buildKeys';
 import type {MinimapOverlay} from './minimapPaint';
+import type {OrderMode} from './orderKeys';
 import type {WorkAim} from './workAreaView';
 
 const CALM: Weather = {rain: false, typhoon: null};
