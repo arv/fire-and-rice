@@ -45,10 +45,12 @@ import {
   MAX_UPLOADS_PER_HOUR,
   endingFrom,
   isReplayId,
+  logUploaded,
   mintReplayId,
   sourceFrom,
   summarize,
 } from '../src/shelf.ts';
+import {cappedBody} from './body.ts';
 import {hashToken} from './session.ts';
 
 const SHELF = '/api/all-replays';
@@ -177,36 +179,6 @@ async function claimSlot(db: D1Database, ip: string, now: number) {
   return meta.changes === 1;
 }
 
-/** The body, or null past the cap, which is refused unread where the
- * request declares its length and as soon as it passes the cap where not. */
-async function readCapped(
-  request: Request,
-  limit: number,
-): Promise<Uint8Array | null> {
-  if (Number(request.headers.get('content-length') ?? 0) > limit) return null;
-  if (!request.body) return new Uint8Array();
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const {done, value} = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const body = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, at);
-    at += chunk.byteLength;
-  }
-  return body;
-}
-
 /** Where the upload came from, by Cloudflare's reading of the address: a
  * place, never the address. XX is "unknown" and T1 is Tor: neither is a
  * place. */
@@ -236,7 +208,7 @@ async function upload(
   }
   let body: Uint8Array | null;
   try {
-    body = await readCapped(request, MAX_UPLOAD_BYTES);
+    body = await cappedBody(request, MAX_UPLOAD_BYTES);
   } catch {
     // The client went away mid-body: there is no one to answer.
     return json(400, {error: 'aborted'});
@@ -276,29 +248,7 @@ async function upload(
     });
     return json(500, {error: 'storage'});
   }
-  logEvent(
-    'replay_upload',
-    `replay ${id} uploaded ` +
-      `(${summary.source}, ${summary.ending}, ${summary.endTick} ticks)`,
-    {
-      ip,
-      ok: true,
-      id,
-      source: summary.source,
-      ending: summary.ending,
-      replayVersion: summary.replayVersion,
-      endTick: summary.endTick,
-      bytes: summary.bytes,
-      storedBytes: stored.byteLength,
-      commands: summary.commands,
-      seats: summary.seats.length,
-      mission: summary.mission ?? null,
-      difficulty: summary.difficulty ?? null,
-      country: location?.country ?? null,
-      region: location?.region ?? null,
-      city: location?.city ?? null,
-    },
-  );
+  logUploaded(ip, summary, {storedBytes: stored.byteLength});
   // After the answer: the client is not waiting on it.
   ctx.waitUntil(pruneShelf(env).catch(err => log('prune', err)));
   return json(201, {id});

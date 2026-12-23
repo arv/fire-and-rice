@@ -283,6 +283,26 @@ function isDecided(room: Room): boolean {
   return room.world?.outcome.state === MatchState.over;
 }
 
+/**
+ * Pump a room on its clock. One that manages to throw despite the screening
+ * at the socket boundary loses its own tick, and nothing else: an uncaught
+ * error would stop the interval, and freeze every match on it.
+ */
+export function pumpSafely(room: Room, nowMs: number): void {
+  try {
+    pumpRoom(room, nowMs);
+  } catch (err) {
+    room.pumpErrors = (room.pumpErrors ?? 0) + 1;
+    // Loud the first time, then occasionally: this fires at 100 Hz.
+    if (room.pumpErrors === 1 || room.pumpErrors % 1000 === 0) {
+      console.error(
+        `[serf] room ${room.code} pump failed (x${room.pumpErrors}):`,
+        err,
+      );
+    }
+  }
+}
+
 /** Advance the world to wall-clock time and broadcast what changed. */
 export function pumpRoom(room: Room, nowMs: number): void {
   const world = room.world;

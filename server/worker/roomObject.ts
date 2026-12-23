@@ -31,7 +31,7 @@ import {
 import {
   EMPTY_ROOM_TTL_MS,
   RoomTable,
-  pumpRoom,
+  pumpSafely,
   type Room,
 } from '../src/rooms.ts';
 import {SignedOut} from './signedOut.ts';
@@ -220,18 +220,7 @@ export class RoomObject extends DurableObject<Env> {
       const room = this.#room;
       if (!room) return;
       const now = Date.now();
-      try {
-        pumpRoom(room, now);
-      } catch (err) {
-        room.pumpErrors = (room.pumpErrors ?? 0) + 1;
-        // Loud the first time, then occasionally: this fires at 100 Hz.
-        if (room.pumpErrors === 1 || room.pumpErrors % 1000 === 0) {
-          console.error(
-            `[serf] room ${room.code} pump failed (x${room.pumpErrors}):`,
-            err,
-          );
-        }
-      }
+      pumpSafely(room, now);
       const decided = room.world?.outcome.state === MatchState.over;
       if (
         // The decision is written down at once, and again a second later

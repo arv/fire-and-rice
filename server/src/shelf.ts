@@ -17,6 +17,7 @@ import type {ReplayData} from '../../src/protocol/replay.ts';
 import {difficultyDef} from '../../src/sim/defs/difficulty.ts';
 import {missionDef} from '../../src/sim/defs/missions.ts';
 import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
+import {logEvent, type LogFields} from './event.ts';
 import type {GeoLocation} from './geo.ts';
 
 /**
@@ -183,4 +184,36 @@ export function summarize(
     chat: replay.chat?.length ?? 0,
     ...(opts.location ? {location: opts.location} : {}),
   };
+}
+
+/** Log a recording's arrival; `more` is what only one of the stores knows. */
+export function logUploaded(
+  ip: string,
+  summary: ReplaySummary,
+  more: LogFields = {},
+): void {
+  const {location} = summary;
+  logEvent(
+    'replay_upload',
+    `replay ${summary.id} uploaded ` +
+      `(${summary.source}, ${summary.ending}, ${summary.endTick} ticks)`,
+    {
+      ip,
+      ok: true,
+      id: summary.id,
+      source: summary.source,
+      ending: summary.ending,
+      replayVersion: summary.replayVersion,
+      endTick: summary.endTick,
+      bytes: summary.bytes,
+      ...more,
+      commands: summary.commands,
+      seats: summary.seats.length,
+      mission: summary.mission ?? null,
+      difficulty: summary.difficulty ?? null,
+      country: location?.country ?? null,
+      region: location?.region ?? null,
+      city: location?.city ?? null,
+    },
+  );
 }
