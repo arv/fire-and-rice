@@ -157,6 +157,11 @@ describe('fitting a plan', () => {
       {building: B.fishery, count: 1, from: Tier.village},
     ]);
     expect(profile.buildOrder.length).toBe(NORMAL.buildOrder.length);
+    const hard = fit({}, ['granary'], aiProfile(D.hard)).profile.buildOrder;
+    expect(hard.slice(0, 2)).toEqual([
+      {building: B.ricePaddy, count: 1, from: Tier.village},
+      {building: B.fishery, count: 1, from: Tier.village},
+    ]);
   });
 
   it('raises a second forester once the smithy stands where the woods are thin', () => {
@@ -165,6 +170,15 @@ describe('fitting a plan', () => {
     expect(indexOf(order, B.forester, 2)).toBeLessThan(
       indexOf(NORMAL.buildOrder, B.forester, 2),
     );
+  });
+
+  it('has that second forester wait for no army at Hard', () => {
+    const base = aiProfile(D.hard);
+    const seconds = (order: readonly AiPlanStep[]): AiPlanStep[] =>
+      order.filter(s => s.building === B.forester && s.count === 2);
+    expect(seconds(base.buildOrder).some(s => s.army)).toBe(true);
+    const order = fit({woods: 'thin'}, [], base).profile.buildOrder;
+    expect(seconds(order).some(s => s.army)).toBe(false);
   });
 
   it('waits with the forester where the woods are deep', () => {

@@ -543,6 +543,33 @@ describe('pressing on after a rout', () => {
     });
   });
 
+  // A castle and a watchtower nearer by, both looked round, and enough at
+  // home for either. Until his army is broken Hard takes the tower, as Normal
+  // does after it too; then it goes for what keeps him in the match.
+  it.each([
+    {difficulty: Difficulty.hard, after: 'castle'},
+    {difficulty: Difficulty.normal, after: 'tower'},
+  ])('goes for the $after, difficulty $difficulty', ({difficulty, after}) => {
+    const aim = (fall: number): string => {
+      const world = field();
+      world.players[0]!.difficulty = difficulty;
+      world.tick = minutes(31);
+      const castle = put(world, B.castle, 1, 60, 40);
+      const nearer = put(world, B.watchtower, 1, 30, 58);
+      muster(world, 0, 34, 36, 30);
+      const brain = lookedOver(world, [centreOf(castle), centreOf(nearer)]);
+      const fallen = muster(world, 1, 40, 36, fall);
+      // Only a look: the soldiers it sees are cut down before it sets out.
+      brain.decide(world);
+      for (const id of fallen) killUnit(world, world.units.get(id)!);
+      const out = orders(world, brain);
+      if (marchesOn(out, castle)) return 'castle';
+      return marchesOn(out, nearer) ? 'tower' : 'neither';
+    };
+    expect(aim(0)).toBe('tower');
+    expect(aim(20)).toBe(after);
+  });
+
   // Four fallen are two to Normal: it would want 15, and waits.
   it('Normal waits after an even trade', () => {
     expect(afterRout(Difficulty.normal, 14, 4, 0).after).toBe(false);

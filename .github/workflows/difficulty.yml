@@ -1,0 +1,37 @@
+name: Difficulty
+
+# Whether each difficulty of the computer player still beats the one below it
+# (tools/ai/duel.ts). Too long for a pull request to wait for, and a pull
+# request that changes the computer player can run it by hand on its branch.
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  duel:
+    name: ${{ matrix.a }} beats ${{ matrix.b }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {a: hard, b: normal}
+          - {a: normal, b: easy}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The sim and the duel import nothing that has to be installed.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+
+      - name: Duel
+        run: >-
+          node tools/ai/duel.ts --a ${{ matrix.a }} --b ${{ matrix.b }}
+          --seeds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20
+          --sizes 80 --minutes 60 --least 0.5

@@ -79,6 +79,7 @@ import {
   choosePolicies,
   stipendsFirst,
   holds,
+  isDue,
   isPlanned,
   tradesAtMarket,
 } from './policies.ts';
@@ -435,13 +436,12 @@ function shortages(ctx: AiContext): Map<GoodId, number> {
   const player = world.players[ctx.owner]!;
   const out = new Map<GoodId, number>();
   for (const step of profile.buildOrder) {
-    const {building: type, count, from, sulfur} = step;
-    if (census.tier < from || countToward(ctx, type, sulfur) >= count) {
+    const {building: type, count, sulfur} = step;
+    if (!isDue(ctx, step) || countToward(ctx, type, sulfur) >= count) {
       continue;
     }
     const def = buildingDef(type);
     if (
-      !isPlanned(ctx, step) ||
       !mayPlace(def, census.tier, player.warriorPolicy) ||
       !missionAllows(world.missionId, type) ||
       !isTimeFor(ctx, type)
@@ -818,11 +818,10 @@ function construct(ctx: AiContext): SimCommand | null {
     ctx.note(`${buildingDef(type).key}: ${why}`);
   };
   for (const step of profile.buildOrder) {
-    const {building: type, count, from, sulfur} = step;
-    if (census.tier < from || countToward(ctx, type, sulfur) >= count) {
+    const {building: type, count, sulfur} = step;
+    if (!isDue(ctx, step) || countToward(ctx, type, sulfur) >= count) {
       continue;
     }
-    if (!isPlanned(ctx, step)) continue;
     const def = buildingDef(type);
     if (!mayPlace(def, census.tier, player.warriorPolicy)) continue;
     if (!missionAllows(world.missionId, type)) continue;

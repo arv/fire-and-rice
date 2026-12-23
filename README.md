@@ -77,6 +77,9 @@ pnpm smoke
   `oracles/`). Run them only through it, never with Vitest alone; `CLAUDE.md`
   says how the work with them goes.
 - `pnpm smoke` boots a world in the server's process and ticks it.
+- Whether Hard still beats Normal, and Normal Easy, is played out each night
+  (`.github/workflows/difficulty.yml`), not in `pnpm test`. Run that workflow
+  by hand on a branch that changes the computer player.
 
 **Replays are pinned.** `src/shared/replayVersion.test.ts` fails when the
 playback code (`src/sim`, `src/shared`, `src/protocol/replay.ts`) or a scripted
