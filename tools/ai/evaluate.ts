@@ -19,12 +19,9 @@ import {
   type Milestone,
 } from '../../src/sim/ai/match.ts';
 import {checkInvariants} from '../../src/sim/debug/invariants.ts';
-import {buildingDef} from '../../src/sim/defs/buildings.ts';
 import {parseDifficultyId} from '../../src/sim/defs/difficulty.ts';
-import {goodDef, goodEntries} from '../../src/sim/defs/goods.ts';
 import {TICKS_PER_SECOND} from '../../src/sim/defs/time.ts';
 import {unitDef} from '../../src/sim/defs/units.ts';
-import * as State from '../../src/sim/ids/buildingStateEnum.ts';
 import * as Status from '../../src/sim/ids/buildingStatusEnum.ts';
 import type {BuildingStatus} from '../../src/sim/ids/types.ts';
 import {isCarrier} from '../../src/sim/systems/logisticsJobs.ts';
@@ -33,15 +30,9 @@ import {
   populationOf,
 } from '../../src/sim/systems/population.ts';
 import {isDead} from '../../src/sim/world.ts';
+import {clock, flag, MINUTE, holdings} from '../sim/report.ts';
 import {GunTally} from './guns.ts';
 import {policyNames} from './policies.ts';
-
-const MINUTE = TICKS_PER_SECOND * 60;
-
-function flag(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i < 0 ? undefined : process.argv[i + 1];
-}
 
 const seeds = (flag('seeds') ?? '1,7,42').split(',').map(Number);
 const seatCount = Number(flag('seats') ?? 2);
@@ -55,12 +46,6 @@ const levels = flag('levels')
 const notes = process.argv.includes('--notes');
 const stalls = process.argv.includes('--stalls');
 
-function clock(tick: number | undefined): string {
-  if (tick === undefined) return '—';
-  const seconds = Math.floor(tick / TICKS_PER_SECOND);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
 /** The policies a seat chose, or "none". */
 function policies(match: AiMatch, seat: number): string {
   return policyNames(match.world.players[seat]!).join(' + ') || 'none';
@@ -68,18 +53,7 @@ function policies(match: AiMatch, seat: number): string {
 
 function town(match: AiMatch, seat: number): string {
   const {world} = match;
-  const buildings = new Map<string, number>();
-  const stock = new Map<string, number>();
-  for (const b of world.buildings.values()) {
-    if (b.owner !== seat || b.dead) continue;
-    const key =
-      buildingDef(b.type).key + (b.state === State.site ? ' (site)' : '');
-    buildings.set(key, (buildings.get(key) ?? 0) + 1);
-    for (const [good, n] of goodEntries(b.stock)) {
-      const name = goodDef(good).key;
-      stock.set(name, (stock.get(name) ?? 0) + n);
-    }
-  }
+  const {buildings, stock} = holdings(world, seat);
   let carriers = 0;
   let soldiers = 0;
   for (const u of world.units.values()) {
@@ -87,12 +61,10 @@ function town(match: AiMatch, seat: number): string {
     if (isCarrier(u)) carriers++;
     if (unitDef(u.kind).soldier) soldiers++;
   }
-  const list = (m: Map<string, number>): string =>
-    [...m].map(([k, n]) => `${k} ${n}`).join(', ');
   return (
     `  seat ${seat}: pop ${populationOf(world, seat)}/` +
     `${populationCapOf(world, seat)}, carriers ${carriers}, ` +
-    `soldiers ${soldiers}, ${policies(match, seat)}\n    ${list(buildings)}\n    store: ${list(stock)}`
+    `soldiers ${soldiers}, ${policies(match, seat)}\n    ${buildings}\n    store: ${stock}`
   );
 }
 
@@ -226,13 +198,15 @@ for (const seed of seeds) {
   for (const [seat, record] of match.seats.entries()) {
     rows.push(
       `${String(seed).padStart(6)} ${seat}  ` +
-        MILESTONES.map(m => clock(record.milestones[m]).padStart(7)).join(' ') +
+        MILESTONES.map(m => clock(record.milestones[m], '—').padStart(7)).join(
+          ' ',
+        ) +
         `  attacks ${record.attacks}, retreats ${record.retreats}, ` +
         `buildings lost ${record.lost}, soldiers lost ${record.soldiersLost}, ` +
         policies(match, seat) +
         ', ' +
-        `powder ${clock(guns.seats[seat]!.firstPowder)}, ` +
-        `1st musketeer ${clock(guns.seats[seat]!.firstMusketeer)}, ` +
+        `powder ${clock(guns.seats[seat]!.firstPowder, '—')}, ` +
+        `1st musketeer ${clock(guns.seats[seat]!.firstMusketeer, '—')}, ` +
         `musketeers ${guns.seats[seat]!.raised}, shots ${guns.seats[seat]!.shots}`,
     );
     for (const [key, counts] of record.statuses) {

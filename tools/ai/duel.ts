@@ -32,15 +32,9 @@ import type {DifficultyId} from '../../src/sim/ids/types.ts';
 import * as U from '../../src/sim/ids/unitTypeIdEnum.ts';
 import {strengthOf} from '../../src/sim/strength.ts';
 import {isDead} from '../../src/sim/world.ts';
+import {clock, flag, MINUTE} from '../sim/report.ts';
 import {GunTally} from './guns.ts';
 import {policyNames} from './policies.ts';
-
-const MINUTE = TICKS_PER_SECOND * 60;
-
-function flag(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i < 0 ? undefined : process.argv[i + 1];
-}
 
 const a = parseDifficultyId(flag('a'));
 const b = parseDifficultyId(flag('b'));
@@ -63,12 +57,8 @@ const odds = (side: string): AiPolicyOdds | undefined => {
 };
 const oddsA = odds('a');
 const oddsB = odds('b');
-
-function clock(tick: number | undefined): string {
-  if (tick === undefined) return '   —  ';
-  const s = Math.floor(tick / TICKS_PER_SECOND);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`.padStart(6);
-}
+const time = (tick: number | undefined): string =>
+  clock(tick, '   —  ').padStart(6);
 
 interface Row {
   a: DifficultyId;
@@ -204,13 +194,13 @@ for (const size of sizes) {
       }
       const ms = match.seats.map(
         s =>
-          `fort ${clock(s.milestones.tierII)} castle ${clock(s.milestones.castle)}`,
+          `fort ${time(s.milestones.tierII)} castle ${time(s.milestones.castle)}`,
       );
       console.log(
         `size ${size} seed ${seed} ${swap ? 'swapped' : 'plain  '}: ` +
           `${difficultyDef(difficulties[0]!).key} v ${difficultyDef(difficulties[1]!).key}  ` +
           `${result === 'open' ? 'open ' : `seat ${world.outcome.winner} (${difficultyDef(result === 'a' ? a : b).key}) wins`} ` +
-          `at ${clock(t)} first death ${clock(firstDeath)}  [${ms.join(' | ')}]  guns ${mostGuns.join('/')} famines ${match.seats.map(s => s.famines).join('/')} soldiers lost ${match.seats.map(s => s.soldiersLost).join('/')} rice stolen ${match.seats.map(s => s.riceTaken).join('/')} (home ${match.seats.map(s => s.riceHome).join('/')}, dropped ${match.seats.map(s => s.riceDropped).join('/')})` +
+          `at ${time(t)} first death ${time(firstDeath)}  [${ms.join(' | ')}]  guns ${mostGuns.join('/')} famines ${match.seats.map(s => s.famines).join('/')} soldiers lost ${match.seats.map(s => s.soldiersLost).join('/')} rice stolen ${match.seats.map(s => s.riceTaken).join('/')} (home ${match.seats.map(s => s.riceHome).join('/')}, dropped ${match.seats.map(s => s.riceDropped).join('/')})` +
           `  policies ${chose.map(c => c.join('+') || 'none').join(' | ')}` +
           (broken.size > 0 ? `  INVARIANTS: ${[...broken].join('; ')}` : ''),
       );
@@ -224,7 +214,7 @@ const won = (who: 'a' | 'b'): number =>
 const open = rows.filter(r => r.result === 'open');
 const median = (xs: number[]): string => {
   const s = [...xs].sort((x, y) => x - y);
-  return s.length === 0 ? '—' : clock(s[Math.floor(s.length / 2)]).trim();
+  return s.length === 0 ? '—' : time(s[Math.floor(s.length / 2)]).trim();
 };
 const decided = rows.filter(r => r.result !== 'open');
 console.log(

@@ -7,7 +7,7 @@
 import {AiSeats} from '../../src/sim/aiSeats.ts';
 import {createWorldAsync} from '../../src/sim/create.ts';
 import {buildingDef} from '../../src/sim/defs/buildings.ts';
-import {campaignMissions} from '../../src/sim/defs/missions.ts';
+import {campaignMissions, missionConfig} from '../../src/sim/defs/missions.ts';
 import {seconds} from '../../src/sim/defs/time.ts';
 import * as Status from '../../src/sim/ids/buildingStatusEnum.ts';
 import {NO_ID} from '../../src/sim/ids/types.ts';
@@ -15,10 +15,7 @@ import {tickWorld} from '../../src/sim/tick.ts';
 
 for (const {id, def} of campaignMissions('crow')) {
   const world = await createWorldAsync({
-    seed: def.seed,
-    players: def.players.map(p => ({...p})),
-    mission: id,
-    ...(def.conquestOnly ? {conquestOnly: true} : {}),
+    ...missionConfig(id),
     adminEnabled: false,
   });
   const rivals = new AiSeats(world);

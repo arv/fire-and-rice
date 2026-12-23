@@ -23,12 +23,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {serializeReplay} from '../../src/protocol/replay.ts';
 import {parseDifficultyId} from '../../src/sim/defs/difficulty.ts';
-import {TICKS_PER_SECOND} from '../../src/sim/defs/time.ts';
 import * as Match from '../../src/sim/ids/matchStateEnum.ts';
 import {strengthOf} from '../../src/sim/strength.ts';
 import {isDead} from '../../src/sim/world.ts';
+import {clock, flag, MINUTE} from '../sim/report.ts';
 import {ClaudeCode} from './claudeCode.ts';
-import {clock, rulesText} from './general.ts';
+import {rulesText} from './general.ts';
 import {
   debriefText,
   LESSONS_SCHEMA,
@@ -39,15 +39,8 @@ import {
 } from './lessons.ts';
 import {playLlmMatch, twice, type Seat} from './llmMatch.ts';
 
-const MINUTE = TICKS_PER_SECOND * 60;
-
-function flag(name: string, otherwise: string): string {
-  const i = process.argv.indexOf(`--${name}`);
-  return (i < 0 ? undefined : process.argv[i + 1]) ?? otherwise;
-}
-
 function count(name: string, otherwise: number): number {
-  const n = Number(flag(name, String(otherwise)));
+  const n = Number(flag(name) ?? otherwise);
   if (!Number.isFinite(n) || n <= 0) {
     throw new Error(`--${name} takes a number above 0`);
   }
@@ -58,12 +51,12 @@ const seed = count('seed', 1);
 const mapSize = count('size', 80);
 const minutes = count('minutes', 60);
 const every = count('every', 0.5);
-const effort = flag('effort', 'low');
-const fresh = flag('fresh', 'none');
+const effort = flag('effort') ?? 'low';
+const fresh = flag('fresh') ?? 'none';
 if (!['none', 'a', 'b', 'both'].includes(fresh)) {
   throw new Error('--fresh takes a, b or both');
 }
-const names = [flag('a', 'opus'), flag('b', 'opus')] as const;
+const names = [flag('a') ?? 'opus', flag('b') ?? 'opus'] as const;
 const label = (seat: number): string =>
   `${seat === 0 ? 'A' : 'B'} (${names[seat]})`;
 

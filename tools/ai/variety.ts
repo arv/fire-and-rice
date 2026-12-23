@@ -21,16 +21,10 @@ import {computerBrain} from '../../src/sim/ai/brain.ts';
 import {createMatch, type Milestone} from '../../src/sim/ai/match.ts';
 import {buildingDef} from '../../src/sim/defs/buildings.ts';
 import {parseDifficultyId} from '../../src/sim/defs/difficulty.ts';
-import {TICKS_PER_SECOND} from '../../src/sim/defs/time.ts';
 import {HOME_LAYOUTS, OMENS} from '../../src/sim/defs/variety.ts';
 import * as Match from '../../src/sim/ids/matchStateEnum.ts';
+import {clock, flag, MINUTE} from '../sim/report.ts';
 
-const MINUTE = TICKS_PER_SECOND * 60;
-
-function flag(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i < 0 ? undefined : process.argv[i + 1];
-}
 const list = (name: string, fallback: string): string[] =>
   (flag(name) ?? fallback).split(',').filter(s => s.length > 0);
 
@@ -147,11 +141,6 @@ function play(label: string, home: string, omen: string): Run {
   return run;
 }
 
-function clock(tick: number | undefined): string {
-  if (tick === undefined) return '—';
-  const s = Math.floor(tick / TICKS_PER_SECOND);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
 function median(xs: readonly number[]): number | undefined {
   const s = [...xs].sort((x, y) => x - y);
   return s.length === 0 ? undefined : s[Math.floor(s.length / 2)];
@@ -176,7 +165,7 @@ for (const run of runs) {
       const at = s.milestones[m];
       return at === undefined ? [] : [at];
     });
-    return `${m} ${clock(median(got))} (${got.length})`;
+    return `${m} ${clock(median(got), '—')} (${got.length})`;
   }).join('  ');
   const famines = median(run.seats.map(s => s.famines));
   const prestige = median(run.seats.map(s => s.prestige));
