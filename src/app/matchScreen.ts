@@ -5,26 +5,17 @@
  */
 import {batch} from 'solid-js';
 import {markMissionComplete} from '../account/campaignProgress';
-import {
-  keepFinishedMatch,
-  saveReplayFile,
-  stageReplay,
-  type KeptMatch,
-} from '../account/replayStore';
-import {apiOrigin, uploadReplay, worthUploading} from '../account/replayUpload';
 import {envelopeSave} from '../account/saveEnvelope';
 import {saveWithNotice} from '../account/saveStore';
 import {createMatchAudio} from '../audio/matchAudio';
 import {Controls} from '../input/controls';
 import {installMouseCapture} from '../input/mouseCapture';
-import {stampName} from '../platform/fileStore';
 import {goto} from '../platform/router';
 import type {Screen} from '../platform/screen';
 import {matchReady} from '../platform/serviceWorker';
 import {missionUrl, type GameConfig} from '../protocol/gameConfig';
 import type {NetInfo, StructuralUpdate} from '../protocol/messages';
 import type {ReplayData} from '../protocol/replay';
-import {readRow} from '../protocol/sabLayout';
 import {applyStats} from '../protocol/statsFeed';
 import {ART_STEPS, loadWholeArt, watchArtProgress} from '../render/art/gameArt';
 import {FrameMeter} from '../render/frameMeter';
@@ -32,16 +23,11 @@ import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, VIEW_STEPS} from '../render/matchView';
 import {WorldMirror} from '../render/mirror';
 import {startMark} from '../render/startMark';
-import {START_HEADING} from '../render/viewApi';
-import {inBounds, tileIdx} from '../shared/grid';
 import {missionAllows, missionDef} from '../sim/defs/missions';
-import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
-import {WINTER_WORK_SPEED} from '../sim/defs/seasons';
 import {EVERYONE, type GameEvent} from '../sim/events';
 import {footprintCentre, footprintOf} from '../sim/footprint';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
-import * as EventKind from '../sim/ids/eventKindEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import type {Owner} from '../sim/ids/types';
 import {
@@ -50,15 +36,8 @@ import {
   plantingDue,
   postAlert,
   setAlerts,
-  type Spot,
 } from '../ui/alertView';
-import {TIER_NAMES} from '../ui/buildLock';
-import {
-  countdownNews,
-  lapseNews,
-  stillPlaying,
-  timeLimitOf,
-} from '../ui/endView';
+import {lapseNews, stillPlaying} from '../ui/endView';
 import {artFailed, showFatal} from '../ui/fatalScreen';
 import {hideLoading, progressLoading, showLoading} from '../ui/loadingScreen';
 import {mountHud} from '../ui/mount';
@@ -91,27 +70,14 @@ import {
   standstill,
 } from '../ui/store';
 import {varietyAlert} from '../ui/varietyView';
-import {seatLabel} from '../ui/vassalView';
 import {frameLoop} from './frameLoop';
 import {HiddenSync} from './hiddenSync';
+import {HomeView} from './homeView';
+import {noticeOf} from './matchNews';
+import {MatchRecording} from './matchRecording';
 import {WorkerSimHost} from './simHost';
 import {createWakeLock, domWakeLockPort} from './wakeLock';
 import {coolDown, takeWarm, warmUp} from './warmStart';
-
-/** What each season's first day is news of, in season order. */
-const SEASON_NEWS = [
-  'Spring: farmers plant the paddies.',
-  'Summer: rice grows. Typhoons can strike.',
-  'Autumn: the harvest begins.',
-  `Winter: carriers and construction at ${Math.round(WINTER_WORK_SPEED * 100)}% speed.`,
-];
-
-function ceremonyNews(rank: number): string {
-  const earned = `Tea ceremony: +${PRESTIGE_PER_CEREMONY} prestige`;
-  return rank > 0
-    ? `${earned}, and a samurai rose to rank ${rank}.`
-    : `${earned}.`;
-}
 
 /** How long the worker waits on a quit match's recording before it goes:
  * the point at which one that has not answered is taken not to. */
@@ -250,50 +216,8 @@ export async function runMatch(
       viewer: myPlayerId,
     });
     teardown.push(() => audio.dispose());
-    /** The seat's headquarters, while it stands. */
-    const homeSpot = (): Spot | undefined => {
-      const hq = [...mirror.buildings.values()].find(
-        b => b.owner === myPlayerId() && b.type === BuildingTypeId.headquarters,
-      );
-      if (hq) return {...footprintCentre(footprintOf(hq)), buildingId: hq.id};
-      // A band with no town (a mission's camp): where its people stand.
-      let n = 0;
-      let x = 0;
-      let y = 0;
-      const people = init.reader.latest;
-      for (let i = 0; i < people.count; i++) {
-        if (readRow(people, i).owner !== myPlayerId()) continue;
-        n++;
-        x += people.xs[i]!;
-        y += people.ys[i]!;
-      }
-      return n > 0 ? {x: x / n, y: y / n} : undefined;
-    };
-    /** Where to centre the view for a spot to stand a little above the
-     * middle: three tiles nearer the camera than it, looking `heading`. */
-    const below = (spot: Spot, heading: number): {x: number; y: number} => ({
-      x: spot.x - Math.sin(heading) * 3,
-      y: spot.y + Math.cos(heading) * 3,
-    });
-    /** Look at a spot so that it stands a little above the middle of the
-     * view, whichever way the camera looks. */
-    const lookAbove = (spot: Spot): void => {
-      const at = below(spot, view.heading());
-      view.focusOn(at.x, at.y);
-    };
-    const start = homeSpot();
-    if (start) lookAbove(start);
-    /** A band with no town is not known of until the first word of its
-     * people is in: the view opens on it then (the loop, below). */
-    let opened = !!start;
-    /** The compass and N: turn back to the start's heading and glide to the
-     * headquarters, where a match opens (Erik, 2026-12-08). The zoom stays
-     * as the player left it. Without a headquarters standing, only the
-     * turn. */
-    const faceHome = (): void => {
-      const home = homeSpot();
-      view.faceStart(home && below(home, START_HEADING));
-    };
+    const home = new HomeView(view, mirror, init.reader, myPlayerId);
+    home.open();
 
     let resumeSpeed = 1;
     const changeSpeed = (next: number): void => {
@@ -315,7 +239,7 @@ export async function runMatch(
     const controls = new Controls({
       canvas,
       view,
-      faceHome,
+      faceHome: () => home.face(),
       mirror,
       units: init.reader,
       // A replay's orders are all in its log.
@@ -348,74 +272,12 @@ export async function runMatch(
       ![...mirror.buildings.values()].some(
         b => b.owner === myPlayerId() && b.type === BuildingTypeId.ricePaddy,
       );
-    /** How far the match got, for whether quitting it is worth filing. */
-    let lastTick = 0;
-    /** The match was seen still being played, so its end happened here. */
-    let playedOut = false;
-    /** The server a finished match is filed with: read now, while the
-     * address bar is still this match's (see uploadReplay). */
-    const uploadOrigin = apiOrigin();
-    /** This match's log, as far as it goes. */
-    const requestLog = (): Promise<string> => host.requestReplay();
-    /** The worker's half of keeping the decided match: its log, which a
-     * screen torn down right after the end must stay up to receive. */
-    let keptLog: Promise<string> | null = null;
-    /** The decided match, filed on the shelf once (keepFinishedMatch). */
-    let kept: Promise<KeptMatch | null> | null = null;
-    const keep = (): Promise<KeptMatch | null> => {
-      if (kept) return kept;
-      keptLog = requestLog();
-      kept = keptLog.then(data =>
-        data
-          ? keepFinishedMatch(data, {
-              endedAt: new Date(),
-              source: net ? 'net' : 'solo',
-              origin: uploadOrigin,
-            })
-          : null,
-      );
-      return kept;
-    };
-    // Leaving holds the worker for the recording it still owes: the
-    // decided match's, if keeping it is under way, or else the log of a
-    // match walked out of, which goes up to the server too: a game people
-    // leave says where the game loses them. Not a networked one, whose
-    // relay will not hand out a live room's log, and not one bounced off
-    // before it was a game (worthUploading). Pushed after the worker's
-    // step, so it runs before it.
-    teardown.push(() => {
-      if (keptLog) {
-        quitReport = keptLog;
-        return;
-      }
-      if (replay || net || !worthUploading('abandoned', lastTick)) return;
-      const log = requestLog();
-      quitReport = log;
-      void log.then(data =>
-        uploadReplay(data, {
-          source: 'solo',
-          ending: 'abandoned',
-          origin: uploadOrigin,
-        }),
-      );
-    });
-    const decided = (): boolean => outcome()?.state === Match.over;
-    /** Play this match back: the kept file once it is decided, and before
-     * that (a solo seat out while the computers fight on) the log so far,
-     * through the scratch slot. */
-    const watchReplay = (): void => {
-      const ready = decided()
-        ? keep().then(match => match?.url ?? null)
-        : requestLog().then(async data => {
-            if (!data) return null;
-            await stageReplay(data);
-            return '?rewatch';
-          });
-      void ready.then(url => {
-        if (url) goto(url, {force: true});
-        else setNotice('No replay to watch');
-      });
-    };
+    const recording = replay
+      ? null
+      : new MatchRecording(() => host.requestReplay(), net ? 'net' : 'solo');
+    // Leaving holds the worker for the recording it still owes. Pushed after
+    // the worker's step, so it runs before it.
+    teardown.push(() => (quitReport = recording?.leave() ?? null));
     /** A replay is shown, from the frame the mirror has just taken, as a
      * seat of it saw it, or without the fog (StructuralUpdate.watch). */
     const watchAs = (seat: Owner, withFog: boolean): void => {
@@ -431,20 +293,6 @@ export async function runMatch(
       });
       view.watch(seat, withFog);
     };
-    /** Where the camera is, the seat now watched may never have been: go to
-     * its home. */
-    const lookWhereSeen = (): void => {
-      const fog = view.fog();
-      const corners = view.viewCorners();
-      const mid = (of: 'x' | 'y'): number =>
-        Math.floor(corners.reduce((sum, c) => sum + c[of], 0) / corners.length);
-      const {size} = mirror.map;
-      const [x, y] = [mid('x'), mid('y')];
-      const dark =
-        fog && !(inBounds(x, y, size) && fog.explored[tileIdx(x, y, size)]);
-      const home = homeSpot();
-      if (dark && home) lookAbove(home);
-    };
     const hear = (event: GameEvent, tick: number): void => {
       if (event.playerId !== EVERYONE && event.playerId !== myPlayerId()) {
         return;
@@ -452,39 +300,13 @@ export async function runMatch(
       const card = alertFor(event, {
         viewer: myPlayerId(),
         buildingOf: id => mirror.buildings.get(id),
-        home: homeSpot(),
+        home: home.spot(),
         tick,
         missionKey: missionDef(mission()?.id ?? -1)?.key,
       });
       if (card) postAlert(card);
-      if (event.kind === EventKind.prestigeCountdown) {
-        setNotice(
-          countdownNews(
-            event.leader,
-            myPlayerId(),
-            event.endTick,
-            timeLimitOf(outcome()),
-          ),
-        );
-      } else if (
-        event.kind === EventKind.playerDefeated &&
-        event.loser !== myPlayerId()
-      ) {
-        setNotice(
-          `${seatLabel(event.loser, myPlayerId())} is out of the match.`,
-        );
-      }
-      if (event.kind === EventKind.tierUnlocked) {
-        setNotice(
-          `Tier ${'I'.repeat(event.tier)}: ${TIER_NAMES[event.tier]} unlocked`,
-        );
-      }
-      if (event.kind === EventKind.teaCeremony) {
-        setNotice(ceremonyNews(event.rank));
-      }
-      if (event.kind === EventKind.seasonChanged) {
-        setNotice(SEASON_NEWS[event.season]!);
-      }
+      const notice = noticeOf(event, myPlayerId(), outcome());
+      if (notice) setNotice(notice);
     };
     teardown.push(() => controls.dispose());
     teardown.push(installMouseCapture());
@@ -526,19 +348,17 @@ export async function runMatch(
                 }).then(setNotice);
               },
             }),
-        ...(replay ? {} : {onWatchReplay: watchReplay, replayWaits: !!net}),
-        ...(replay
-          ? {}
-          : {
+        ...(recording
+          ? {
+              replayWaits: !!net,
+              onWatchReplay: () => {
+                void recording.watch().then(url => {
+                  if (url) goto(url, {force: true});
+                  else setNotice('No replay to watch');
+                });
+              },
               onSaveReplay: () => {
-                // A decided match is already on the shelf: name it rather
-                // than file a second copy.
-                const saved = decided()
-                  ? keep().then(match => match?.name ?? null)
-                  : requestLog().then(data =>
-                      data ? saveReplayFile(stampName(new Date()), data) : null,
-                    );
-                void saved.then(name => {
+                void recording.save().then(name => {
                   setNotice(
                     name
                       ? `Replay saved as ${name}`
@@ -550,7 +370,8 @@ export async function runMatch(
                   );
                 });
               },
-            }),
+            }
+          : {}),
         ...(replay
           ? {}
           : {
@@ -611,7 +432,7 @@ export async function runMatch(
           viewCorners: () => view.viewCorners(),
           focusOn: (x, y) => view.focusOn(x, y),
           heading: () => view.heading(),
-          faceHome,
+          faceHome: () => home.face(),
           orderArmed: () => controls.orderArmed(),
           order: (x, y, secondary, px, py, queue) =>
             controls.orderAtMapPoint(x, y, secondary, px, py, queue),
@@ -624,21 +445,20 @@ export async function runMatch(
       // Before the view takes the frame: its ground is that seat's.
       if (msg.watch) watchAs(msg.watch.seat, msg.watch.fog);
       view.update(changes, msg);
-      if (msg.watch) lookWhereSeen();
+      if (msg.watch) home.leaveTheDark();
       view.setDebugOverlay(msg.debug ?? null);
       audio.structural(msg);
       batch(() => {
         // The first frame brings the mission with it: ask of that one. A
         // replay's watcher can build nothing, so is not told to.
         if (
-          !replay &&
-          plantingDue(lastTick, msg.tick) &&
+          recording &&
+          plantingDue(recording.lastTick, msg.tick) &&
           needsPaddy((msg.mission ?? mission())?.id ?? -1)
         ) {
-          postAlert(plantingAlert(msg.tick, homeSpot()));
+          postAlert(plantingAlert(msg.tick, home.spot()));
         }
         setSimTick(msg.tick);
-        lastTick = msg.tick;
         if (msg.players) setPlayers(msg.players);
         const news = msg.stats;
         if (news) setStats(held => applyStats(held, news));
@@ -649,25 +469,19 @@ export async function runMatch(
         setOutcome(msg.outcome);
         // A live match stands still at its end and files its own replay.
         // (A replay stops itself at the end of its log, and says so.)
-        if (msg.outcome.state !== Match.over) playedOut = true;
-        else if (!replay) {
-          standStill();
-          // Only a match decided here: a save loaded already decided was
-          // kept when it ended, and would file a copy on every load.
-          if (playedOut) void keep();
-        }
+        const over = msg.outcome.state === Match.over;
+        if (over && recording) standStill();
+        recording?.saw(msg.tick, over);
         if (msg.mission) {
           setMission(msg.mission);
-          const won =
-            msg.outcome.state === Match.over &&
-            msg.outcome.winner === myPlayerId();
+          const won = over && msg.outcome.winner === myPlayerId();
           const key = missionKey();
           if (won && key && !replay) markMissionComplete(key);
         }
         if (msg.weather) setWeather(msg.weather);
         if (msg.variety) {
           setVariety(msg.variety);
-          const card = varietyAlert(msg.variety, homeSpot());
+          const card = varietyAlert(msg.variety, home.spot());
           if (card) postAlert(card);
         }
         // Almost always empty both times: a new empty array is a change to
@@ -768,14 +582,7 @@ export async function runMatch(
           }
         },
         () => setSimTick(init.reader.tick),
-        () => {
-          if (opened) return;
-          const at = homeSpot();
-          if (at) {
-            lookAbove(at);
-            opened = true;
-          }
-        },
+        () => home.open(),
       ]),
     );
     return screen;
