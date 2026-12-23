@@ -17,12 +17,9 @@ import {readFileSync} from 'node:fs';
 import type {UploadedReplay} from '../../src/account/replayUpload.ts';
 import {parseReplay} from '../../src/protocol/replay.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
+import {flag} from '../sim/report.ts';
 import {playBack, unreadable, type MatchReport} from './shelfReport.ts';
 
-function flag(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i < 0 ? undefined : process.argv[i + 1];
-}
 const origin = flag('origin') ?? 'https://fireandrice.app';
 const key = flag('key');
 const since = flag('since');

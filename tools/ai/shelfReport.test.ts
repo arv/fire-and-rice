@@ -6,7 +6,8 @@ import * as Good from '../../src/sim/ids/goodIdEnum.ts';
 import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
 import {historySlice} from '../../src/sim/systems/history.ts';
 import {getSlice} from '../../src/sim/systems/system.ts';
-import {MINUTE, playBack, unreadable} from './shelfReport.ts';
+import {MINUTE} from '../sim/report.ts';
+import {playBack, unreadable} from './shelfReport.ts';
 
 const SEED = 5;
 const SIZE = 64;
