@@ -131,7 +131,7 @@ From the bottom up; a directory imports only what is above it in this list
 - `src/net`: the lobby's socket, and prediction in multiplayer.
 - `src/render`: the three.js view: ground, buildings, people, goods and the
   camera.
-- `src/audio`: the sounds, the music and where they are heard from.
+- `src/audio`: the sounds and where they are heard from.
 - `src/ui`: the interface in SolidJS: menus, the HUD and the panels.
 - `src/input`: pointer, touch and keys into selection and orders.
 - `src/editor`: the map editor.
