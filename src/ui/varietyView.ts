@@ -4,7 +4,13 @@
  * bar for as long as it lasts. The classic valley under no omen is the
  * match as it always was, and says nothing.
  */
-import {homeLayout, omenDef, type OmenDef} from '../sim/defs/variety';
+import {
+  HOME_LAYOUTS,
+  homeLayout,
+  OMENS,
+  omenDef,
+  type OmenDef,
+} from '../sim/defs/variety';
 import type {Variety} from '../sim/systems/variety';
 import type {Alert, Spot} from './alertView';
 
@@ -44,4 +50,35 @@ export function varietyAlert(v: Variety, home: Spot | undefined): Alert | null {
     text: lines.map(l => `${l.name}: ${l.about}`).join(' '),
     at: home,
   };
+}
+
+/** What a match asks of the omens, as the settings name them. */
+export type OmensRequest = readonly string[] | 'random';
+
+/** The one omen the settings' select shows: "none", an omen's key, or
+ * "random". The select names one at a time; of several, the first. */
+export function omenChoice(omens: OmensRequest | undefined): string {
+  if (omens === 'random') return omens;
+  return omens?.[0] ?? 'none';
+}
+
+/** What the select's choice asks for; undefined for none. */
+export function omensOfChoice(choice: string): OmensRequest | undefined {
+  if (choice === 'none') return undefined;
+  return choice === 'random' ? choice : [choice];
+}
+
+/** What the chosen home ground and omen do, in a line each. */
+export function choiceBlurb(home: string, omen: string): string {
+  const ground =
+    home === 'random'
+      ? 'A home ground drawn by chance.'
+      : (HOME_LAYOUTS.find(h => h.key === home)?.about ?? '');
+  const years =
+    omen === 'none'
+      ? 'No omen: the years run as they always have.'
+      : omen === 'random'
+        ? 'One or two omens drawn by chance.'
+        : (OMENS.find(o => o.key === omen)?.about ?? '');
+  return `${ground} ${years}`;
 }

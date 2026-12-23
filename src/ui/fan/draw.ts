@@ -329,6 +329,8 @@ export interface Scene {
   headOf(index: number): HeadLayout;
   lockIcon: readonly string[];
   sealIcon: readonly string[];
+  /** Where the seal's ink goes (shape.ts: sealInk). */
+  sealInk: readonly [number, number];
 }
 
 export function draw(sc: Scene): string {
@@ -525,8 +527,7 @@ export function draw(sc: Scene): string {
     solid(chosenParts, sc.flash ? VERMILION_FLASH : VERMILION, VERMILION_LINE) +
     top +
     chosenIcon +
-    // The ink's middle is the middle of what shows of the seal.
-    `<g transform="translate(18,-19.5)">${icon(sc.sealIcon, '#fbecd4', 1.25)}</g>` +
+    `<g transform="translate(${sc.sealInk[0]},${sc.sealInk[1]})">${icon(sc.sealIcon, '#fbecd4', 1.25)}</g>` +
     focusRing(sc)
   );
 }

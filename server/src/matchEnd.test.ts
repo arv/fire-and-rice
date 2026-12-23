@@ -4,6 +4,7 @@
  */
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import type {WebSocket} from 'ws';
+import type {LobbyConfig} from '../../src/protocol/lobby.ts';
 import type {OutcomeSnap, PlayerSnap} from '../../src/protocol/messages.ts';
 import {parseReplay} from '../../src/protocol/replay.ts';
 import {decodeState} from '../../src/protocol/state.ts';
@@ -14,6 +15,7 @@ import {hashWorld} from '../../src/sim/hash.ts';
 import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
 import * as EventKind from '../../src/sim/ids/eventKindEnum.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
+import {varietyOf} from '../../src/sim/systems/variety.ts';
 import {tickWorld} from '../../src/sim/tick.ts';
 import {setLogSink} from './event.ts';
 import {roomFromRecord, roomToRecord} from './roomRecord.ts';
@@ -51,14 +53,18 @@ function advance(room: Room, ticks: number): void {
   }
 }
 
-function match(humans: number, conquestOnly = false, deadline?: number) {
+function match(
+  humans: number,
+  conquestOnly = false,
+  more: Partial<LobbyConfig> = {},
+) {
   const room = table.createRoom('closed', {
     ai: 0,
     seed: 7,
     size: DEFAULT_MAP_SIZE,
     difficulty: 'normal',
     conquestOnly,
-    ...(deadline !== undefined ? {deadline} : {}),
+    ...more,
   });
   const seats: {seat: Seat; frames: Uint8Array[]}[] = [];
   for (let i = 0; i < humans; i++) {
@@ -144,13 +150,24 @@ describe('the end of a networked match', () => {
   });
 
   it('keeps the time limit in its replay', () => {
-    const {room, seats} = match(2, false, 45);
+    const {room, seats} = match(2, false, {deadline: 45});
     queueCommands(room, seats[1]!.seat, 1, [{kind: CommandKind.surrender}]);
     advance(room, 1);
     const replay = parseReplay(replayFor(room, seats[0]!.seat)!)!;
     expect(replay.config.deadlineMinutes).toBe(45);
     expect(createWorld(replay.config).outcome.deadline).toBe(
       room.world!.outcome.deadline,
+    );
+  });
+
+  it('keeps the home ground and omens in its replay', () => {
+    const {room, seats} = match(2, false, {home: 'random', omens: 'random'});
+    queueCommands(room, seats[1]!.seat, 1, [{kind: CommandKind.surrender}]);
+    advance(room, 1);
+    const replay = parseReplay(replayFor(room, seats[0]!.seat)!)!;
+    expect(replay.config).toMatchObject({home: 'random', omens: 'random'});
+    expect(varietyOf(createWorld(replay.config))).toEqual(
+      varietyOf(room.world!),
     );
   });
 

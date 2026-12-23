@@ -2,7 +2,10 @@ import {describe, expect, it} from 'vitest';
 import {draw, headLayout, type Blade, type Scene} from './draw';
 import {
   LOCKED_TIP,
+  HUB,
   NECK,
+  SEAL,
+  sealInk,
   SWEEP,
   bladeSlots,
   catSlot,
@@ -109,7 +112,10 @@ describe('what the pointer is on', () => {
 
   it('a blade, a locked one only as far as it reaches', () => {
     expect(hit(...spot(260, 30), base)).toEqual({kind: 'blade', index: 1});
-    expect(hit(...spot(NECK - 1, 30), base)).toEqual({kind: 'blade', index: 1});
+    expect(hit(...spot(NECK - 1, 30), base)).toEqual({
+      kind: 'blade',
+      index: 1,
+    });
     expect(hit(...spot(LOCKED_TIP, 55), base)).toEqual({
       kind: 'blade',
       index: 2,
@@ -117,8 +123,21 @@ describe('what the pointer is on', () => {
     expect(hit(...spot(NECK - 1, 55), base)).toBeNull();
   });
 
-  it('no blade while they are folded away', () => {
-    expect(hit(...spot(260, 30), {...base, blades: [], locked: []})).toBeNull();
+  it('a category across the buildings’ ground while they are folded away', () => {
+    const folded = {...base, blades: [], locked: [], bare: true};
+    expect(hit(...spot(260, 30), folded)).toEqual({kind: 'cat', index: 1});
+    expect(hit(...spot(NECK - 1, 80), folded)).toEqual({
+      kind: 'cat',
+      index: 4,
+    });
+    expect(hit(...spot(NECK + 1, 80), folded)).toBeNull();
+    expect(hit(...spot(260, 45), folded)).toBeNull();
+  });
+
+  it('only the ring while one category’s buildings make way for another’s', () => {
+    const swap = {...base, blades: [], locked: []};
+    expect(hit(...spot(120, 10), swap)).toEqual({kind: 'cat', index: 0});
+    expect(hit(...spot(260, 30), swap)).toBeNull();
   });
 
   it('the lit blade’s head, and no neighbour’s ground under it', () => {
@@ -147,12 +166,32 @@ describe('what takes the pointer from the map', () => {
   };
   const pieces = (l: Layout): string[] => reach(l).split('M').slice(1);
 
+  it('takes the seal’s whole disc, under a notch too', () => {
+    const [seal] = pieces({...few, open: false});
+    expect(seal).toContain(`A64 64 0 1 1 ${-HUB} `);
+    expect(hit(-50, -30, {...few, open: false})).toEqual({kind: 'seal'});
+  });
+
   it('is the seal alone while the fan is shut, whatever was left open', () => {
     expect(pieces({...few, open: false})).toHaveLength(1);
     const h = head(few.blades[0]!, 260, 160, {w: 1400, h: 900});
     expect(
       pieces({...few, open: false, lit: {index: 0, head: h}}),
     ).toHaveLength(1);
+  });
+
+  it('is the ring out to the tips while the buildings are folded away', () => {
+    const [ring, ...rest] = pieces({
+      ...few,
+      blades: [],
+      locked: [],
+      bare: true,
+    });
+    expect(ring).toContain(`A${NECK} `);
+    expect(rest).toHaveLength(0);
+    // Not while another category's are on their way.
+    const [swap] = pieces({...few, blades: [], locked: []});
+    expect(swap).not.toContain(`A${NECK} `);
   });
 
   it('is the ring and each blade, not the whole corner', () => {
@@ -181,6 +220,16 @@ describe('a head out', () => {
     expect(piece.startsWith('0 0')).toBe(false);
     expect(piece).toContain(`A${LOCKED_TIP} `);
     expect(piece).toContain(`A${h.end} `);
+  });
+});
+
+describe('the seal’s ink', () => {
+  it('is in the middle of what shows of the seal', () => {
+    // The bare corner: up and to the right of the hub.
+    expect(sealInk(HUB, HUB)).toEqual([18, -19.5]);
+    // Room for the whole disc beside it, as under a notch, but not under it.
+    expect(sealInk(SEAL + 10, HUB)).toEqual([0, -19.5]);
+    expect(sealInk(SEAL, SEAL)).toEqual([0, 0]);
   });
 });
 
@@ -247,6 +296,7 @@ describe('the drawing', () => {
     headOf: () => headLayout(blade, bladeSlots(4, 27)[0]!, null, keys, view),
     lockIcon: ['M0 0h4'],
     sealIcon: ['M0 0h4'],
+    sealInk: [0, 0],
   });
 
   it('spells the chord and marks the key', () => {

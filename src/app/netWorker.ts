@@ -68,6 +68,8 @@ interface InitPayload {
   players: StructuralUpdate['players'];
   admin: StructuralUpdate['admin'];
   outcome: StructuralUpdate['outcome'];
+  /** Absent from a server older than the omens. */
+  variety?: StructuralUpdate['variety'];
 }
 
 /** A structural update carrying no news but the current roster — used to
@@ -115,7 +117,12 @@ function onInit(
     });
     // The roster arrives with the map, so the HUD has stock and tech
     // immediately rather than after the first structural frame.
-    post(rosterUpdate(tick, payload));
+    // The omens once, as the solo worker tells them: a reconnect's resend
+    // would put their notice up again.
+    post({
+      ...rosterUpdate(tick, payload),
+      ...(payload.variety ? {variety: payload.variety} : {}),
+    });
     return;
   }
   // Reconnect: the server's world moved on without us, so replace the

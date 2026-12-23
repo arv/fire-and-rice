@@ -33,11 +33,14 @@ import {
 } from '../sim/defs/difficulty';
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import {DEADLINE_CHOICES} from '../sim/defs/prestige';
+import {HOME_LAYOUTS} from '../sim/defs/variety';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import {Crest, seatCss} from './Crest';
 import {ReplayNotice, SharingLine} from './ReplayNotice.tsx';
 import {Stack} from './Stack';
 import {Info, TipButton} from './Tooltip';
+import {VarietyFields} from './VarietyFields';
+import {omenChoice, omensOfChoice} from './varietyView';
 
 /** The sizes a host may name: the ones the seats would pick between. */
 const MAP_SIZES = [...new Set(Object.values(MAP_SIZE_BY_SEATS))];
@@ -275,6 +278,20 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
             </For>
           </select>
         </div>
+        <VarietyFields
+          home={view().config.home ?? HOME_LAYOUTS[0]!.key}
+          omen={omenChoice(view().config.omens)}
+          onHome={key =>
+            props.hooks.onConfig({
+              home: key === HOME_LAYOUTS[0]!.key ? null : key,
+            })
+          }
+          onOmen={choice =>
+            props.hooks.onConfig({omens: omensOfChoice(choice) ?? null})
+          }
+          disabled={!isHost()}
+          note={hostOnly()}
+        />
         {/* Its line is kept, so that the talk below stays put as the
             seats change. */}
         <small

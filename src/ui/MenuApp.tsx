@@ -55,7 +55,7 @@ import {
   type CampaignDef,
 } from '../sim/defs/missions';
 import {DEADLINE_CHOICES} from '../sim/defs/prestige';
-import {HOME_LAYOUTS, OMENS} from '../sim/defs/variety.ts';
+import {HOME_LAYOUTS} from '../sim/defs/variety.ts';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import type {DifficultyId as DifficultyIdType} from '../sim/ids/types';
 import {accountControl} from './Account';
@@ -74,6 +74,8 @@ import {frameReading} from './store';
 import {ProvinceMap} from './story/StoryArt';
 import {Info, TipButton} from './Tooltip';
 import {LOCKED_MISSION_WORDS} from './tooltipText';
+import {VarietyFields} from './VarietyFields';
+import {omensOfChoice} from './varietyView';
 
 interface Row {
   name: string;
@@ -367,21 +369,6 @@ const [home, setHome] = createSignal(HOME_LAYOUTS[0]!.key);
 /** An omen's key, "random", or "none". */
 const [omen, setOmen] = createSignal('none');
 
-/** What the chosen home ground and omen do, in a line each. */
-function varietyBlurb(): string {
-  const ground =
-    home() === 'random'
-      ? 'A home ground drawn by chance.'
-      : (HOME_LAYOUTS.find(h => h.key === home())?.about ?? '');
-  const years =
-    omen() === 'none'
-      ? 'No omen: the years run as they always have.'
-      : omen() === 'random'
-        ? 'One or two omens drawn by chance.'
-        : (OMENS.find(o => o.key === omen())?.about ?? '');
-  return `${ground} ${years}`;
-}
-
 const difficulty = (): DifficultyIdType | undefined =>
   parseDifficultyId(strength());
 /** Minutes, or '' for no time limit. */
@@ -402,12 +389,7 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
               ? {deadlineMinutes: Number(timeLimit())}
               : {}),
             home: home(),
-            omens:
-              omen() === 'random'
-                ? 'random'
-                : omen() === 'none'
-                  ? []
-                  : [omen()],
+            omens: omensOfChoice(omen()),
           }),
         );
       }}
@@ -456,36 +438,12 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
       <small class="blurb">
         {difficultyDef(difficulty() ?? DifficultyId.normal).summary}
       </small>
-      <div class="field">
-        <Info tip="The lie of the land round every headquarters, the same for every seat.">
-          Home ground
-        </Info>
-        <select
-          aria-label="Home ground"
-          value={home()}
-          onChange={e => setHome(e.currentTarget.value)}
-        >
-          <For each={HOME_LAYOUTS}>
-            {def => <option value={def.key}>{def.name}</option>}
-          </For>
-          <option value="random">Any</option>
-        </select>
-      </div>
-      <div class="field">
-        <Info tip="What the years ahead hold for every seat alike.">Omens</Info>
-        <select
-          aria-label="Omens"
-          value={omen()}
-          onChange={e => setOmen(e.currentTarget.value)}
-        >
-          <option value="none">None</option>
-          <For each={OMENS}>
-            {def => <option value={def.key}>{def.name}</option>}
-          </For>
-          <option value="random">Drawn by chance</option>
-        </select>
-      </div>
-      <small class="blurb">{varietyBlurb()}</small>
+      <VarietyFields
+        home={home()}
+        omen={omen()}
+        onHome={setHome}
+        onOmen={setOmen}
+      />
       <TipButton
         class="primary"
         type="submit"

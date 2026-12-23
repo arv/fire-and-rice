@@ -208,6 +208,8 @@ export function matchWorldConfig(room: Room): WorldConfig {
     ...(room.config.deadline !== undefined
       ? {deadlineMinutes: room.config.deadline}
       : {}),
+    ...(room.config.home !== undefined ? {home: room.config.home} : {}),
+    ...(room.config.omens !== undefined ? {omens: room.config.omens} : {}),
     // Cheats are a single-player affair; a networked world never honors them.
     adminEnabled: false,
   };
