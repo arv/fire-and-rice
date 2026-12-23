@@ -41,13 +41,15 @@ export function adaptProfile(
   let profile = base;
   const has = (pick: (o: OmenDef) => unknown): boolean => omens.some(pick);
 
-  // Food: paddies where the land and the years reward them, fishing where
-  // they do not. Fish feeds people as rice does, and no storm takes it. Every
-  // worker takes a place a soldier would have under the population cap, so
-  // where the years are poor it trades a paddy for a fishery rather than
-  // adding one: a paddy and a fishery more in storms cost a Normal seat 23
-  // of the 25 matches decided against a seat that kept its plan
-  // (tools/ai/variety.ts --versus, 2026-12-18).
+  // Food: paddies where the land rewards them, fishing where it does not.
+  // Every worker takes a place a soldier would have under the population
+  // cap, so dry ground trades a paddy for a fishery rather than adding one.
+  // Poor years do not: a paddy traded for a fishery lost a Normal seat 44 of
+  // the 58 matches decided under lean years against a seat that kept its
+  // plan, and gained nothing under storms (tools/ai/variety.ts --versus,
+  // 2026-12-20). Nor do storms ask for irrigation weirs sooner: weirs on
+  // the paddies ahead of new buildings lost 32 of 48 matches decided, and
+  // weirs with nothing held back after them 35 of 48 (seeds 1-32).
   let paddies = 0;
   let fisheries = 0;
   if (home.lie.farmland === 'wet') {
@@ -57,11 +59,6 @@ export function adaptProfile(
     paddies--;
     fisheries++;
     why.push('dry ground: a paddy fewer, a fishery more');
-  }
-  if (has(o => (o.paddyYield ?? 1) < 1)) {
-    paddies--;
-    fisheries++;
-    why.push('lean years: a paddy fewer, a fishery more');
   }
   if (has(o => (o.paddyYield ?? 1) > 1)) {
     paddies--;
@@ -74,11 +71,6 @@ export function adaptProfile(
       armyMax: profile.armyMax + AI_FAT_YEARS_ARMY,
     };
     why.push('fat years: a paddy fewer, the fort sooner, a larger army');
-  }
-  if (has(o => o.typhoons)) {
-    paddies--;
-    fisheries++;
-    why.push('storms: a paddy fewer, a fishery more');
   }
   order = more(order, B.ricePaddy, paddies);
   order = more(order, B.fishery, fisheries);

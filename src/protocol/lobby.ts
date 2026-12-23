@@ -7,6 +7,8 @@
  */
 import {MAX_MAP_SIZE, MIN_MAP_SIZE} from '../shared/grid.ts';
 import {DEADLINE_CHOICES} from '../sim/defs/prestige.ts';
+import {OMENS} from '../sim/defs/variety.ts';
+import {screenVariety} from '../sim/systems/variety.ts';
 
 export interface LobbyConfig {
   /** Computer seats to fill at match start. A joining human takes a chair
@@ -26,13 +28,20 @@ export interface LobbyConfig {
   /** The time limit in minutes, one of DEADLINE_CHOICES: then the seat in
    * the running with the most prestige wins. Absent: none. */
   deadline?: number;
+  /** A home layout's key, or "random" (sim/defs/variety.ts). Absent: the
+   * valley. */
+  home?: string;
+  /** Omens' keys, or "random". Absent: none. */
+  omens?: readonly string[] | 'random';
 }
 
+type Clearable = 'size' | 'deadline' | 'home' | 'omens';
+
 /** A change to the settings. A `size` of null goes back to sizing the map by
- * the seats, and a `deadline` of null to no time limit. */
-export type LobbyPatch = Partial<Omit<LobbyConfig, 'size' | 'deadline'>> & {
-  size?: number | null;
-  deadline?: number | null;
+ * the seats, a `deadline` of null to no time limit, a `home` of null to the
+ * valley and `omens` of null to none. */
+export type LobbyPatch = Partial<Omit<LobbyConfig, Clearable>> & {
+  [K in Clearable]?: LobbyConfig[K] | null;
 };
 
 /** How the lobby names who sits in a seat. */
@@ -184,5 +193,16 @@ export function sanitizeLobbyConfig(
   ) {
     out.deadline = p.deadline;
   }
+  if (p.home === null) delete out.home;
+  if (p.omens === null) delete out.omens;
+  // Known keys only, each omen once: the world drops any that disagree.
+  const {home, omens} = screenVariety(
+    p.home,
+    Array.isArray(p.omens)
+      ? [...new Set(p.omens)].slice(0, OMENS.length)
+      : p.omens,
+  );
+  if (home !== undefined) out.home = home;
+  if (omens !== undefined) out.omens = omens;
   return out;
 }

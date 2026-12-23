@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import type {WebSocket} from 'ws';
 import {HotDecoder} from '../../src/protocol/hotCodec.ts';
+import type {LobbyConfig} from '../../src/protocol/lobby.ts';
 import type {
   BuildingSnap,
   BuildingsUpdate,
@@ -23,6 +24,7 @@ import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../../src/sim/ids/unitTypeIdEnum.ts';
 import {reapedRice} from '../../src/sim/systems/submission.ts';
 import {getSlice} from '../../src/sim/systems/system.ts';
+import {varietyOf} from '../../src/sim/systems/variety.ts';
 import {weatherSlice, type Weather} from '../../src/sim/systems/weather.ts';
 import {
   destroyBuilding,
@@ -54,12 +56,17 @@ const rooms = new RoomTable();
 type Sent = {stats?: StatsUpdate};
 
 /** A two-seat match with one human whose socket keeps what is written. */
-function rig(): {room: Room; seat: Seat; frames: Uint8Array[]} {
+function rig(more: Partial<LobbyConfig> = {}): {
+  room: Room;
+  seat: Seat;
+  frames: Uint8Array[];
+} {
   const room = rooms.createRoom('closed', {
     ai: 1,
     seed: 7,
     size: DEFAULT_MAP_SIZE,
     difficulty: 'normal',
+    ...more,
   });
   const frames: Uint8Array[] = [];
   const ws = {
@@ -370,6 +377,20 @@ describe('sendHot', () => {
     } as UnitRow)!;
     expect(at.x).toBeCloseTo(28);
     expect(Math.floor(at.y)).toBe(3);
+  });
+});
+
+describe('the init frame', () => {
+  it("tells the seat the match's home ground and omens", () => {
+    const {room, seat, frames} = rig({home: 'upland', omens: ['lean']});
+    sendInit(room, seat);
+    const init = decodeState(frames.at(-1)!);
+    expect(init?.kind).toBe('init');
+    if (init?.kind !== 'init') return;
+    expect((init.json as {variety: unknown}).variety).toEqual(
+      varietyOf(room.world!),
+    );
+    expect(varietyOf(room.world!).omens).toHaveLength(1);
   });
 });
 

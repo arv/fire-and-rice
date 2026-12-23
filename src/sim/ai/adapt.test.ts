@@ -122,21 +122,11 @@ describe('fitting a plan', () => {
     expect(counts(profile.buildOrder, B.fishery)).toEqual(oneMoreFishery);
   });
 
-  it.each(['lean', 'storms'])('trades a paddy for a fishery under %s', key => {
-    const order = fit({}, [key]).profile.buildOrder;
-    expect(counts(order, B.ricePaddy)).toEqual(
-      fewer(counts(NORMAL.buildOrder, B.ricePaddy)),
-    );
-    expect(counts(order, B.fishery)).toEqual(oneMoreFishery);
-    const before = NORMAL.buildOrder.slice(
-      0,
-      indexOf(NORMAL.buildOrder, B.smithy, 1),
-    );
-    expect(order[indexOf(order, B.smithy, 1) + 1]).toEqual({
-      building: B.fishery,
-      count: Math.max(...counts(before, B.fishery)) + 1,
-      from: Tier.domain,
-    });
+  // A paddy traded for a fishery lost a Normal seat 44 of 58 matches decided
+  // under lean years against one that kept its plan, and gained nothing
+  // under storms (tools/ai/variety.ts --versus, 2026-12-20).
+  it.each(['lean', 'storms'])('keeps its build order under %s', key => {
+    expect(fit({}, [key]).profile.buildOrder).toEqual(NORMAL.buildOrder);
   });
 
   it('takes a warrior class half as often in lean years', () => {

@@ -54,6 +54,7 @@ import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import {historyOf} from '../../src/sim/systems/history.ts';
 import {NOT_BUYING} from '../../src/sim/systems/market.ts';
 import {noForgePlan} from '../../src/sim/systems/smithing.ts';
+import {varietyOf} from '../../src/sim/systems/variety.ts';
 import {weatherOf} from '../../src/sim/systems/weather.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
 import type {Room, Seat} from './rooms.ts';
@@ -256,6 +257,7 @@ export function sendInit(room: Room, seat: Seat): void {
       admin: {...world.admin},
       outcome: world.outcome,
       seats: room.seats.map(s => ({kind: s.kind})),
+      variety: varietyOf(world),
     }),
   );
   if (world.outcome.state === MatchState.over) sendHistory(world, seat, view);
