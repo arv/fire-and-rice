@@ -6,10 +6,16 @@
  *
  *   node tools/ai/duel.ts --a hard --b normal [--seeds 1,7,42]
  *     [--sizes 80,112] [--minutes 60] [--odds-a 1,0] [--odds-b 0,0]
+ *     [--least 0.6]
  *
  * `--odds-a` and `--odds-b` set a side's policy odds in place of its
  * profile's: the chance of a warrior class, then of free markets. 1,0 is a
  * warrior class and guilds every time.
+ *
+ * `--least` is the share of all the matches `--a` has to win: with fewer the
+ * run fails. An open match is not won. The same seeds play the same matches,
+ * so a run that starts to fail was changed by the code, not by the dice
+ * (.github/workflows/difficulty.yml).
  *
  * Prints one line a match, then the win table. A match is won by the seat
  * that is left with a headquarters or a castle when the other has neither;
@@ -48,6 +54,10 @@ if (!a || !b) throw new Error('--a and --b name a difficulty');
 const seeds = (flag('seeds') ?? '1,7,42').split(',').map(Number);
 const sizes = (flag('sizes') ?? '80,112').split(',').map(Number);
 const limit = Number(flag('minutes') ?? 60);
+const least = Number(flag('least') ?? 0);
+if (!(least >= 0 && least <= 1)) {
+  throw new Error('--least takes a share from 0 to 1');
+}
 const odds = (side: string): AiPolicyOdds | undefined => {
   const raw = flag(`odds-${side}`);
   if (raw === undefined) return undefined;
@@ -262,3 +272,10 @@ console.log(
     `first powder median ${median(gunTotals.powder)} (${gunTotals.powder.length} seats), ` +
     `first musketeer median ${median(gunTotals.first)} (${gunTotals.first.length} seats)`,
 );
+if (won('a') < least * rows.length) {
+  console.error(
+    `${name(a)} won ${won('a')} of ${rows.length} against ${name(b)}: ` +
+      `fewer than the ${Math.ceil(least * rows.length)} asked for`,
+  );
+  process.exitCode = 1;
+}

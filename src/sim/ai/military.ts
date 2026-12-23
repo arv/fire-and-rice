@@ -22,6 +22,7 @@ import {clamp, exactDist} from '../../shared/math.ts';
 import type {SimCommand} from '../commands.ts';
 import {
   AI_DEFENCE_RADIUS,
+  AI_FINISH_PULL,
   AI_FIT_HEALTH,
   AI_HEALED,
   AI_HOME_RADIUS,
@@ -457,9 +458,13 @@ function chooseTarget(
     // Half the garrisons away at the harvest, the least it will go with is
     // halved too.
     const weak = isWeakened(ctx, target.owner);
+    // So it is while his army is broken, for a seat that then goes for what
+    // keeps him in the match.
+    const broken = ctx.profile.finishes && isRouted(ctx, target.owner);
+    const seat = target.type === B.headquarters || target.type === B.castle;
     const need = Math.max(
       ctx.profile.attackRatio * defence,
-      minimumFor(ctx, target.type) * (weak ? 0.5 : 1),
+      minimumFor(ctx, target.type) * (weak || broken ? 0.5 : 1),
     );
     const raid = target.type === B.watchtower;
     if (strength - guard < need) continue;
@@ -468,7 +473,13 @@ function chooseTarget(
     const cost =
       need +
       between(from, centreOf(target)) / 16 +
-      (target.type === B.headquarters ? 6 : raid ? -2 : 0) -
+      (broken && seat
+        ? -AI_FINISH_PULL
+        : target.type === B.headquarters
+          ? 6
+          : raid
+            ? -2
+            : 0) -
       (weak ? 5 : 0);
     if (cost < bestCost) {
       best = {target, need, raid};

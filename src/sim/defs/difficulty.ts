@@ -43,7 +43,7 @@ export const DIFFICULTY_DEFS: readonly DifficultyDef[] = [
     earliestAttackTick: 0,
     plansForSeasons: true,
     summary:
-      'Expands fast, saves rice for winter, attacks farmer armies in autumn, fires muskets on dry days and besieges castles.',
+      'Arms fast, saves rice for winter, attacks farmer armies in autumn, fires muskets on dry days and besieges castles.',
   },
 ];
 

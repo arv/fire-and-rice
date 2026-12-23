@@ -167,6 +167,7 @@ describe('the difficulty profiles', () => {
       homeGuard: 3,
       lossBelief: 0.5,
       lossTicks: minutes(2),
+      finishes: false,
       economyBeats: 2,
       winterRice: 0,
       autumnStrike: false,
@@ -241,6 +242,20 @@ describe('the difficulty profiles', () => {
       expect(steps).toContain(type);
     }
     expect(hard.buildOrder.some(s => s.sulfur)).toBe(true);
+  });
+
+  // A mission may keep the policies from it, and then no step marked for one
+  // is ever built.
+  it("give Hard every building of Normal's town without a policy", () => {
+    const kinds = (d: DifficultyId): Set<BuildingTypeId> =>
+      new Set(
+        aiProfile(d)
+          .buildOrder.filter(s => s.policy === undefined)
+          .map(s => s.building),
+      );
+    expect([...kinds(Difficulty.hard)]).toEqual(
+      expect.arrayContaining([...kinds(Difficulty.normal)]),
+    );
   });
 });
 
@@ -642,36 +657,47 @@ describe('Hard at its market', () => {
 });
 
 describe('Hard builds the powder line', () => {
-  it('has a market, a sulfur quarry, a powder mill and a harbour by minute 30', () => {
-    const match = createMatch({
-      seed: 7,
-      seats: 1,
-      mapSize: 80,
-      difficulty: Difficulty.hard,
-    });
-    match.run(minutes(30));
-    const has = (type: BuildingTypeId): boolean =>
-      [...match.world.buildings.values()].some(
-        b => b.owner === 0 && !b.dead && b.type === type,
-      );
-    for (const type of [B.market, B.powderMill, B.harbour, B.castle]) {
-      expect(has(type)).toBe(true);
-    }
-    // Quarries beside a sulfur vent: sulfur is in the store by now.
-    const sulfur = [...match.world.buildings.values()]
-      .filter(b => b.owner === 0 && !b.dead)
-      .reduce((n, b) => n + (b.stock[Good.sulfur] ?? 0), 0);
-    expect(sulfur).toBeGreaterThan(0);
-    // It sells what nothing uses, for the coin saltpetre costs, and fish
-    // only when it has more than it keeps to eat.
-    const market = [...match.world.buildings.values()].find(
-      b => b.owner === 0 && b.type === B.market,
-    )!;
-    expect(market.sales.filter(g => g !== Good.fish)).toEqual([
-      Good.steel,
-      Good.horse,
-    ]);
-  }, 600_000);
+  // A seed for each warrior policy its dice give it. What nothing in its town
+  // uses goes for the coin saltpetre costs: a warrior class keeps its steel
+  // and horses for its samurai.
+  it.each([
+    {seed: 7, policy: Policy.warriorClass, sells: []},
+    {
+      seed: 8,
+      policy: Policy.warriorFarmers,
+      sells: [Good.steel, Good.horse],
+    },
+  ])(
+    'has it all by minute 30, seed $seed',
+    ({seed, policy, sells}) => {
+      const match = createMatch({
+        seed,
+        seats: 1,
+        mapSize: 80,
+        difficulty: Difficulty.hard,
+      });
+      match.run(minutes(30));
+      expect(match.world.players[0]!.warriorPolicy).toBe(policy);
+      const has = (type: BuildingTypeId): boolean =>
+        [...match.world.buildings.values()].some(
+          b => b.owner === 0 && !b.dead && b.type === type,
+        );
+      for (const type of [B.market, B.powderMill, B.harbour, B.castle]) {
+        expect(has(type)).toBe(true);
+      }
+      // Quarries beside a sulfur vent: sulfur is in the store by now.
+      const sulfur = [...match.world.buildings.values()]
+        .filter(b => b.owner === 0 && !b.dead)
+        .reduce((n, b) => n + (b.stock[Good.sulfur] ?? 0), 0);
+      expect(sulfur).toBeGreaterThan(0);
+      // Fish it sells only when it has more than it keeps to eat.
+      const market = [...match.world.buildings.values()].find(
+        b => b.owner === 0 && b.type === B.market,
+      )!;
+      expect(market.sales.filter(g => g !== Good.fish)).toEqual(sells);
+    },
+    600_000,
+  );
 });
 
 describe('a vassal at every difficulty', () => {

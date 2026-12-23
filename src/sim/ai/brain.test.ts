@@ -17,6 +17,7 @@ import * as K from '../ids/commandKindEnum.ts';
 import * as Difficulty from '../ids/difficultyEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
+import * as Policy from '../ids/policyIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
 import type {BuildingTypeId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
@@ -237,6 +238,53 @@ describe('the computer player', () => {
     };
     expect(starts([sulfur])).toContain(B.quarry);
     expect(starts([fort, sulfur])).not.toContain(B.quarry);
+  });
+
+  it('builds a step that waits for an army only once it has one', () => {
+    const starts = (
+      soldiers: number,
+      policy: World['players'][number]['warriorPolicy'] = 0,
+    ): BuildingTypeId[] => {
+      const {world} = createMatch({seed: 1, seats: 1});
+      world.players[0]!.warriorPolicy = policy;
+      const home = [...world.buildings.values()].find(
+        b => b.type === B.headquarters,
+      )!;
+      home.stock[Good.log] = 40;
+      home.stock[Good.stone] = 40;
+      for (const u of world.units.values()) {
+        if (u.kind === U.ashigaru) world.units.delete(u.id);
+      }
+      for (let i = 0; i < soldiers; i++) {
+        spawnUnit(world, U.ashigaru, 0, home.x + 0.5, home.y - 1.5);
+      }
+      const brain = computerBrain(world.players[0]!, {
+        profile: {
+          ...aiProfile(Difficulty.normal),
+          buildOrder: [
+            {building: B.quarry, count: 1, from: Tier.village, army: 5},
+            {building: B.woodcutter, count: 1, from: Tier.village},
+          ],
+          maxSites: 20,
+          maxForts: 0,
+        },
+      });
+      const out: BuildingTypeId[] = [];
+      for (let i = 0; i < AI_BEAT_TICKS * 4; i++) {
+        for (const cmd of brain.decide(world)) {
+          if (cmd.kind === K.build) out.push(cmd.building);
+        }
+        world.tick++;
+      }
+      return out;
+    };
+    // Short of it the step is passed over, and holds up nothing after it.
+    expect(starts(4)).not.toContain(B.quarry);
+    expect(starts(4)).toContain(B.woodcutter);
+    expect(starts(5)[0]).toBe(B.quarry);
+    // A warrior class, whose army its paddies limit, waits for none.
+    expect(starts(4, Policy.warriorClass)[0]).toBe(B.quarry);
+    expect(starts(4, Policy.warriorFarmers)).not.toContain(B.quarry);
   });
 
   it('does not take a sulfur quarry for one that gives stone', () => {
