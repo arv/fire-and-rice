@@ -44,9 +44,10 @@ export interface AiPlanStep {
   policy?: PolicyId;
   /** Not looked at while the seat has fewer soldiers: a site takes logs
    * before a charcoal kiln does, so a town that goes on growing forges no
-   * spears. A warrior class does not wait: its army is what its paddies can
-   * pay, and a town that waited would never grow. */
+   * spears. */
   army?: number;
+  /** ...unless it holds this policy. */
+  armyUnless?: PolicyId;
 }
 
 /** The odds, from 0 to 1, that a seat takes the second of each pair of
@@ -207,6 +208,18 @@ function behind(army: number, steps: readonly AiPlanStep[]): AiPlanStep[] {
   return steps.map(step => ({...step, army}));
 }
 
+/** Steps a warrior class does not wait with: its army is what its paddies can
+ * pay, and a town that waited would never grow. */
+function behindUnlessClass(
+  army: number,
+  steps: readonly AiPlanStep[],
+): AiPlanStep[] {
+  return behind(army, steps).map(step => ({
+    ...step,
+    armyUnless: Policy.warriorClass,
+  }));
+}
+
 function village(building: BuildingTypeId, count: number): AiPlanStep {
   return {building, count, from: Tier.village};
 }
@@ -362,7 +375,7 @@ const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
   domain(B.smithy, 2),
   domain(B.woodcutter, 6),
   domain(B.ricePaddy, 5),
-  ...behind(HARD_ARMY, [
+  ...behindUnlessClass(HARD_ARMY, [
     domain(B.forester, 2),
     domain(B.scribeHouse, 1),
     domain(B.fishery, 2),
@@ -382,8 +395,8 @@ const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
     province(B.quarry, 3, true),
     province(B.powderMill, 1),
     province(B.harbour, 1),
-    ...TEA_LINE,
   ]),
+  ...behindUnlessClass(HARD_ARMY_FOR_MUSKETS, TEA_LINE),
   ...SAMURAI_LINE,
 ];
 

@@ -73,7 +73,7 @@ export function isDue(ctx: AiContext, step: AiPlanStep): boolean {
     isPlanned(ctx, step) &&
     census.tier >= step.from &&
     (census.soldiers.length >= (step.army ?? 0) ||
-      holds(ctx, Policy.warriorClass))
+      (step.armyUnless !== undefined && holds(ctx, step.armyUnless)))
   );
 }
 

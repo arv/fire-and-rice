@@ -19,7 +19,7 @@ import * as Good from '../ids/goodIdEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
 import * as Policy from '../ids/policyIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
-import type {BuildingTypeId} from '../ids/types.ts';
+import type {BuildingTypeId, PolicyId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {deserializeWorld, serializeWorld} from '../save.ts';
 import {tickWorld, type PlayerCommand} from '../tick.ts';
@@ -244,6 +244,7 @@ describe('the computer player', () => {
     const starts = (
       soldiers: number,
       policy: World['players'][number]['warriorPolicy'] = 0,
+      armyUnless?: PolicyId,
     ): BuildingTypeId[] => {
       const {world} = createMatch({seed: 1, seats: 1});
       world.players[0]!.warriorPolicy = policy;
@@ -262,7 +263,13 @@ describe('the computer player', () => {
         profile: {
           ...aiProfile(Difficulty.normal),
           buildOrder: [
-            {building: B.quarry, count: 1, from: Tier.village, army: 5},
+            {
+              building: B.quarry,
+              count: 1,
+              from: Tier.village,
+              army: 5,
+              ...(armyUnless ? {armyUnless} : {}),
+            },
             {building: B.woodcutter, count: 1, from: Tier.village},
           ],
           maxSites: 20,
@@ -282,9 +289,11 @@ describe('the computer player', () => {
     expect(starts(4)).not.toContain(B.quarry);
     expect(starts(4)).toContain(B.woodcutter);
     expect(starts(5)[0]).toBe(B.quarry);
-    // A warrior class, whose army its paddies limit, waits for none.
-    expect(starts(4, Policy.warriorClass)[0]).toBe(B.quarry);
-    expect(starts(4, Policy.warriorFarmers)).not.toContain(B.quarry);
+    // Whoever holds the policy a step makes an exception for waits for none.
+    const free = Policy.warriorClass;
+    expect(starts(4, free, free)[0]).toBe(B.quarry);
+    expect(starts(4, Policy.warriorFarmers, free)).not.toContain(B.quarry);
+    expect(starts(4, free)).not.toContain(B.quarry);
   });
 
   it('does not take a sulfur quarry for one that gives stone', () => {
