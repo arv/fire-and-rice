@@ -244,6 +244,7 @@ describe('the computer player', () => {
     const starts = (
       soldiers: number,
       policy: World['players'][number]['warriorPolicy'] = 0,
+      classArmy?: number,
     ): BuildingTypeId[] => {
       const {world} = createMatch({seed: 1, seats: 1});
       world.players[0]!.warriorPolicy = policy;
@@ -262,7 +263,13 @@ describe('the computer player', () => {
         profile: {
           ...aiProfile(Difficulty.normal),
           buildOrder: [
-            {building: B.quarry, count: 1, from: Tier.village, army: 5},
+            {
+              building: B.quarry,
+              count: 1,
+              from: Tier.village,
+              army: 5,
+              ...(classArmy === undefined ? {} : {classArmy}),
+            },
             {building: B.woodcutter, count: 1, from: Tier.village},
           ],
           maxSites: 20,
@@ -282,9 +289,13 @@ describe('the computer player', () => {
     expect(starts(4)).not.toContain(B.quarry);
     expect(starts(4)).toContain(B.woodcutter);
     expect(starts(5)[0]).toBe(B.quarry);
-    // A warrior class, whose army its paddies limit, waits for none.
-    expect(starts(4, Policy.warriorClass)[0]).toBe(B.quarry);
-    expect(starts(4, Policy.warriorFarmers)).not.toContain(B.quarry);
+    // A warrior class waits for as many, unless the step says how many.
+    const {warriorClass, warriorFarmers} = Policy;
+    expect(starts(4, warriorClass)).not.toContain(B.quarry);
+    expect(starts(0, warriorClass, 0)[0]).toBe(B.quarry);
+    expect(starts(2, warriorClass, 3)).not.toContain(B.quarry);
+    expect(starts(3, warriorClass, 3)[0]).toBe(B.quarry);
+    expect(starts(4, warriorFarmers, 3)).not.toContain(B.quarry);
   });
 
   it('does not take a sulfur quarry for one that gives stone', () => {
