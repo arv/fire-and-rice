@@ -393,7 +393,6 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
               )}
             </Index>
           </ul>
-          <p class="editor-dim">Errors stop a play-test; warnings do not.</p>
           <table>
             <caption>Within {NEAR} tiles’ walk of each start</caption>
             <thead>
@@ -498,7 +497,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
           </label>
           <TipButton
             class="editor-play"
-            tip="The map stays in the editor."
+            tip="The map stays in the editor. Errors under Checks stop it."
             onClick={() =>
               say(hooks.play({opponents: opponents(), seed: playSeed()}))
             }

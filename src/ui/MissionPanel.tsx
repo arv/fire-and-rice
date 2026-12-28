@@ -149,10 +149,10 @@ function Briefing(props: {def: MissionDef; hooks: HudHooks}): JSX.Element {
       </Show>
       <form method="dialog">
         <button class="primary" type="submit" autofocus>
-          {first() ? 'Begin' : 'Back to the map'}
+          {first() ? 'Begin' : 'Resume'}
         </button>
         <button type="button" onClick={() => props.hooks.onMenu()}>
-          Back to the menu
+          Menu
         </button>
       </form>
     </dialog>

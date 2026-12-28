@@ -208,8 +208,8 @@ function NameDialog(props: {
       </h1>
       <p>
         {props.signup
-          ? 'Other players see it. You can change it later.'
-          : 'Your old name is kept for you for 30 days.'}
+          ? 'Visible to other players.'
+          : 'Your old name is kept for 30 days.'}
       </p>
       <form onSubmit={e => void submit(e)}>
         <input
@@ -285,7 +285,7 @@ function GuestDataDialog(props: {
       aria-describedby="guest-data-about"
       attr:closedby="closerequest"
     >
-      <h1 id="guest-data-title">Add this device’s data to your account?</h1>
+      <h1 id="guest-data-title">Add this device’s data?</h1>
       <p id="guest-data-about">
         This device has {guestData(props.offer)} from playing signed out. A copy
         stays on this device either way.
@@ -358,7 +358,7 @@ function PutBackDialog(props: {files: Asked[]; onClose(): void}): JSX.Element {
       </ul>
       <div class="actions">
         <button type="button" class="primary" onClick={() => void answer(true)}>
-          Put back in my account
+          Put back
         </button>
         <button type="button" onClick={() => void answer(false)}>
           Delete from this device
@@ -491,7 +491,7 @@ export function accountControl(): {
               attr:popover="auto"
             >
               <p>
-                Signed in as <b>{name}</b>
+                <b>{name}</b>
               </p>
               <Show when={room()}>{r => <p class="note">{r()}</p>}</Show>
               <button

@@ -161,7 +161,16 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
           </select>
         </div>
         <div class="field">
-          <span>Computer strength</span>
+          <Info
+            tip={
+              difficultyDef(
+                parseDifficultyId(view().config.difficulty) ??
+                  DifficultyId.normal,
+              ).summary
+            }
+          >
+            Computer strength
+          </Info>
           <select
             aria-label="Computer strength"
             disabled={!isHost()}
@@ -185,14 +194,6 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
             </For>
           </select>
         </div>
-        <small class="blurb">
-          {
-            difficultyDef(
-              parseDifficultyId(view().config.difficulty) ??
-                DifficultyId.normal,
-            ).summary
-          }
-        </small>
         <div class="field">
           <span>Map size</span>
           <select
@@ -250,9 +251,6 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
           }
           disabled={!isHost()}
         />
-        <Show when={!isHost()}>
-          <small>Only the host can change these.</small>
-        </Show>
       </fieldset>
 
       <section>

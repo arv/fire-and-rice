@@ -65,11 +65,6 @@
     }
   }
 
-  /* The way in and the ways out, in one cell (Stack's way). */
-  .in-out {
-    display: grid;
-  }
-
   /* A line for every kind, kept faint with nobody of it inside; a count
    * with room for two digits. */
   .troops li {

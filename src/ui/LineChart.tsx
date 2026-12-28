@@ -6,6 +6,7 @@
 import {For, Show, createMemo, type JSX} from 'solid-js';
 import {clock} from './endView';
 import {niceMax, short, type Point} from './statsView';
+import {Info} from './Tooltip';
 
 export interface Series {
   name: string;
@@ -70,7 +71,9 @@ export function LineChart(props: {
   return (
     <figure class="chart">
       <figcaption>
-        <strong>{props.title}</strong>
+        <strong>
+          <Info tip={props.note}>{props.title}</Info>
+        </strong>
         <Show when={props.series.length > 1}>
           <span class="legend">
             <For each={props.series}>
@@ -83,15 +86,10 @@ export function LineChart(props: {
             </For>
           </span>
         </Show>
-        <Show when={props.note}>
-          <span class="faint">{props.note}</span>
-        </Show>
       </figcaption>
       <Show
         when={ticks().length > 1}
-        fallback={
-          <p class="faint empty">The graph begins with the second sample.</p>
-        }
+        fallback={<p class="faint empty">No data yet.</p>}
       >
         <svg
           viewBox={`0 0 ${width()} ${height()}`}

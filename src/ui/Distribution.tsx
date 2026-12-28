@@ -7,6 +7,7 @@ import {For, Show, createMemo, type JSX} from 'solid-js';
 import {goodDef} from '../sim/defs/goods';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import * as Consumer from '../sim/ids/consumerIdEnum.ts';
 import type {ConsumerId, GoodId} from '../sim/ids/types';
 import {
   CONSUMER_NAMES,
@@ -33,11 +34,14 @@ export function DistributionButton(): JSX.Element {
       label="Goods"
       tip={{
         title: 'Distribution',
-        text: 'Who gets each good first.',
+        text: 'Who gets each good first. Buildings with nothing to work with come before this order.',
       }}
     />
   );
 }
+
+const STIPENDS_FIRST_WORDS =
+  'Stores hold back your army’s rice until the next harvest from every use below this one.';
 
 /** The list with one name a place nearer the top. */
 function sooner(order: readonly ConsumerId[], at: number): ConsumerId[] {
@@ -84,7 +88,16 @@ function List(props: {contest: Contest; hooks: HudHooks}): JSX.Element {
             return (
               <li>
                 <span class="rank">{i + 1}</span>
-                <span>{CONSUMER_NAMES[consumer()]}</span>
+                <Info
+                  tabindex={-1}
+                  tip={
+                    consumer() === Consumer.stipends
+                      ? STIPENDS_FIRST_WORDS
+                      : undefined
+                  }
+                >
+                  {CONSUMER_NAMES[consumer()]}
+                </Info>
                 <Show when={props.hooks.onCommand}>
                   <TipButton
                     class="step"
@@ -128,9 +141,6 @@ function SmithyLink(props: {hooks: HudHooks}): JSX.Element {
 export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Window id={ID} title="Distribution" seal="配分">
-      <p class="faint">
-        Buildings with nothing to work with come first; this order breaks ties.
-      </p>
       {/* Its line is kept while the game runs, so that the lists below
           stay put as it is paused. */}
       <Show when={props.hooks.onCommand}>
@@ -139,7 +149,7 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
           classList={{absent: speed() !== 0 || standstill()}}
           aria-hidden={speed() !== 0 || standstill() ? 'true' : undefined}
         >
-          Paused: takes effect when the game resumes.
+          Paused: applies on resume.
         </p>
       </Show>
       <div class="contests">
@@ -147,18 +157,11 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
           {contest => <List contest={contest} hooks={props.hooks} />}
         </For>
       </div>
-      <footer>
-        <Show when={props.hooks.onCommand}>
+      <Show when={props.hooks.onCommand}>
+        <footer>
           <SmithyLink hooks={props.hooks} />
-        </Show>
-        <Info
-          class="faint"
-          tabindex={-1}
-          tip="Stores hold back your army’s rice until the next harvest from every use listed below Stipends."
-        >
-          About stipends
-        </Info>
-      </footer>
+        </footer>
+      </Show>
     </Window>
   );
 }

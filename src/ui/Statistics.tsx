@@ -106,6 +106,7 @@ function Goods(): JSX.Element {
       <div class="graphs">
         <LineChart
           title={`${name()}: per minute`}
+          note="Over the last five minutes. Used includes spoiled and lost goods."
           series={[
             {
               name: 'Made',
@@ -133,9 +134,6 @@ function Goods(): JSX.Element {
           height={120}
           width={GOODS_WIDTH}
         />
-        <p class="faint">
-          Per minute, over the last five. Used includes spoiled and lost goods.
-        </p>
       </div>
     </div>
   );

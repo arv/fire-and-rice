@@ -26,8 +26,6 @@ export function WorkAreaSection(props: {
 }): JSX.Element {
   const me = useMe();
   const shown = createMemo(() => aimedBuilding(props.building, workAim()));
-  const moving = (): boolean =>
-    workAim()?.moving === true && workAim()!.buildingId === props.building.id;
   const preview = createMemo(() => {
     const b = shown();
     const tick = Math.floor(simTick() / LOOK_TICKS) * LOOK_TICKS;
@@ -42,12 +40,6 @@ export function WorkAreaSection(props: {
     const p = preview();
     return p ? workWords(shown(), p) : null;
   });
-  const hint = (): string => {
-    if (!moving()) return 'Right-click or drag the ring to move it.';
-    return workAim()!.clamped
-      ? WORK_AREA_FAR_WORDS
-      : 'Release to place. Esc cancels.';
-  };
   const goHome = (): void => {
     const b = props.building;
     setWorkAim({
@@ -69,22 +61,26 @@ export function WorkAreaSection(props: {
     <Show when={buildingDef(props.building.type).movableArea && words()}>
       {w => (
         <section class="work-area">
-          <h3>Work area</h3>
+          <h3>
+            <Info
+              tip={
+                props.hooks.onCommand
+                  ? `Right-click or drag the ring to move it. ${WORK_AREA_FAR_WORDS}`
+                  : undefined
+              }
+            >
+              Work area
+            </Info>
+          </h3>
           <Info tabindex={-1} tip={WORK_AREA_RATE_WORDS}>
             {props.building.state === BuildingState.site ? 'Once built: ' : ''}
             {w().rate}
           </Info>
           <div class="faint holds">{w().holds}</div>
           <Show when={props.hooks.onCommand}>
-            <div
-              class="faint hint"
-              classList={{far: moving() && workAim()!.clamped}}
-            >
-              {hint()}
-            </div>
             <TipButton inactive={shown().workX < 0} onClick={goHome}>
               <Glyph name="home" />
-              Back to the building
+              Reset
             </TipButton>
           </Show>
         </section>

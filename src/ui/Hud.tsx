@@ -335,7 +335,7 @@ const ARMED: readonly {
     short: 'Raid',
     glyph: 'autumn',
     about: RAID_WORDS,
-    hint: press => `${press} a rival's rice paddy or store in sight.`,
+    hint: press => `${press} a rival's paddy or store in sight.`,
     soldiers: true,
   },
 ];
@@ -403,7 +403,7 @@ function Orders(props: {orders: NonNullable<HudHooks['orders']>}): JSX.Element {
           <p class="armed-hint">
             {text()}{' '}
             <Show when={coarsePointer()} fallback={<KeysForArmed />}>
-              Back calls it off.
+              Back cancels.
             </Show>
           </p>
         )}
@@ -632,7 +632,7 @@ function PlacingHint(props: {hooks: HudHooks}): JSX.Element {
                     </>
                   }
                 >
-                  Tap a spot to move it, drag it to turn, tap it to build.
+                  Tap to move, drag to turn, tap it to build.
                 </Show>
               </span>
               <Show when={placingProblem()}>

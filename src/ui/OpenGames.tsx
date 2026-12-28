@@ -88,7 +88,7 @@ export function OpenGames(props: {
           fallback={
             <small>
               {rooms() === undefined
-                ? 'Looking for open games…'
+                ? 'Loading…'
                 : rooms() === null
                   ? 'Cannot reach the game server.'
                   : 'No open games.'}

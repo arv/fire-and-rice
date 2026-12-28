@@ -231,7 +231,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
     `Surveys each paddy within ${named(B.scribeHouse).radius} tiles once: +${percent(SURVEY_YIELD - 1)}% crop.`,
   [B.temple]: () => aura(B.temple),
   [B.castle]: () =>
-    `${holds(B.castle)} Carriers appear and soldiers are armed here. ${opens(B.castle)} Heals and repairs only while it has rice.`,
+    `${holds(B.castle)} Carriers appear and soldiers are armed here. ${opens(B.castle)} Without rice it neither heals nor repairs, and wears down under siege.`,
   [B.swordsmith]: () => `${recipeOf(B.swordsmith)} A sword arms a samurai.`,
   [B.powderMill]: () =>
     `${recipeOf(B.powderMill)} Saltpetre comes from a harbour, sulfur from a quarry.`,
@@ -374,9 +374,6 @@ const UPGRADE_WORDS: Readonly<Record<UpgradeId, () => string>> = {
   [Upgrade.volleyDrill]: () =>
     `Your musketeers reload in ${seconds(VOLLEY_RELOAD_DRILLED_TICKS)} s instead of ${seconds(VOLLEY_RELOAD_TICKS)} s. One castle only.`,
 };
-
-/** The panel's line under a castle with stone walls. */
-export const STONE_WALLS_NOTE = `Stone walls: +${percent(STONE_WALLS_HP - 1)}% health for your soldiers within ${SIEGE_RADIUS} tiles.`;
 
 export function upgradeWords(id: UpgradeId): string {
   return UPGRADE_WORDS[id]();
@@ -575,11 +572,7 @@ export function awayWords(n: number): string {
 }
 
 export function paddyBonusWords(bonus: number): string {
-  return `Garrisons nearby: +${percent(bonus)}% on a crop planted now.`;
-}
-
-export function castleTownReachWords(markets: number): string {
-  return `${markets} of your markets within ${named(B.castleTown).radius} tiles sell for +${percent(CASTLE_TOWN_SALE_BONUS)}% while it works.`;
+  return `Garrisons nearby: +${percent(bonus)}% crop`;
 }
 
 export const TOWN_SALES_WORDS = `Castle town nearby: +${percent(CASTLE_TOWN_SALE_BONUS)}%.`;

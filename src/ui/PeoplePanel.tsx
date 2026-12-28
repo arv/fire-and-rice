@@ -171,7 +171,7 @@ function Brought(props: Props): JSX.Element {
       }
     >
       <section>
-        <h3>Brought here</h3>
+        <h3>Delivered</h3>
         <Goods amounts={props.building.inputs} tips />
       </section>
     </Show>
@@ -181,8 +181,8 @@ function Brought(props: Props): JSX.Element {
 /** The most one order can send out: the biggest garrison there is. */
 const MOST_SENT_OUT = 16;
 
-/** The player's ways in and out of a garrison (task 2D's orders). */
-function InAndOut(props: Props): JSX.Element {
+/** The player's ways out of a garrison (task 2D's orders). */
+function WaysOut(props: Props): JSX.Element {
   const sendOut = (count: number): void => {
     props.hooks.onCommand?.({
       kind: CommandKind.ungarrison,
@@ -192,39 +192,20 @@ function InAndOut(props: Props): JSX.Element {
   };
   const empty = (): boolean => props.building.garrison === 0;
   return (
-    <>
-      {/* The way in and the ways out in one place, as tall as the taller:
-          the first soldier in or the last out moves nothing. */}
-      <Show when={props.hooks.onCommand}>
-        <div class="stack in-out">
-          <div
-            class="faint"
-            classList={{sizer: !empty()}}
-            aria-hidden={empty() ? undefined : 'true'}
-          >
-            Right-click here with soldiers to send them in.
-          </div>
-          <div
-            class="actions"
-            classList={{sizer: empty()}}
-            aria-hidden={empty() ? 'true' : undefined}
-          >
-            <TipButton tip="The healthiest first." onClick={() => sendOut(1)}>
-              Send one out
-            </TipButton>
-            <button type="button" onClick={() => sendOut(MOST_SENT_OUT)}>
-              Send all out
-            </button>
-          </div>
-        </div>
-      </Show>
-      <Show when={props.building.type === BuildingTypeId.castle}>
-        <div class="faint">
-          Without rice a castle neither repairs nor heals, and wears down under
-          siege.
-        </div>
-      </Show>
-    </>
+    <Show when={props.hooks.onCommand}>
+      <div class="actions">
+        <TipButton
+          tip="The healthiest first."
+          inactive={empty()}
+          onClick={() => sendOut(1)}
+        >
+          Send one out
+        </TipButton>
+        <TipButton inactive={empty()} onClick={() => sendOut(MOST_SENT_OUT)}>
+          Send all out
+        </TipButton>
+      </div>
+    </Show>
   );
 }
 
@@ -232,7 +213,17 @@ function Garrison(props: Props): JSX.Element {
   const rows = createMemo(() => troopRows(props.building.troops));
   return (
     <section>
-      <h3>Garrison</h3>
+      <h3>
+        <Info
+          tip={
+            props.hooks.onCommand
+              ? 'Right-click the building with soldiers to send them in.'
+              : undefined
+          }
+        >
+          Garrison
+        </Info>
+      </h3>
       <span class="worker">
         <Glyph name="soldier" />
         {props.building.garrison} / {buildingDef(props.building.type).garrison}
@@ -258,7 +249,7 @@ function Garrison(props: Props): JSX.Element {
           )}
         </Index>
       </ul>
-      <InAndOut {...props} />
+      <WaysOut {...props} />
     </section>
   );
 }
@@ -276,7 +267,11 @@ function Smithy(props: Props): JSX.Element {
   const now = (): number | undefined => forge()?.good || undefined;
   return (
     <section>
-      <h3>All smithies keep in store</h3>
+      <h3>
+        <Info tip="For all smithies. What someone is waiting for comes first.">
+          Keep in store
+        </Info>
+      </h3>
       {/* By position: a line keeps its buttons, and their focus, as its
           numbers change. */}
       <ol class="targets">
@@ -344,7 +339,6 @@ function Smithy(props: Props): JSX.Element {
           }}
         </For>
       </ol>
-      <div class="note">Anything someone is waiting for comes first.</div>
     </section>
   );
 }

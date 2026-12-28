@@ -26,11 +26,6 @@ export function QuarryMixSection(props: {
   };
   const stone = (): number => props.building.mixStone;
   const sulfur = (): number => props.building.mixSulfur;
-  const words = (): string => {
-    if (stone() === 0) return 'Only the vent.';
-    if (sulfur() === 0) return 'Only the rock.';
-    return `${stone()} to the rock for every ${sulfur()} to the vent.`;
-  };
   return (
     <Show
       when={
@@ -76,7 +71,6 @@ export function QuarryMixSection(props: {
             +
           </TipButton>
         </div>
-        <div class="faint words">{words()}</div>
       </section>
     </Show>
   );

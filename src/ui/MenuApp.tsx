@@ -254,8 +254,9 @@ function Campaign(props: {
   return (
     <Show when={rows().length > 0}>
       <section class="campaign" aria-labelledby={titleId}>
-        <h2 id={titleId}>{props.campaign.name}</h2>
-        <p>{props.campaign.about}</p>
+        <h2 id={titleId}>
+          <Info tip={props.campaign.about}>{props.campaign.name}</Info>
+        </h2>
         <Show when={props.campaign.key === 'crow'}>
           <ProvinceMap stops={rows()} />
         </Show>
@@ -308,14 +309,10 @@ function newRoom(open: boolean): LobbyRequest {
 
 /** The start screen's other screens, by their fragment. */
 const PLACES = [
-  {id: 'campaign', name: 'Campaign', about: 'A story and six lessons.'},
-  {
-    id: 'single-player',
-    name: 'Single player',
-    about: 'Against the computer, or alone.',
-  },
-  {id: 'multiplayer', name: 'Multiplayer', about: 'With other people.'},
-  {id: 'replays', name: 'Replays', about: 'Finished matches.'},
+  {id: 'campaign', name: 'Campaign'},
+  {id: 'single-player', name: 'Single player'},
+  {id: 'multiplayer', name: 'Multiplayer'},
+  {id: 'replays', name: 'Replays'},
 ] as const;
 
 type Place = (typeof PLACES)[number];
@@ -396,7 +393,9 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
         </select>
       </div>
       <div class="field">
-        <span>Computer strength</span>
+        <Info tip={difficultyDef(difficulty() ?? DifficultyId.normal).summary}>
+          Computer strength
+        </Info>
         <select
           aria-label="Computer strength"
           value={strength()}
@@ -420,9 +419,6 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
           </For>
         </select>
       </div>
-      <small class="blurb">
-        {difficultyDef(difficulty() ?? DifficultyId.normal).summary}
-      </small>
       <VarietyFields
         home={home()}
         omen={omen()}
@@ -552,14 +548,12 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
                   火米
                 </span>
                 <h1>Fire and Rice</h1>
-                <p>Feed the village. Arm the clan.</p>
               </header>
               <nav>
                 <For each={PLACES.filter(to => to.id !== 'replays')}>
                   {to => (
                     <a class="place" href={`#${to.id}`}>
                       {to.name}
-                      <small>{to.about}</small>
                     </a>
                   )}
                 </For>
@@ -632,7 +626,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
         <p class="drop-note" role="status">
           {note() ||
             (place() && place()!.id !== 'multiplayer'
-              ? 'Drop a saved game or replay file here to import it.'
+              ? 'Drop save or replay files here.'
               : '')}
         </p>
         <small class="build">

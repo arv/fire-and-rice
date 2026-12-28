@@ -23,7 +23,7 @@ import {
 import {Seal} from './Seal';
 import {useMe} from './standing';
 import {mission, myPlayerId, players, speed, standstill} from './store';
-import {TipButton} from './Tooltip';
+import {Info, TipButton} from './Tooltip';
 import {
   CHOOSE_POLICY_WORDS,
   POLICIES_LOCKED_WORDS,
@@ -130,6 +130,7 @@ function Option(props: {
           fallback={
             <TipButton
               class="pick"
+              aria-label={`Choose ${name().toLowerCase()}`}
               inactive={!open()}
               classList={{locked: !open()}}
               tip={{
@@ -139,7 +140,7 @@ function Option(props: {
               }}
               onClick={() => props.ask(props.policy)}
             >
-              Choose {name().toLowerCase()}
+              Choose
             </TipButton>
           }
         >
@@ -147,10 +148,10 @@ function Option(props: {
             <strong>{POLICY_FOR_GOOD}</strong>
             <div class="answers">
               <button type="button" class="yes" onClick={choose}>
-                Yes, {name().toLowerCase()}
+                Confirm
               </button>
               <button type="button" onClick={() => props.ask(null)}>
-                Not yet
+                Cancel
               </button>
             </div>
           </div>
@@ -188,9 +189,7 @@ function Everyone(): JSX.Element {
                     const held = (): PolicyId | 0 => player()[choice.field];
                     return (
                       <td classList={{faint: held() === 0}}>
-                        {held() === 0
-                          ? 'Not chosen'
-                          : POLICY_NAMES[held() as PolicyId]}
+                        {held() === 0 ? '–' : POLICY_NAMES[held() as PolicyId]}
                       </td>
                     );
                   }}
@@ -239,7 +238,15 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
       <For each={POLICY_CHOICES}>
         {choice => (
           <section>
-            <h3>{choice.title}</h3>
+            <h3>
+              <Info
+                tip={
+                  choice.field === 'warriorPolicy' ? STIPEND_WORDS : undefined
+                }
+              >
+                {choice.title}
+              </Info>
+            </h3>
             <ul class="options">
               <For each={choice.options}>
                 {policy => (
@@ -256,7 +263,6 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
           </section>
         )}
       </For>
-      <p class="faint">{STIPEND_WORDS}</p>
       {/* Its line is kept while the game runs, so that what is below it
           stays put as the game is paused. */}
       <Show when={props.hooks.onCommand}>
@@ -265,7 +271,7 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
           classList={{absent: speed() !== 0 || standstill()}}
           aria-hidden={speed() !== 0 || standstill() ? 'true' : undefined}
         >
-          Paused: takes effect when the game resumes.
+          Paused: applies on resume.
         </p>
       </Show>
       <Everyone />

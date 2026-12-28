@@ -252,7 +252,7 @@ function ShelfApp(props: {key: string | null; carry: string}): JSX.Element {
             </p>
             <Show
               when={total() > 0}
-              fallback={<p class="note">Matches appear here when they end.</p>}
+              fallback={<p class="note">No replays yet.</p>}
             >
               <div class="table">
                 <For each={rows()!}>

@@ -84,7 +84,7 @@ function Settings(): JSX.Element {
                 syncMouseCapture();
               }}
             />
-            Keep the cursor in the game in full screen
+            Lock cursor in full screen
           </label>
         </fieldset>
         <fieldset>

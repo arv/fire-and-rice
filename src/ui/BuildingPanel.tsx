@@ -10,17 +10,12 @@ import type {BuildingSnap} from '../protocol/messages';
 import {buildingDef} from '../sim/defs/buildings';
 import {PRODUCTIVITY_WINDOW_TICKS} from '../sim/defs/economy';
 import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
-import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {TICKS_PER_SECOND} from '../sim/defs/time';
-import {unitDef} from '../sim/defs/units';
 import {SURVEY_YIELD, upgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
-import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import type {GoodId as Good} from '../sim/ids/types';
-import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
-import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
 import {isAttackable} from '../sim/systems/combatRules';
 import {saltpetreTenths} from '../sim/systems/harbour';
 import {
@@ -60,13 +55,12 @@ import {useMe, useStanding} from './standing';
 import {myPlayerId, players, selectedBuilding, simTick} from './store';
 import {Info, TipButton} from './Tooltip';
 import {
-  castleTownReachWords,
+  buildingWords,
   DEMOLISH_WORDS,
   paddyBonusWords,
   PAUSE_WORDS,
   RESUME_WORDS,
   statusWords,
-  STONE_WALLS_NOTE,
   SUPPLY_FIRST_WORDS,
   upgradeTip,
   upgradeWords,
@@ -174,7 +168,7 @@ function Pile(props: {
 function Forge(props: {view: ForgeView}): JSX.Element {
   return (
     <section class="forge">
-      <h3>The smith</h3>
+      <h3>Smith</h3>
       <div class="forge-head">
         <Show when={props.view.good} fallback={<Glyph name="check" />}>
           <GoodIcon good={props.view.good || 1} />
@@ -188,9 +182,6 @@ function Forge(props: {view: ForgeView}): JSX.Element {
 
 /** What a survey adds to a paddy's crop. */
 const SURVEYED_WORDS = `+${Math.round((SURVEY_YIELD - 1) * 100)}% crop.`;
-/** The tea a ceremony uses. */
-const CEREMONY_TEA =
-  buildingDef(BuildingTypeId.teaHouse).recipes[0]!.inputs[GoodId.tea] ?? 0;
 const WINDOW_MINUTES = PRODUCTIVITY_WINDOW_TICKS / TICKS_PER_SECOND / 60;
 
 /** What is left of a building that can be attacked. */
@@ -252,7 +243,9 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
     (def().workers > 0 && fieldLine(b(), simTick()) === null);
   return (
     <aside class="building-panel panel" aria-label={def().name}>
-      <h2>{def().name}</h2>
+      <h2>
+        <Info tip={buildingWords(b().type)}>{def().name}</Info>
+      </h2>
       <Show
         when={own()}
         fallback={
@@ -270,15 +263,15 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             <Show when={isAttackable(b()) && !isSite()}>
               <Health building={b()} />
             </Show>
-            <Pile title="Waiting outside" amounts={b().outputs} />
+            <Pile title="Outside" amounts={b().outputs} />
           </>
         }
       >
         <Show when={def().unlocksTier}>
           {tier => (
             <div class="faint">
-              {isSite() ? 'Will unlock' : 'Unlocks'} tier {'I'.repeat(tier())}:{' '}
-              {TIER_NAMES[tier() || 1]}. +{def().popCap} population limit.
+              Tier {'I'.repeat(tier())}: {TIER_NAMES[tier() || 1]} · +
+              {def().popCap} population limit
             </div>
           )}
         </Show>
@@ -357,10 +350,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                     shown={w().staffed ? 'Here' : 'Not here'}
                   />
                 </span>
-                <Show
-                  when={w().tool}
-                  fallback={<span class="faint">No tool needed</span>}
-                >
+                <Show when={w().tool}>
                   {/* The tool on a line of its own, where it can grow by
                       "missing" and move nothing. */}
                   <span class="line-end" />
@@ -402,12 +392,12 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             (produces(b()) || goodEntries(b().outputs).length > 0)
           }
         >
-          <Pile title="Waiting outside" amounts={b().outputs} />
+          <Pile title="Outside" amounts={b().outputs} />
         </Show>
         <Show when={!isSite() && def().store !== 'none'}>
           <Pile title="In store" amounts={b().stock} entries={shelves(b())} />
           <Show when={goodEntries(b().outputs).length > 0}>
-            <Pile title="Waiting outside" amounts={b().outputs} />
+            <Pile title="Outside" amounts={b().outputs} />
           </Show>
         </Show>
 
@@ -424,16 +414,13 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               around={around()}
             />
           </Show>
-          <Pile title="Waiting to be sold" amounts={goodsToSell(b())} />
-          <Pile title="Coin to buy with" amounts={coinToSpend(b())} />
+          <Pile title="To sell" amounts={goodsToSell(b())} />
+          <Pile title="Coin" amounts={coinToSpend(b())} />
         </Show>
 
         <Show when={b().type === BuildingTypeId.teaHouse && !isSite()}>
           <section>
             <h3>Ceremony</h3>
-            <div>
-              Each uses {CEREMONY_TEA} tea: +{PRESTIGE_PER_CEREMONY} prestige.
-            </div>
             <div class="faint">
               {ceremonyLine(
                 b(),
@@ -449,11 +436,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             <h3>Imports</h3>
             <div>
               Saltpetre: {saltpetreTenths(me()?.economyPolicy ?? 0) / 10} coin
-              each, bought as your powder mills need it.
-            </div>
-            <div class="faint">
-              Its boat carries up to {unitDef(UnitTypeId.boat).carry} goods
-              between your harbours.
+              each
             </div>
           </section>
         </Show>
@@ -461,7 +444,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
         <Show when={isCastleTown()}>
           <section>
             <h3>Reach</h3>
-            <div>{castleTownReachWords(townReach(b(), around()))}</div>
+            <div>Markets: {townReach(b(), around())}</div>
           </section>
         </Show>
 
@@ -469,14 +452,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <section>
             <h3>Reach</h3>
             <div>
-              +{Math.round(def().speedAura * 100)}% speed for workplaces within{' '}
-              {def().radius} tiles
-              {b().staffed && !b().paused ? '' : ' once it is staffed'}. Not
-              paddies or tea.
-            </div>
-            <div class="faint">
-              {b().staffed && !b().paused ? 'Helping' : 'Will help'}{' '}
-              {auraReach(b(), around(), me()?.economyPolicy ?? 0)} of yours.
+              Workplaces: {auraReach(b(), around(), me()?.economyPolicy ?? 0)}
             </div>
           </section>
         </Show>
@@ -485,19 +461,14 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <section>
             <h3>Survey</h3>
             <div>
-              {paddyReach(b(), around()).done} of{' '}
-              {paddyReach(b(), around()).count} paddies within {def().radius}{' '}
-              tiles surveyed.
+              Paddies: {paddyReach(b(), around()).done} /{' '}
+              {paddyReach(b(), around()).count}
             </div>
-            <div class="faint">Surveyed: {SURVEYED_WORDS}</div>
           </section>
         </Show>
 
         <Show when={isAttackable(b()) && !isSite()}>
           <Health building={b()} />
-        </Show>
-        <Show when={b().upgrades.includes(Upgrade.stoneWalls)}>
-          <div class="note">{STONE_WALLS_NOTE}</div>
         </Show>
 
         <PeopleSections building={b()} hooks={props.hooks} />
@@ -515,13 +486,13 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             <Show when={blessed().from}>
               {from => (
                 <div class="faint">
-                  {Math.round(blessed().bonus * 100)}% faster:{' '}
-                  {buildingDef(from() || 1).name.toLowerCase()} nearby.
+                  {buildingDef(from() || 1).name}: +
+                  {Math.round(blessed().bonus * 100)}% speed
                 </div>
               )}
             </Show>
             <Show when={halved()}>
-              <div class="faint">Half speed during the upgrade.</div>
+              <div class="faint">Upgrading: half speed</div>
             </Show>
           </section>
         </Show>

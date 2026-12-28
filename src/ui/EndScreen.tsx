@@ -135,7 +135,7 @@ function Report(props: {hooks: HudHooks; onClose: () => void}): JSX.Element {
             Back
           </TipButton>
           <button type="button" onClick={() => props.hooks.onMenu()}>
-            Back to the menu
+            Menu
           </button>
         </form>
       </header>
@@ -250,7 +250,7 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
             autofocus={!onward()}
             onClick={() => props.hooks.onMenu()}
           >
-            Back to the menu
+            Menu
           </button>
           <Show when={props.hooks.onWatchReplay}>
             <TipButton
@@ -266,9 +266,7 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
             <Glyph name="statistics" />
             Statistics
           </button>
-          <button type="submit">
-            {over() ? 'Look at the map' : 'Keep watching'}
-          </button>
+          <button type="submit">{over() ? 'View map' : 'Keep watching'}</button>
         </form>
       </dialog>
       <Show when={reading()}>
