@@ -243,6 +243,11 @@
   border-radius: 0;
   text-shadow: none;
   cursor: var(--cur-help, help);
+
+  /* With nothing to tell for now, it promises no help. */
+  &:where(:not([interestfor])) {
+    cursor: inherit;
+  }
 }
 
 :is(.hud, .menu, .editor) button:focus-visible {

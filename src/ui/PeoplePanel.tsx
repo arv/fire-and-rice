@@ -54,9 +54,7 @@ function Recruits(props: Props): JSX.Element {
     <section>
       <h3>New carriers</h3>
       <div class="bar-row">
-        <Info tabindex={-1} tip="How near the next carrier is.">
-          Next one
-        </Info>
+        <span>Next one</span>
         <div
           class="bar"
           role="progressbar"
@@ -81,7 +79,7 @@ function Order(props: Props & {unit: UnitTypeId}): JSX.Element {
     props.building.training.length >= MAX_TRAINING_QUEUE;
   const me = useMe();
   const refusal = (): string | null => {
-    if (full()) return 'No room for another order';
+    if (full()) return 'Queue full';
     return atSamuraiCap(props.unit, me()) ? SAMURAI_CAP_WORDS : null;
   };
   return (
@@ -108,14 +106,13 @@ function Order(props: Props & {unit: UnitTypeId}): JSX.Element {
         class="count"
         classList={{none: count() === 0}}
         tabindex={-1}
-        tip="How many are on order here."
+        tip="On order"
       >
         {count()}
       </Info>
       <TipButton
         class="step"
         aria-label={`Take back one ${def().name.toLowerCase()}`}
-        tip={`Take one ${def().name.toLowerCase()} off the order.`}
         inactive={count() === 0}
         onClick={() =>
           props.hooks.onCommand?.({
@@ -148,7 +145,7 @@ function Soldiers(props: Props): JSX.Element {
       <TipButton
         class="keep"
         aria-pressed={props.building.keepGarrisons}
-        tip="Arm ashigaru or musketeers here, unasked, while a garrison has room."
+        tip="Arms ashigaru or musketeers by itself while a garrison has room."
         onClick={() =>
           props.hooks.onCommand?.({
             kind: CommandKind.setKeepGarrisons,
@@ -212,25 +209,19 @@ function InAndOut(props: Props): JSX.Element {
             classList={{sizer: empty()}}
             aria-hidden={empty() ? 'true' : undefined}
           >
-            <TipButton
-              tip="Send the healthiest one out of the door."
-              onClick={() => sendOut(1)}
-            >
+            <TipButton tip="The healthiest first." onClick={() => sendOut(1)}>
               Send one out
             </TipButton>
-            <TipButton
-              tip="Empty the building."
-              onClick={() => sendOut(MOST_SENT_OUT)}
-            >
+            <button type="button" onClick={() => sendOut(MOST_SENT_OUT)}>
               Send all out
-            </TipButton>
+            </button>
           </div>
         </div>
       </Show>
       <Show when={props.building.type === BuildingTypeId.castle}>
         <div class="faint">
-          A castle mends and heals only while it has rice, and wears down when
-          besieged without.
+          Without rice a castle neither repairs nor heals, and wears down under
+          siege.
         </div>
       </Show>
     </>
@@ -242,14 +233,10 @@ function Garrison(props: Props): JSX.Element {
   return (
     <section>
       <h3>Garrison</h3>
-      <Info
-        class="worker"
-        tabindex={-1}
-        tip="Soldiers inside, and the room there is."
-      >
+      <span class="worker">
         <Glyph name="soldier" />
         {props.building.garrison} / {buildingDef(props.building.type).garrison}
-      </Info>
+      </span>
       {/* Kept, unseen, while nobody is away. */}
       <div
         class="note"
@@ -306,7 +293,6 @@ function Smithy(props: Props): JSX.Element {
                 <TipButton
                   class="step"
                   aria-label={`${name()}: forge sooner`}
-                  tip="Forge this sooner: move it up the list."
                   inactive={i === 0}
                   onClick={() => send(movedUp(targets(), i))}
                 >
@@ -317,7 +303,7 @@ function Smithy(props: Props): JSX.Element {
                   tabindex={-1}
                   tip={{
                     title: name(),
-                    text: 'Smithies work down this list until you have as many of each as it says.',
+                    text: 'Forged in this order, up to the number set.',
                     note: later()
                       ? `From ${later()}`
                       : now() === t().good
@@ -331,33 +317,23 @@ function Smithy(props: Props): JSX.Element {
                     <Glyph name="lock" label={`From ${later()}`} />
                   </Show>
                 </Info>
-                <Info
-                  class="faint"
-                  tabindex={-1}
-                  tip="How many are in store now."
-                >
+                <Info class="faint" tabindex={-1} tip="In store">
                   {me()?.stock[t().good] ?? 0} of
                 </Info>
                 <TipButton
                   class="step"
                   aria-label={`${name()}: keep one fewer`}
-                  tip="Keep one fewer in store."
                   inactive={t().keep === 0}
                   onClick={() => send(withKeep(targets(), i, t().keep - 1))}
                 >
                   −
                 </TipButton>
-                <Info
-                  class="count"
-                  tabindex={-1}
-                  tip="How many to keep in store."
-                >
+                <Info class="count" tabindex={-1} tip="To keep in store">
                   {t().keep}
                 </Info>
                 <TipButton
                   class="step"
                   aria-label={`${name()}: keep one more`}
-                  tip="Keep one more in store."
                   inactive={t().keep >= MAX_SMITHY_KEEP}
                   onClick={() => send(withKeep(targets(), i, t().keep + 1))}
                 >
@@ -368,9 +344,7 @@ function Smithy(props: Props): JSX.Element {
           }}
         </For>
       </ol>
-      <div class="note">
-        A tool or weapon somebody is waiting for comes first.
-      </div>
+      <div class="note">Anything someone is waiting for comes first.</div>
     </section>
   );
 }

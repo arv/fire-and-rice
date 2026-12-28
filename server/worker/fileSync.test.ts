@@ -818,7 +818,7 @@ describe('the quota', () => {
     expect(srv.r2.objects.size).toBe(0);
     // The save button says so too, from then on.
     expect(await a.saves.saveWithNotice(async () => aSave(2))).toMatch(
-      /^Saved as .* on this device\. Your account is full, so it stays here\.$/,
+      /^Saved as .* on this device only: your account is full\.$/,
     );
     srv.db.sqlite.prepare('UPDATE users SET used_bytes = 0').run();
     expect(await a.syncNow()).toBe('done');

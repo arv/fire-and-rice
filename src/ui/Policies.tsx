@@ -146,19 +146,12 @@ function Option(props: {
           <div class="confirm" role="group" aria-label={`Confirm ${name()}`}>
             <strong>{POLICY_FOR_GOOD}</strong>
             <div class="answers">
-              <TipButton
-                class="yes"
-                tip={`Take ${name().toLowerCase()} now.`}
-                onClick={choose}
-              >
+              <button type="button" class="yes" onClick={choose}>
                 Yes, {name().toLowerCase()}
-              </TipButton>
-              <TipButton
-                tip="Go back without choosing."
-                onClick={() => props.ask(null)}
-              >
+              </button>
+              <button type="button" onClick={() => props.ask(null)}>
                 Not yet
-              </TipButton>
+              </button>
             </div>
           </div>
         </Show>
@@ -171,7 +164,7 @@ function Option(props: {
 function Everyone(): JSX.Element {
   return (
     <section>
-      <h3>Every player’s choices</h3>
+      <h3>All players</h3>
       <table>
         <thead>
           <tr>
@@ -231,13 +224,13 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
           Policies
           <Seal word="法度" />
         </h2>
-        <TipButton
-          tip="Close this."
+        <button
+          type="button"
           popovertarget={POLICY_SHEET_ID}
           popovertargetaction="hide"
         >
           Close
-        </TipButton>
+        </button>
       </header>
       <p class="warning">
         <Glyph name={policiesOpen(me()) ? 'warning' : 'lock'} />
@@ -272,7 +265,7 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
           classList={{absent: speed() !== 0 || standstill()}}
           aria-hidden={speed() !== 0 || standstill() ? 'true' : undefined}
         >
-          Paused: a choice takes effect when the game runs again.
+          Paused: takes effect when the game resumes.
         </p>
       </Show>
       <Everyone />

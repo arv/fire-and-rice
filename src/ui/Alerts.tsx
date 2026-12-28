@@ -57,13 +57,7 @@ function Card(props: {posted: number; hooks: HudHooks}): JSX.Element {
           class="go"
           // This card also opens the sheet where the choice is made.
           popovertarget={alert().key === 'policy' ? POLICY_SHEET_ID : undefined}
-          tip={
-            alert().key === 'policy'
-              ? 'Choose them.'
-              : alert().at
-                ? 'Go there.'
-                : alert().title
-          }
+          tip={alert().at ? 'Go there' : undefined}
           onClick={() => {
             const {at} = alert();
             if (at) props.hooks.onJump(at.x, at.y, at.buildingId);
@@ -78,7 +72,7 @@ function Card(props: {posted: number; hooks: HudHooks}): JSX.Element {
         <TipButton
           class="dismiss"
           aria-label={`Dismiss: ${alert().title}`}
-          tip="Put this notice away."
+          tip="Dismiss"
           onClick={() => dismissAlert(props.posted)}
         >
           <Glyph name="close" />

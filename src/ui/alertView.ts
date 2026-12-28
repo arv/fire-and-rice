@@ -106,7 +106,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'full',
         title: `${named(event.buildingId)}: goods not collected`,
-        text: 'Stopped: no carriers are collecting its goods.',
+        text: 'Stopped until carriers collect its goods.',
         at: {x: event.x, y: event.y, buildingId: event.buildingId},
       };
     case Event.typhoonWarning: {
@@ -129,7 +129,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'food',
         title: 'Famine',
-        text: 'Out of rice. No new carriers; stipends go unpaid.',
+        text: 'Out of rice: no new carriers, no stipends.',
         at: home,
       };
     case Event.foodSpoiled: {
@@ -180,7 +180,7 @@ export function alertFor(
         tone: 'good',
         glyph: 'policy',
         title: 'Policies open',
-        text: 'Choose your trade and army policies.',
+        text: 'Choose a trade and an army policy.',
         at: home,
       };
     default:
@@ -214,7 +214,7 @@ export function plantingAlert(tick: number, home: Spot | undefined): Alert {
     tone: 'warn',
     glyph: 'spring',
     title: 'Plant rice this spring',
-    text: `Spring ends in ${left} s. A paddy not planted by then waits a year: build one on wet, flat land now.`,
+    text: `Spring ends in ${left} s. A paddy not planted by then waits a year.`,
     at: home,
   };
 }

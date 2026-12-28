@@ -13,8 +13,8 @@ import {Crest} from './Crest';
 import type {HudHooks} from './hooks';
 import {myPlayerId, players, speed, standstill} from './store';
 import './submission.css';
-import {Info, TipButton} from './Tooltip';
-import {ACCEPT_WORDS, REFUSE_WORDS, VASSAL_WORDS} from './tooltipText';
+import {Info} from './Tooltip';
+import {VASSAL_WORDS} from './tooltipText';
 import {offersTo, seatLabel, TRIBUTE_PERCENT, ties} from './vassalView';
 
 /** SUBMISSION_RATIO as the fraction it is: 1/3. */
@@ -38,27 +38,23 @@ function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
         Its army and yearly rice have been under {RATIO_WORDS} of yours for{' '}
         {SUBMISSION_SEASONS} seasons. As your vassal it only defends its own
         town, sends you {TRIBUTE_PERCENT}% of its rice harvest and counts as
-        defeated. Neither of you can attack the other.
+        defeated. Permanent: neither of you can attack the other.
       </p>
       <Show when={props.hooks.onCommand && !standstill()}>
         <div class="answers">
-          <TipButton
-            class="accept"
-            tip={ACCEPT_WORDS}
-            onClick={() => answer(true)}
-          >
+          <button type="button" class="accept" onClick={() => answer(true)}>
             Accept
-          </TipButton>
-          <TipButton tip={REFUSE_WORDS} onClick={() => answer(false)}>
+          </button>
+          <button type="button" onClick={() => answer(false)}>
             Refuse
-          </TipButton>
+          </button>
         </div>
         <p class="faint">
           <Show
             when={speed() === 0}
-            fallback={`If refused, it may offer again after ${SUBMISSION_SEASONS} more seasons.`}
+            fallback={`If refused, it may offer again in ${SUBMISSION_SEASONS} seasons.`}
           >
-            Paused: your answer takes effect when the game runs again.
+            Paused: takes effect when the game resumes.
           </Show>
         </p>
       </Show>

@@ -72,13 +72,13 @@ export function omensOfChoice(choice: string): OmensRequest | undefined {
 export function choiceBlurb(home: string, omen: string): string {
   const ground =
     home === 'random'
-      ? 'A home ground drawn by chance.'
+      ? 'Random home ground.'
       : (HOME_LAYOUTS.find(h => h.key === home)?.about ?? '');
   const years =
     omen === 'none'
-      ? 'No omen: the years run as they always have.'
+      ? ''
       : omen === 'random'
-        ? 'One or two omens drawn by chance.'
+        ? 'One or two random omens.'
         : (OMENS.find(o => o.key === omen)?.about ?? '');
-  return `${ground} ${years}`;
+  return `${ground} ${years}`.trimEnd();
 }

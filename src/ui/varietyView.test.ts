@@ -80,8 +80,6 @@ describe("the settings' omen select", () => {
         expect(choiceBlurb(h.key, o.key)).toBe(`${h.about} ${o.about}`);
       }
     }
-    expect(choiceBlurb('random', 'none')).toBe(
-      'A home ground drawn by chance. No omen: the years run as they always have.',
-    );
+    expect(choiceBlurb('random', 'none')).toBe('Random home ground.');
   });
 });

@@ -73,7 +73,7 @@ import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import {frameReading} from './store';
 import {ProvinceMap} from './story/StoryArt';
 import {Info, TipButton} from './Tooltip';
-import {LOCKED_MISSION_WORDS} from './tooltipText';
+import {DEADLINE_WORDS, LOCKED_MISSION_WORDS} from './tooltipText';
 import {VarietyFields} from './VarietyFields';
 import {omensOfChoice} from './varietyView';
 
@@ -85,8 +85,6 @@ interface Row {
   readable: boolean;
   /** A saved game of a campaign mission. */
   mission?: boolean;
-  /** The tooltip on the open button. */
-  tip: string;
   /** A blob URL for the file, minted with the row for the drag out. */
   url: string;
   /** The file itself, for export: kept and exportable whatever its state.
@@ -123,7 +121,6 @@ async function saveRows(): Promise<Row[]> {
       name: file.name,
       readable: label.readable,
       mission: mission !== undefined,
-      tip: label.tip,
       file: file.file,
       url: '',
       note: !label.readable
@@ -143,7 +140,6 @@ async function replayRows(): Promise<Row[]> {
     return {
       name: file.name,
       readable: label.readable,
-      tip: label.tip,
       file: file.file,
       url: '',
       note: label.note,
@@ -156,12 +152,6 @@ async function replayRows(): Promise<Row[]> {
     return {
       name: replay.name,
       readable: label.readable,
-      tip: label.readable
-        ? 'Fetch it from your account and watch it.'
-        : label.tip.replace(
-            'you can delete it or export it',
-            'you can delete it',
-          ),
       url: '',
       note: label.readable ? 'In your account' : label.note,
       cloud: replay.id,
@@ -215,7 +205,6 @@ function Shelf(props: {
                 >
                   <TipButton
                     class="open"
-                    tip={row.tip}
                     inactive={!row.readable}
                     onClick={() => props.open(row)}
                   >
@@ -225,16 +214,16 @@ function Shelf(props: {
                   <TipButton
                     classList={{absent: !file}}
                     aria-label={`Export ${row.name}`}
-                    tip="Save a copy of the file to your computer."
+                    tip="Export"
                     onClick={() => file && exportFile({...row, file})}
                   >
                     <Glyph name="export" />
                   </TipButton>
                   <TipButton
                     aria-label={`Delete ${row.name}`}
-                    tip="Delete it for good. You are asked first."
+                    tip="Delete"
                     onClick={() => {
-                      if (confirm(`Delete "${row.name}" for good?`)) {
+                      if (confirm(`Delete "${row.name}"?`)) {
                         props.remove(row);
                       }
                     }}
@@ -319,14 +308,14 @@ function newRoom(open: boolean): LobbyRequest {
 
 /** The start screen's other screens, by their fragment. */
 const PLACES = [
-  {id: 'campaign', name: 'Campaign', about: 'A story, and the lessons.'},
+  {id: 'campaign', name: 'Campaign', about: 'A story and six lessons.'},
   {
     id: 'single-player',
     name: 'Single player',
-    about: 'A new map, alone or against the computer.',
+    about: 'Against the computer, or alone.',
   },
-  {id: 'multiplayer', name: 'Multiplayer', about: 'Play with other people.'},
-  {id: 'replays', name: 'Replays', about: 'Watch a finished game again.'},
+  {id: 'multiplayer', name: 'Multiplayer', about: 'With other people.'},
+  {id: 'replays', name: 'Replays', about: 'Finished matches.'},
 ] as const;
 
 type Place = (typeof PLACES)[number];
@@ -395,9 +384,7 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
       }}
     >
       <div class="field">
-        <Info tip="How many computer players share the map.">
-          Computer players
-        </Info>
+        <span>Computer players</span>
         <select
           aria-label="Computer players"
           value={ai()}
@@ -409,7 +396,7 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
         </select>
       </div>
       <div class="field">
-        <Info tip="How well the computer players play.">Computer strength</Info>
+        <span>Computer strength</span>
         <select
           aria-label="Computer strength"
           value={strength()}
@@ -421,9 +408,7 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
         </select>
       </div>
       <div class="field">
-        <Info tip="When time runs out, the most prestige wins; on a tie, the stronger army.">
-          Time limit
-        </Info>
+        <Info tip={DEADLINE_WORDS}>Time limit</Info>
         <select
           aria-label="Time limit"
           value={timeLimit()}
@@ -444,13 +429,9 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
         onHome={setHome}
         onOmen={setOmen}
       />
-      <TipButton
-        class="primary"
-        type="submit"
-        tip="Start a game with these settings."
-      >
+      <button class="primary" type="submit">
         New game
-      </TipButton>
+      </button>
     </form>
   );
 }
@@ -584,24 +565,18 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
                 </For>
               </nav>
               <div class="tools">
-                <TipButton
-                  tip="Make and change maps."
-                  onClick={() => open('?editor')}
-                >
+                <button type="button" onClick={() => open('?editor')}>
                   Map editor
-                </TipButton>
-                <TipButton
-                  tip="Watch a finished game again."
+                </button>
+                <button
+                  type="button"
                   onClick={() => (location.hash = 'replays')}
                 >
                   Replays
-                </TipButton>
-                <TipButton
-                  tip="Every building, unit and good, and how the game works."
-                  onClick={() => open('/docs')}
-                >
+                </button>
+                <button type="button" onClick={() => open('/docs')}>
                   Guide
-                </TipButton>
+                </button>
               </div>
               {/* Said before the first match is chosen (ReplayNotice.tsx). */}
               <SharingLine />
@@ -657,7 +632,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
         <p class="drop-note" role="status">
           {note() ||
             (place() && place()!.id !== 'multiplayer'
-              ? 'Drop a saved game or a replay file here to keep it.'
+              ? 'Drop a saved game or replay file here to import it.'
               : '')}
         </p>
         <small class="build">
@@ -681,7 +656,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
         <TipButton
           class="settings"
           aria-label="Settings"
-          tip="Settings: the frame counter, the interface's look, the mouse and the sound."
+          tip="Settings"
           attr:commandfor={SETTINGS_DIALOG}
           attr:command="show-modal"
         >

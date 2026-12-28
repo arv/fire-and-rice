@@ -250,7 +250,7 @@ function connect(net: NetInfo, attempt: number): void {
       if (msg.t === 'error') {
         gone = true;
         ws.close();
-        const message = 'The room has wound down. The match is over.';
+        const message = 'The room has closed. The match is over.';
         postStatus({state: NetState.gone, message});
         // Refused before there was ever a match to show: the screen is
         // still waiting to start, and only a failure ends that wait.

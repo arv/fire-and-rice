@@ -70,7 +70,7 @@ function Settings(): JSX.Element {
                 changeViewSettings({showFps: e.currentTarget.checked})
               }
             />
-            Show frames a second
+            Show frame rate
           </label>
         </fieldset>
         <fieldset class="mouse">
@@ -79,17 +79,13 @@ function Settings(): JSX.Element {
             <input
               type="checkbox"
               checked={viewSettings().captureMouse}
-              aria-describedby="settings-mouse-hint"
               onChange={e => {
                 changeViewSettings({captureMouse: e.currentTarget.checked});
                 syncMouseCapture();
               }}
             />
-            Confine cursor inside the game
+            Keep the cursor in the game in full screen
           </label>
-          <p id="settings-mouse-hint" class="hint">
-            Keep the mouse inside the game in full screen.
-          </p>
         </fieldset>
         <fieldset>
           <legend>Sound</legend>
@@ -99,8 +95,7 @@ function Settings(): JSX.Element {
           <legend>Replays</legend>
           <ShareReplaysToggle describedBy="settings-replays-hint" />
           <p id="settings-replays-hint" class="hint">
-            Each finished match goes to a public shelf and may be used to train
-            the computer players.{' '}
+            Public, and may be used to train the computer players.{' '}
             <button
               type="button"
               class="more"
@@ -113,7 +108,6 @@ function Settings(): JSX.Element {
         </fieldset>
       </div>
       <form method="dialog" class="done">
-        <p>Changes take effect immediately.</p>
         <button type="submit">Done</button>
       </form>
     </dialog>

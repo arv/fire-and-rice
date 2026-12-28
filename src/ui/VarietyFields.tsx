@@ -16,20 +16,11 @@ export function VarietyFields(props: {
   onHome(key: string): void;
   onOmen(choice: string): void;
   disabled?: boolean;
-  /** Why the fields may not be changed, under each tip. */
-  note?: string | null;
 }): JSX.Element {
   return (
     <>
       <div class="field">
-        <Info
-          tip={{
-            text: 'The lie of the land round every headquarters, the same for every seat.',
-            note: props.note ?? null,
-          }}
-        >
-          Home ground
-        </Info>
+        <Info tip="The land round every headquarters.">Home ground</Info>
         <select
           aria-label="Home ground"
           disabled={props.disabled}
@@ -43,17 +34,12 @@ export function VarietyFields(props: {
             )}
           </For>
           <option value="random" selected={props.home === 'random'}>
-            Any
+            Random
           </option>
         </select>
       </div>
       <div class="field">
-        <Info
-          tip={{
-            text: 'What the years ahead hold for every seat alike.',
-            note: props.note ?? null,
-          }}
-        >
+        <Info tip="Conditions for the whole match, the same for every player.">
           Omens
         </Info>
         <select
@@ -72,7 +58,7 @@ export function VarietyFields(props: {
             )}
           </For>
           <option value="random" selected={props.omen === 'random'}>
-            Drawn by chance
+            Random
           </option>
         </select>
       </div>

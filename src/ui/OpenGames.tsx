@@ -57,12 +57,9 @@ export function OpenGames(props: {
           if (wanted) props.onJoin(wanted);
         }}
       >
-        <TipButton
-          tip="Open a room and invite others to it."
-          onClick={() => props.onHost()}
-        >
+        <button type="button" onClick={() => props.onHost()}>
           Host a game
-        </TipButton>
+        </button>
         <input
           value={code()}
           size={8}
@@ -72,22 +69,15 @@ export function OpenGames(props: {
           autocapitalize="characters"
           onInput={e => setCode(e.currentTarget.value)}
         />
-        <TipButton
-          type="submit"
-          tip="Join the room whose code you were given."
-          inactive={code().trim() === ''}
-        >
+        <TipButton type="submit" inactive={code().trim() === ''}>
           Join
         </TipButton>
       </form>
       <Show when={mine}>
         {seat => (
-          <TipButton
-            tip="Rejoin that room."
-            onClick={() => props.onJoin(seat().code)}
-          >
+          <button type="button" onClick={() => props.onJoin(seat().code)}>
             Return to your match ({seat().code})
-          </TipButton>
+          </button>
         )}
       </Show>
       {/* A box of its own, one size whatever the server says, so that the
@@ -100,8 +90,8 @@ export function OpenGames(props: {
               {rooms() === undefined
                 ? 'Looking for open games…'
                 : rooms() === null
-                  ? 'The game server cannot be reached.'
-                  : 'No open games right now.'}
+                  ? 'Cannot reach the game server.'
+                  : 'No open games.'}
             </small>
           }
         >
@@ -113,17 +103,12 @@ export function OpenGames(props: {
                 <li>
                   <TipButton
                     class="open"
-                    tip={
-                      room().filled >= room().total
-                        ? 'The room is full.'
-                        : 'Join this room.'
-                    }
                     inactive={room().filled >= room().total}
                     onClick={() => props.onJoin(room().code)}
                   >
                     <span>{room().code}</span>
                     <small>
-                      {room().filled} of {room().total} seats taken
+                      {room().filled} of {room().total} seats
                       {room().ai > 0 ? `, ${room().ai} computer` : ''} ·{' '}
                       {age(room().ageMs)}
                     </small>

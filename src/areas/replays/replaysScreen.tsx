@@ -9,7 +9,7 @@ import {routeClick} from '../../platform/router';
 import {REPLAY_VERSION} from '../../shared/replayVersion';
 import {TICK_MS} from '../../sim/defs/time';
 import '../../ui/theme.css';
-import {Info, TipButton, TipLink} from '../../ui/Tooltip';
+import {Info} from '../../ui/Tooltip';
 import {SHELF_STYLE} from './styles';
 
 /**
@@ -189,18 +189,12 @@ function Row(props: {
             </Info>
           }
         >
-          <TipLink
-            class="watch"
-            tip="Play this match back."
-            href={href()}
-            onClick={e => routeClick(e, href())}
-          >
+          <a class="watch" href={href()} onClick={e => routeClick(e, href())}>
             Watch
-          </TipLink>
+          </a>
         </Show>
-        <TipLink
+        <a
           class="raw"
-          tip="The recording itself, as a file."
           href={
             `${apiOrigin()}/api/all-replays/${encodeURIComponent(props.row.id)}` +
             (props.key !== null && props.key !== ''
@@ -209,7 +203,7 @@ function Row(props: {
           }
         >
           JSON
-        </TipLink>
+        </a>
       </div>
     </div>
   );
@@ -230,52 +224,35 @@ function ShelfApp(props: {key: string | null; carry: string}): JSX.Element {
       <style>{SHELF_STYLE}</style>
       <header class="shelf-head">
         <span class="kicker">{SHELF_NAME}</span>
-        <TipButton
+        <button
+          type="button"
           class="refresh"
-          tip="Fetch the list again."
           onClick={() => setNonce(n => n + 1)}
         >
           Refresh
-        </TipButton>
-        <TipLink
-          class="back"
-          tip="Back to the start screen."
-          href="/"
-          onClick={e => routeClick(e, '/')}
-        >
+        </button>
+        <a class="back" href="/" onClick={e => routeClick(e, '/')}>
           ← Back to the game
-        </TipLink>
+        </a>
       </header>
       <main>
-        <Show
-          when={!rows.loading}
-          fallback={<p class="note">Reading the shelf…</p>}
-        >
+        <Show when={!rows.loading} fallback={<p class="note">Loading…</p>}>
           <Show
             when={rows() !== null && rows() !== undefined}
             fallback={
               <p class="note">
-                The shelf could not be read. The server may be unreachable. Or,
-                where it was started with <code>SERF_REPLAY_KEY</code>, this
-                page needs the matching <code>?key=</code> in its own URL.
+                Could not load the replays. If the server was started with{' '}
+                <code>SERF_REPLAY_KEY</code>, add <code>?key=</code> to the URL.
               </p>
             }
           >
             <p class="note">
-              {total()} recording{total() === 1 ? '' : 's'}, newest first
-              {quits() > 0
-                ? `, ${quits()} of them quit rather than played out`
-                : ''}
-              . Every match uploads itself; nothing here was filed by hand.
+              {total()} replay{total() === 1 ? '' : 's'}
+              {quits() > 0 ? `, ${quits()} quit early` : ''}
             </p>
             <Show
               when={total() > 0}
-              fallback={
-                <p class="note">
-                  Nothing yet. A match uploads when it ends, played out to a
-                  winner or quit after the first half-minute.
-                </p>
-              }
+              fallback={<p class="note">Matches appear here when they end.</p>}
             >
               <div class="table">
                 <For each={rows()!}>

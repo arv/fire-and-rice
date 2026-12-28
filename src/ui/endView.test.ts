@@ -82,10 +82,10 @@ describe('the end screen', () => {
     const players = [seat(0), seat(1)];
     expect(endView(won(1, 1), players, 0, 0)).toMatchObject({
       title: 'Defeat',
-      reason: 'Player 2 kept the prestige lead to the end of the countdown.',
+      reason: 'Player 2 won on prestige.',
     });
     expect(endView(won(0, 0), players, 0, 0)!.reason).toBe(
-      'You kept the prestige lead to the end of the countdown.',
+      'You won on prestige.',
     );
   });
 
@@ -157,10 +157,10 @@ describe('the time limit', () => {
   it('tells a countdown that time will run out first', () => {
     const limit = 45 * 60 * 20;
     expect(countdownNews(0, 0, 47 * 60 * 20, limit)).toBe(
-      'You reached 200 prestige. Time runs out first: keep the most prestige until then to win.',
+      'You reached 200 prestige. Hold the lead until time runs out to win.',
     );
     expect(countdownNews(1, 0, 47 * 60 * 20, limit)).toBe(
-      'Player 2 reached 200 prestige. Time runs out first: the most prestige then wins.',
+      'Player 2 reached 200 prestige. The most prestige when time runs out wins.',
     );
     expect(countdownNews(0, 0, 44 * 60 * 20, limit)).toBe(countdownNews(0, 0));
   });
@@ -182,7 +182,7 @@ describe('the time limit', () => {
     });
     expect(endView(ended(NO_ID), players, 0, 0)!).toMatchObject({
       title: 'No winner',
-      reason: 'Time ran out with the lead shared, in prestige and in arms.',
+      reason: 'Time ran out with prestige and armies tied.',
     });
   });
 });

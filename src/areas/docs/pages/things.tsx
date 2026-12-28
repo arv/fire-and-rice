@@ -125,7 +125,7 @@ export function BuildingsPage(): JSX.Element {
       <PageHead
         kicker="The guide"
         title="Buildings"
-        lead="The buildings of your domain, by the tier that opens them. Hold a finished fort and the Domain buildings are yours to raise; hold a castle and so are those of the Province."
+        lead="A finished fort opens the Domain tier, a castle the Province tier."
       />
       <For each={TIERS}>
         {tier => (
@@ -440,7 +440,7 @@ export function UnitsPage(): JSX.Element {
       <PageHead
         kicker="The guide"
         title="Units"
-        lead="Everyone your town raises begins as a carrier. Hand a carrier a tool and you have a worker; hand one weapons and you have a soldier. A mission may bring soldiers ready-made."
+        lead="Everyone your town raises starts as a carrier. A tool makes a carrier a worker; weapons make one a soldier. A mission may bring soldiers ready-made."
       />
       <section>
         <h2>Soldiers</h2>
@@ -589,7 +589,7 @@ export function GoodsPage(): JSX.Element {
       <PageHead
         kicker="The guide"
         title="Goods"
-        lead="Nothing in your domain moves by itself: every good is carried by a person, a led pack horse or a boat. Each entry tells you where a good comes from and where it goes."
+        lead="Where each good comes from and what uses it."
       />
       <For each={SHELVES}>
         {shelf => (

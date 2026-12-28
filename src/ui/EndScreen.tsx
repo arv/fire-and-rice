@@ -34,22 +34,10 @@ import {
 import {storyOf, type ChapterStory} from './story/crow';
 import {Info, TipButton} from './Tooltip';
 import {
-  KEEP_PLAYING_WORDS,
-  LOOK_WORDS,
-  NEXT_MISSION_WORDS,
   REPLAY_WAITS,
-  RESULT_BACK_WORDS,
-  RETRY_MISSION_WORDS,
-  STATISTICS_END_WORDS,
   SURRENDER_CONFIRM_WORDS,
-  TO_MENU_WORDS,
   TOTAL_ARMY_WORDS,
-  TOTAL_GOODS_WORDS,
-  TOTAL_KILLED_WORDS,
-  TOTAL_LOST_WORDS,
   TOTAL_PEOPLE_WORDS,
-  TOTAL_RICE_WORDS,
-  WATCH_REPLAY_WORDS,
 } from './tooltipText';
 
 /** The seal by the end screen's title: victory (shō) and defeat (hai). A
@@ -101,23 +89,21 @@ function Totals(): JSX.Element {
   const figure = (
     name: string,
     of: keyof MatchTotals,
-    tip: string,
+    tip?: string,
   ): JSX.Element => (
     <div>
-      <dt>
-        <Info tip={tip}>{name}</Info>
-      </dt>
+      <dt>{tip ? <Info tip={tip}>{name}</Info> : name}</dt>
       <dd>{totals() ? short(totals()![of]) : '–'}</dd>
     </div>
   );
   return (
     <dl class="totals">
-      {figure('Goods made', 'goods', TOTAL_GOODS_WORDS)}
-      {figure('Rice harvested', 'rice', TOTAL_RICE_WORDS)}
+      {figure('Goods made', 'goods')}
+      {figure('Rice harvested', 'rice')}
       {figure('Peak population', 'peakPopulation', TOTAL_PEOPLE_WORDS)}
       {figure('Largest army', 'peakArmy', TOTAL_ARMY_WORDS)}
-      {figure('Soldiers killed', 'killed', TOTAL_KILLED_WORDS)}
-      {figure('Soldiers lost', 'lost', TOTAL_LOST_WORDS)}
+      {figure('Soldiers killed', 'killed')}
+      {figure('Soldiers lost', 'lost')}
     </dl>
   );
 }
@@ -144,17 +130,13 @@ function Report(props: {hooks: HudHooks; onClose: () => void}): JSX.Element {
             class="primary"
             type="submit"
             autofocus
-            tip={{title: 'Back', shortcut: 'Esc', text: RESULT_BACK_WORDS}}
+            tip={{title: 'Back', shortcut: 'Esc'}}
           >
             Back
           </TipButton>
-          <TipButton
-            type="button"
-            tip={TO_MENU_WORDS}
-            onClick={() => props.hooks.onMenu()}
-          >
+          <button type="button" onClick={() => props.hooks.onMenu()}>
             Back to the menu
-          </TipButton>
+          </button>
         </form>
       </header>
       <div class="window-body">
@@ -183,7 +165,7 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
     const id = mission()?.id;
     if (id === undefined || !props.hooks.onPlayMission) return null;
     if (props.end().title !== 'Victory') {
-      return {id, name: 'Try again', tip: RETRY_MISSION_WORDS};
+      return {id, name: 'Try again'};
     }
     const next = nextMissionId(id);
     return next === undefined
@@ -191,7 +173,6 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
       : {
           id: next,
           name: story() ? 'Next chapter' : 'Next mission',
-          tip: NEXT_MISSION_WORDS,
         };
   });
   return (
@@ -215,7 +196,7 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
           </div>
         </Show>
         <Show when={props.end().length}>
-          {length => <p class="faint">The match lasted {length()}.</p>}
+          {length => <p class="faint">Length: {length()}</p>}
         </Show>
         <Totals />
         <table>
@@ -253,50 +234,41 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
         <form method="dialog">
           <Show when={onward()}>
             {way => (
-              <TipButton
+              <button
                 class="primary"
                 type="button"
                 autofocus
-                tip={way().tip}
                 onClick={() => props.hooks.onPlayMission?.(way().id)}
               >
                 {way().name}
-              </TipButton>
+              </button>
             )}
           </Show>
-          <TipButton
+          <button
             classList={{primary: !onward()}}
             type="button"
             autofocus={!onward()}
-            tip={TO_MENU_WORDS}
             onClick={() => props.hooks.onMenu()}
           >
             Back to the menu
-          </TipButton>
+          </button>
           <Show when={props.hooks.onWatchReplay}>
             <TipButton
               type="button"
               inactive={waits()}
-              tip={{
-                text: WATCH_REPLAY_WORDS,
-                note: waits() ? REPLAY_WAITS : null,
-              }}
+              tip={waits() ? REPLAY_WAITS : undefined}
               onClick={() => props.hooks.onWatchReplay?.()}
             >
               Watch replay
             </TipButton>
           </Show>
-          <TipButton
-            type="button"
-            tip={STATISTICS_END_WORDS}
-            onClick={() => setReading(true)}
-          >
+          <button type="button" onClick={() => setReading(true)}>
             <Glyph name="statistics" />
             Statistics
-          </TipButton>
-          <TipButton type="submit" tip={LOOK_WORDS}>
+          </button>
+          <button type="submit">
             {over() ? 'Look at the map' : 'Keep watching'}
-          </TipButton>
+          </button>
         </form>
       </dialog>
       <Show when={reading()}>
@@ -339,17 +311,12 @@ export function SurrenderDialog(props: {hooks: HudHooks}): JSX.Element {
       <h1 id="surrender-title">Surrender?</h1>
       <p>{SURRENDER_CONFIRM_WORDS}</p>
       <form method="dialog">
-        <TipButton type="submit" autofocus tip={KEEP_PLAYING_WORDS}>
+        <button type="submit" autofocus>
           Keep playing
-        </TipButton>
-        <TipButton
-          class="danger"
-          type="submit"
-          tip="Give up the match now."
-          onClick={surrender}
-        >
+        </button>
+        <button class="danger" type="submit" onClick={surrender}>
           Surrender
-        </TipButton>
+        </button>
       </form>
     </dialog>
   );

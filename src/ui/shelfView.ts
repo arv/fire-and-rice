@@ -23,33 +23,19 @@ export interface ShelfLabel {
   readable: boolean;
   /** Said beside the name when it is not (empty when it is). */
   note: string;
-  /** The tooltip on the disabled open button. */
-  tip: string;
 }
 
-const REFUSED: Record<
-  Exclude<SaveStatus, 'ok'>,
-  {note: string; tip: string}
-> = {
-  older: {
-    note: 'From an older version of the game',
-    tip: 'This is from an older version of the game and cannot be opened. It is kept: you can delete it or export it.',
-  },
-  newer: {
-    note: 'From a newer version of the game',
-    tip: 'This is from a newer version of the game and cannot be opened here. It is kept: you can delete it or export it.',
-  },
-  damaged: {
-    note: 'Damaged',
-    tip: 'This file is damaged and cannot be opened. It is kept: you can delete it or export it.',
-  },
+const REFUSED: Record<Exclude<SaveStatus, 'ok'>, string> = {
+  older: 'From an older version of the game',
+  newer: 'From a newer version of the game',
+  damaged: 'Damaged',
 };
 
 /** The label for a save whose head names `world` (undefined: it names none). */
 export function saveLabel(world: number | undefined): ShelfLabel {
   const status = saveStatus(world);
-  if (status === 'ok') return {readable: true, note: '', tip: 'Open it.'};
-  return {readable: false, ...REFUSED[status]};
+  if (status === 'ok') return {readable: true, note: ''};
+  return {readable: false, note: REFUSED[status]};
 }
 
 /** The same for a replay, against the version this build plays. */
@@ -57,8 +43,8 @@ export function replayLabel(
   recorded: number | undefined,
   current: number,
 ): ShelfLabel {
-  if (recorded === current) return {readable: true, note: '', tip: 'Open it.'};
+  if (recorded === current) return {readable: true, note: ''};
   const status =
     recorded === undefined ? 'damaged' : recorded < current ? 'older' : 'newer';
-  return {readable: false, ...REFUSED[status]};
+  return {readable: false, note: REFUSED[status]};
 }

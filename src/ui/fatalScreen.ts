@@ -118,8 +118,8 @@ export function fatalFrom(err: unknown): void {
 /** The art did not load, without which no village can be drawn. */
 export function artFailed(error: unknown): never {
   console.error('The art could not be loaded:', error);
-  fatal(
-    'The pictures the village is drawn with did not arrive. Check the connection and try again.',
-    {retry: true, menu: true},
-  );
+  fatal('The game’s art did not load. Check your connection and try again.', {
+    retry: true,
+    menu: true,
+  });
 }

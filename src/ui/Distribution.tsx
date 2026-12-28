@@ -33,7 +33,7 @@ export function DistributionButton(): JSX.Element {
       label="Goods"
       tip={{
         title: 'Distribution',
-        text: 'Who gets a good first where several want it.',
+        text: 'Who gets each good first.',
       }}
     />
   );
@@ -65,14 +65,14 @@ function List(props: {contest: Contest; hooks: HudHooks}): JSX.Element {
         {name()}
         {/* Kept, unseen, while the list is as it started. */}
         <Show when={props.hooks.onCommand}>
-          <TipButton
+          <button
+            type="button"
             class="reset"
             classList={{absent: !isChanged(props.contest, chosen())}}
-            tip="Put this list back as it started."
             onClick={() => send(props.contest.good, props.contest.consumers)}
           >
             Reset
-          </TipButton>
+          </button>
         </Show>
       </h3>
       <ol>
@@ -89,7 +89,6 @@ function List(props: {contest: Contest; hooks: HudHooks}): JSX.Element {
                   <TipButton
                     class="step"
                     aria-label={`${name()}: ${CONSUMER_NAMES[consumer()]} sooner`}
-                    tip="Serve these sooner: move them up the list."
                     inactive={i === 0}
                     onClick={() => send(props.contest.good, sooner(order(), i))}
                   >
@@ -115,13 +114,13 @@ function SmithyLink(props: {hooks: HudHooks}): JSX.Element {
       classList={{locked: !built()}}
       tip={{
         title: "The smithy's mix",
-        text: 'What smithies keep in store: tools, spears, armour and matchlocks. It is set on any smithy.',
+        text: 'Which tools and arms your smithies keep in store.',
         note: built() ? null : 'Build a smithy first',
       }}
       onClick={() => props.hooks.onShowOwn(BuildingTypeId.smithy)}
     >
       <Glyph name="menu" />
-      Go to the smithy’s mix
+      Smithy’s mix
     </TipButton>
   );
 }
@@ -130,8 +129,7 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Window id={ID} title="Distribution" seal="配分">
       <p class="faint">
-        Buildings with nothing to work with are served first. This order breaks
-        ties. To put one site ahead, use “Supply first” on its panel.
+        Buildings with nothing to work with come first; this order breaks ties.
       </p>
       {/* Its line is kept while the game runs, so that the lists below
           stay put as it is paused. */}
@@ -141,7 +139,7 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
           classList={{absent: speed() !== 0 || standstill()}}
           aria-hidden={speed() !== 0 || standstill() ? 'true' : undefined}
         >
-          Paused: changes take effect when the game runs.
+          Paused: takes effect when the game resumes.
         </p>
       </Show>
       <div class="contests">
@@ -156,7 +154,7 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
         <Info
           class="faint"
           tabindex={-1}
-          tip="Stipends are paid from rice in store. The stores keep back what your army will draw until the next harvest from every use of rice listed below Stipends."
+          tip="Stores hold back your army’s rice until the next harvest from every use listed below Stipends."
         >
           About stipends
         </Info>

@@ -23,13 +23,6 @@ import {openModalOnMount} from './openModal';
 import {briefing, mission, setBriefing, speed} from './store';
 import {storyOf, type ChapterStory} from './story/crow';
 import {ChapterPlate} from './story/StoryArt';
-import {TipButton} from './Tooltip';
-import {
-  BEGIN_WORDS,
-  BRIEFING_WORDS,
-  CLOSE_BRIEFING_WORDS,
-  TO_MENU_WORDS,
-} from './tooltipText';
 
 function useMission(): () => MissionDef | undefined {
   return createMemo(() => {
@@ -92,12 +85,9 @@ export function MissionPanel(): JSX.Element {
                 )}
               </Index>
             </div>
-            <TipButton
-              tip={BRIEFING_WORDS}
-              onClick={() => setBriefing('again')}
-            >
-              Read the briefing
-            </TipButton>
+            <button type="button" onClick={() => setBriefing('again')}>
+              Briefing
+            </button>
           </details>
         );
       }}
@@ -152,23 +142,18 @@ function Briefing(props: {def: MissionDef; hooks: HudHooks}): JSX.Element {
       <For each={props.def.briefing.split('\n')}>{line => <p>{line}</p>}</For>
       <Objectives rows={objectiveRows(props.def, mission())} />
       <Show when={props.def.fails?.length}>
-        <h2>It is lost if</h2>
+        <h2>You lose if</h2>
         <ul class="fails">
           <For each={props.def.fails}>{fail => <li>{fail.label}</li>}</For>
         </ul>
       </Show>
       <form method="dialog">
-        <TipButton
-          class="primary"
-          type="submit"
-          autofocus
-          tip={first() ? BEGIN_WORDS : CLOSE_BRIEFING_WORDS}
-        >
+        <button class="primary" type="submit" autofocus>
           {first() ? 'Begin' : 'Back to the map'}
-        </TipButton>
-        <TipButton tip={TO_MENU_WORDS} onClick={() => props.hooks.onMenu()}>
+        </button>
+        <button type="button" onClick={() => props.hooks.onMenu()}>
           Back to the menu
-        </TipButton>
+        </button>
       </form>
     </dialog>
   );

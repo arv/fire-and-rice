@@ -14,11 +14,7 @@ import {Glyph} from './icons';
 import {useMe} from './standing';
 import {setWorkAim, simTick, workAim} from './store';
 import {Info, TipButton} from './Tooltip';
-import {
-  WORK_AREA_FAR_WORDS,
-  WORK_AREA_HOME_WORDS,
-  WORK_AREA_RATE_WORDS,
-} from './tooltipText';
+import {WORK_AREA_FAR_WORDS, WORK_AREA_RATE_WORDS} from './tooltipText';
 import {aimedBuilding, workPreview, workWords} from './workAreaView';
 
 /** How often what lies in the area is looked at again. */
@@ -47,10 +43,10 @@ export function WorkAreaSection(props: {
     return p ? workWords(shown(), p) : null;
   });
   const hint = (): string => {
-    if (!moving()) return 'Right-click the ground or drag the ring to move it.';
+    if (!moving()) return 'Right-click or drag the ring to move it.';
     return workAim()!.clamped
       ? WORK_AREA_FAR_WORDS
-      : 'Release to put it here. Escape leaves it.';
+      : 'Release to place. Esc cancels.';
   };
   const goHome = (): void => {
     const b = props.building;
@@ -86,11 +82,7 @@ export function WorkAreaSection(props: {
             >
               {hint()}
             </div>
-            <TipButton
-              tip={WORK_AREA_HOME_WORDS}
-              inactive={shown().workX < 0}
-              onClick={goHome}
-            >
+            <TipButton inactive={shown().workX < 0} onClick={goHome}>
               <Glyph name="home" />
               Back to the building
             </TipButton>

@@ -289,11 +289,17 @@
     outline-offset: -6px;
   }
 
-  /* A field and its name, which holds the tooltip. */
+  /* A field and its name, which can hold a tooltip. */
   .field {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+
+    /* A name with a tooltip, a button, looks like one without. */
+    > :first-child {
+      font-weight: inherit;
+      justify-content: start;
+    }
   }
 
   section {
@@ -455,7 +461,7 @@
         grid-template-columns: minmax(0, 1fr);
         gap: 4px;
 
-        > .info {
+        > :first-child {
           justify-self: start;
         }
       }

@@ -79,7 +79,7 @@ function Bar(props: {
   /** Left out, the bar is all there is: no label, no figure. */
   label?: string;
   value: number;
-  about: string;
+  about?: string;
 }): JSX.Element {
   const percent = (): number => Math.round(props.value * 100);
   // A new cycle starts from empty at once: only filling is smoothed.
@@ -93,9 +93,13 @@ function Bar(props: {
   return (
     <div class="bar-row" classList={{bare: !props.label}}>
       <Show when={props.label}>
-        <Info tabindex={-1} tip={props.about}>
-          {props.label}
-        </Info>
+        <Show when={props.about} fallback={<span>{props.label}</span>}>
+          {about => (
+            <Info tabindex={-1} tip={about()}>
+              {props.label}
+            </Info>
+          )}
+        </Show>
       </Show>
       <div
         class="bar"
@@ -177,10 +181,7 @@ function Forge(props: {view: ForgeView}): JSX.Element {
         </Show>
         {props.view.head}
       </div>
-      <Bar
-        value={props.view.progress}
-        about="How far the smith has come with it."
-      />
+      <Bar value={props.view.progress} about="Forging" />
     </section>
   );
 }
@@ -196,11 +197,7 @@ const WINDOW_MINUTES = PRODUCTIVITY_WINDOW_TICKS / TICKS_PER_SECOND / 60;
 function Health(props: {building: BuildingSnap}): JSX.Element {
   return (
     <section>
-      <Bar
-        label="Health"
-        value={props.building.hp / props.building.maxHp}
-        about="At 0 the building is destroyed."
-      />
+      <Bar label="Health" value={props.building.hp / props.building.maxHp} />
     </section>
   );
 }
@@ -268,8 +265,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                 <Info tip={VASSAL_WORDS}>
                   {otherOwnerWords(players(), b().owner, myPlayerId())}
                 </Info>
-              </Show>{' '}
-              Only what is outside shows.
+              </Show>
             </div>
             <Show when={isAttackable(b()) && !isSite()}>
               <Health building={b()} />
@@ -296,11 +292,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               )}
             </For>
             <Show when={b().surveyed}>
-              <Info
-                class="tag"
-                tabindex={-1}
-                tip={`Surveyed by a scribe: ${SURVEYED_WORDS}`}
-              >
+              <Info class="tag" tabindex={-1} tip={SURVEYED_WORDS}>
                 Surveyed
               </Info>
             </Show>
@@ -337,13 +329,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             <h3>Waiting for</h3>
             <Show
               when={stillNeeded(b()).length > 0}
-              fallback={
-                <Bar
-                  label="Building"
-                  value={b().build01}
-                  about="How far the building work has come."
-                />
-              }
+              fallback={<Bar label="Building" value={b().build01} />}
             >
               <Goods amounts={b().needs} tips />
             </Show>
@@ -365,17 +351,12 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                   {w().count > 1 ? `${w().count} × ` : ''}
                   {w().name}
                 </span>
-                <Info
-                  class="tag"
-                  classList={{warn: !w().staffed}}
-                  tabindex={-1}
-                  tip="Whether the worker is here."
-                >
+                <span class="tag" classList={{warn: !w().staffed}}>
                   <Stack
                     words={['Here', 'Not here']}
                     shown={w().staffed ? 'Here' : 'Not here'}
                   />
-                </Info>
+                </span>
                 <Show
                   when={w().tool}
                   fallback={<span class="faint">No tool needed</span>}
@@ -387,11 +368,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                     class="tag"
                     classList={{warn: w().toolMissing}}
                     tabindex={-1}
-                    tip={
-                      w().toolMissing
-                        ? 'The tool this trade needs. None is in your stores.'
-                        : 'The tool this trade needs.'
-                    }
+                    tip={w().toolMissing ? 'None in store.' : 'Tool'}
                   >
                     <GoodIcon good={w().tool || 1} />
                     {goodDef(w().tool || 1).name}
@@ -472,10 +449,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             <h3>Imports</h3>
             <div>
               Saltpetre: {saltpetreTenths(me()?.economyPolicy ?? 0) / 10} coin
-              each, bought when your powder mills need it.
+              each, bought as your powder mills need it.
             </div>
             <div class="faint">
-              Its boat also carries up to {unitDef(UnitTypeId.boat).carry} goods
+              Its boat carries up to {unitDef(UnitTypeId.boat).carry} goods
               between your harbours.
             </div>
           </section>
@@ -512,7 +489,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               {paddyReach(b(), around()).count} paddies within {def().radius}{' '}
               tiles surveyed.
             </div>
-            <div class="faint">A surveyed paddy: {SURVEYED_WORDS}</div>
+            <div class="faint">Surveyed: {SURVEYED_WORDS}</div>
           </section>
         </Show>
 
@@ -528,16 +505,12 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
         <Show when={hasCycle(b())}>
           <section>
             <Show when={!forge()}>
-              <Bar
-                label="Progress"
-                value={b().progress01}
-                about="How far the current work has come."
-              />
+              <Bar label="Progress" value={b().progress01} />
             </Show>
             <Bar
               label={`Last ${WINDOW_MINUTES} minutes`}
               value={b().productivity01}
-              about={`Share of the last ${WINDOW_MINUTES} minutes spent working.`}
+              about="Share of the time spent working."
             />
             <Show when={blessed().from}>
               {from => (
@@ -548,9 +521,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               )}
             </Show>
             <Show when={halved()}>
-              <div class="faint">
-                Half speed while the upgrade is installed.
-              </div>
+              <div class="faint">Half speed during the upgrade.</div>
             </Show>
           </section>
         </Show>
@@ -561,13 +532,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               <h3>Installing: {upgradeDef(upgrade() || 1).name}</h3>
               <Show
                 when={stillNeeded(b()).length > 0}
-                fallback={
-                  <Bar
-                    label="Installing"
-                    value={b().build01}
-                    about="How far the upgrade has come."
-                  />
-                }
+                fallback={<Bar label="Installing" value={b().build01} />}
               >
                 <div class="faint">Waiting for</div>
                 <Goods amounts={b().needs} tips />

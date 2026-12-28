@@ -62,7 +62,7 @@ export function Window(props: {
             aria-label="Close"
             attr:popovertarget={props.id}
             attr:popovertargetaction="hide"
-            tip={{title: 'Close', shortcut: 'Esc', text: 'Back to the map.'}}
+            tip={{title: 'Close', shortcut: 'Esc'}}
           >
             <Glyph name="close" />
           </TipButton>

@@ -172,12 +172,18 @@ function NameDialog(props: {
         props.onNamed(result);
       } else {
         setVerdict(
-          result.check ?? {status: 'invalid', reason: 'That did not work.'},
+          result.check ?? {
+            status: 'invalid',
+            reason: 'Something went wrong. Try again.',
+          },
         );
       }
     } catch {
       // The server could not be reached, or answered nothing readable.
-      setVerdict({status: 'invalid', reason: 'That did not work.'});
+      setVerdict({
+        status: 'invalid',
+        reason: 'Something went wrong. Try again.',
+      });
     } finally {
       setBusy(false);
     }
@@ -202,8 +208,8 @@ function NameDialog(props: {
       </h1>
       <p>
         {props.signup
-          ? 'Other players see it at the table. You can change it later.'
-          : 'Your old name stays yours for 30 days.'}
+          ? 'Other players see it. You can change it later.'
+          : 'Your old name is kept for you for 30 days.'}
       </p>
       <form onSubmit={e => void submit(e)}>
         <input
@@ -245,7 +251,7 @@ function NameDialog(props: {
               verdict().status === 'taken'
             }
           >
-            {props.signup ? 'Make my account' : 'Change'}
+            {props.signup ? 'Create account' : 'Change'}
           </button>
           <button type="button" onClick={() => dialog.close()}>
             {props.signup ? 'Not now' : 'Cancel'}
@@ -279,15 +285,14 @@ function GuestDataDialog(props: {
       aria-describedby="guest-data-about"
       attr:closedby="closerequest"
     >
-      <h1 id="guest-data-title">Keep this device’s play?</h1>
+      <h1 id="guest-data-title">Add this device’s data to your account?</h1>
       <p id="guest-data-about">
-        This device has {guestData(props.offer)} from playing without an
-        account. Kept in your account, they follow you to every device you sign
-        in on. Either way, they stay here for playing signed out.
+        This device has {guestData(props.offer)} from playing signed out. A copy
+        stays on this device either way.
       </p>
       <div class="actions">
         <button type="button" class="primary" onClick={() => answer(true)}>
-          Keep in my account
+          Add to my account
         </button>
         <button type="button" onClick={() => answer(false)}>
           Leave on this device
@@ -305,7 +310,7 @@ export function roomNote(rooms: Rooms): string {
   return SHELVES.filter((_, i) => rooms[i] === 'too-many')
     .map(
       ({many, short}) =>
-        `Your account holds as many ${many} as it can, counting those deleted in the last six months. New ${short} stay on this device.`,
+        `Your account has reached its limit of ${many}, counting those deleted in the last six months. New ${short} stay on this device.`,
     )
     .join(' ');
 }
@@ -441,7 +446,7 @@ export function accountControl(): {
           <TipButton
             class="account"
             aria-label={`Your account, ${account().name}`}
-            tip={`Signed in as ${account().name}. ${room() || 'Change your name or sign out.'}`}
+            tip={`Signed in as ${account().name}. ${room()}`.trimEnd()}
             data-notice={room() ? '' : undefined}
             attr:commandfor={ACCOUNT_MENU}
             attr:command="toggle-popover"
@@ -455,7 +460,7 @@ export function accountControl(): {
         <TipButton
           class="account"
           aria-label="Sign in"
-          tip="Choose a name to finish signing in."
+          tip="Choose a name to finish signing in"
           attr:commandfor={NAME_DIALOG}
           attr:command="show-modal"
         >
@@ -466,7 +471,7 @@ export function accountControl(): {
         <TipButton
           class="account"
           aria-label="Sign in"
-          tip="Sign in with Google to keep a name. Playing needs no account."
+          tip="Sign in with Google (optional)"
           onClick={() => void clearShortLived().then(signIn)}
         >
           <Face />

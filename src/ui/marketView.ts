@@ -64,7 +64,7 @@ export function buyWords(market: BuildingSnap, coin: number): string {
       ? `${what}, once a merchant is at the stall.`
       : `${what}.`;
   }
-  if (orders.length === 0) return 'Nothing to buy. Set how many to keep.';
+  if (orders.length === 0) return 'Nothing to buy. Set a number to keep.';
   switch (held) {
     case 'reached':
       return 'Target reached.';
@@ -80,8 +80,8 @@ export function buyWords(market: BuildingSnap, coin: number): string {
         : 'Not buying: no coin. Sell goods to earn some.';
     case '':
       return market.progress01 > 0
-        ? 'The merchant is selling. Buying waits its turn.'
-        : 'Buys when the merchant is free.';
+        ? 'Waiting: the merchant is selling.'
+        : 'Waiting for the merchant.';
   }
 }
 
