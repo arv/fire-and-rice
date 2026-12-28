@@ -157,7 +157,7 @@ export function Trade(props: Props): JSX.Element {
       </div>
       <div class="trade-pages">
         <div class="trade-page page-sell">
-          <h3>For sale (in store, coin each)</h3>
+          <h3>In store, coin each</h3>
           <Show when={props.town > 0}>
             <div class="note">{TOWN_SALES_WORDS}</div>
           </Show>
@@ -165,16 +165,14 @@ export function Trade(props: Props): JSX.Element {
             <For each={TRADE_GOODS}>
               {good => {
                 const on_ = (): boolean => sales().includes(good);
-                const words = (): string => {
+                const words = (): string | undefined => {
                   if (lock(good) !== null) {
-                    return on_()
-                      ? 'Set to sell. Click to stop selling it.'
-                      : 'You cannot sell it yet.';
+                    return on_() ? 'Set to sell. Click to stop.' : undefined;
                   }
-                  if (on_()) return 'On sale. Click to stop selling it.';
+                  if (on_()) return 'On sale. Click to stop.';
                   return bought(good)
-                    ? 'You buy it. Click to sell it instead.'
-                    : 'Click to sell it.';
+                    ? 'You are buying it. Click to sell instead.'
+                    : 'Click to sell.';
                 };
                 return (
                   <TipButton
@@ -187,7 +185,7 @@ export function Trade(props: Props): JSX.Element {
                     inactive={lock(good) !== null && !on_()}
                     tip={{
                       title: goodDef(good).name,
-                      text: `${words()}\nYou have ${held(good)} in your stores.\nThe next sale fetches ${sale().get(good)!.price.toFixed(2)} coin.`,
+                      text: words(),
                       note: lockNote(good, on_()),
                     }}
                     onClick={() => toggle(good)}
@@ -224,7 +222,6 @@ export function Trade(props: Props): JSX.Element {
           </div>
         </div>
         <div class="trade-page page-buy">
-          <h3>To buy for coin</h3>
           <div
             class="note buy-state"
             classList={{
@@ -250,7 +247,7 @@ export function Trade(props: Props): JSX.Element {
                   const locked = lockNote(good, target(good) > 0);
                   if (locked !== null) return locked;
                   return sold(good)
-                    ? 'On sale at one of your markets. Buying it stops the sale.'
+                    ? 'You are selling it. Buying stops the sale.'
                     : null;
                 };
                 return (
@@ -266,7 +263,7 @@ export function Trade(props: Props): JSX.Element {
                       tabindex={-1}
                       tip={{
                         title: words(),
-                        text: `Next one: ${buy().get(good)!.price.toFixed(2)} coin. Part coins carry over to the next purchase.\nIn store: ${held(good)}.`,
+                        text: `In store: ${held(good)}`,
                         note: note(),
                       }}
                     >
@@ -295,8 +292,8 @@ export function Trade(props: Props): JSX.Element {
                         tabindex={-1}
                         tip={
                           target(good) > 0
-                            ? 'In your stores and on the way to them.'
-                            : 'In your stores.'
+                            ? 'In store and on the way'
+                            : 'In store'
                         }
                       >
                         {have(good)}
@@ -304,7 +301,7 @@ export function Trade(props: Props): JSX.Element {
                       <TipButton
                         class="step"
                         aria-label={`${words()}: keep fewer`}
-                        tip="Keep one fewer. Shift: five."
+                        tip={`Shift: ${BIG_STEP} at a time`}
                         inactive={target(good) === 0}
                         onClick={event =>
                           keep(
@@ -318,14 +315,14 @@ export function Trade(props: Props): JSX.Element {
                       <Info
                         class="count"
                         tabindex={-1}
-                        tip="Buy until your stores have this many. None: it is not bought."
+                        tip="Buys until you have this many."
                       >
                         {target(good)}
                       </Info>
                       <TipButton
                         class="step"
                         aria-label={`${words()}: keep more`}
-                        tip="Keep one more. Shift: five."
+                        tip={`Shift: ${BIG_STEP} at a time`}
                         inactive={target(good) >= most(good)}
                         onClick={event =>
                           keep(

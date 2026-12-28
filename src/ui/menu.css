@@ -289,11 +289,17 @@
     outline-offset: -6px;
   }
 
-  /* A field and its name, which holds the tooltip. */
+  /* A field and its name, which can hold a tooltip. */
   .field {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+
+    /* A name with a tooltip, a button, looks like one without. */
+    > :first-child {
+      font-weight: inherit;
+      justify-content: start;
+    }
   }
 
   section {
@@ -385,12 +391,11 @@
   }
 
   header {
-    /* The game's name beside its banner, which stands as tall as the name
-       and the line under it. */
+    /* The game's name beside its banner, which stands taller. */
     &:has(.nobori) {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
-      align-content: center;
+      align-items: center;
     }
 
     p {
@@ -413,7 +418,6 @@
 
   /* The name in Japanese, written downwards. Ornament only (MenuApp.tsx). */
   .nobori {
-    grid-row: span 2;
     position: relative;
     writing-mode: vertical-rl;
     font-family: var(--brushed);
@@ -432,11 +436,6 @@
     flex-direction: column;
     gap: 2px;
     text-decoration: none;
-
-    small {
-      letter-spacing: 0;
-      opacity: 1;
-    }
   }
 
   .new-game {
@@ -455,29 +454,9 @@
         grid-template-columns: minmax(0, 1fr);
         gap: 4px;
 
-        > .info {
+        > :first-child {
           justify-self: start;
         }
-      }
-    }
-
-    /* How the chosen computer strength plays. Room for the longest is always
-       there, so that nothing below it moves. */
-    .blurb {
-      --lines: 2;
-      line-height: 1.3;
-      min-height: calc(var(--lines) * 1.3em);
-    }
-
-    @media (width < 480px) {
-      .blurb {
-        --lines: 3;
-      }
-    }
-
-    @media (width < 360px) {
-      .blurb {
-        --lines: 4;
       }
     }
 
@@ -734,14 +713,6 @@
       align-items: center;
       gap: 8px;
       white-space: nowrap;
-    }
-
-    /* How the chosen computer strength plays: always a line or two, so that
-       the fields below do not move when the choice changes. */
-    .blurb {
-      grid-column: 1 / -1;
-      min-height: 2.6em;
-      white-space: normal;
     }
 
     /* A choice too long for half the width. */

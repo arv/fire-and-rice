@@ -46,7 +46,7 @@ export function varietyAlert(v: Variety, home: Spot | undefined): Alert | null {
     key: 'omens',
     tone: 'warn',
     glyph: 'omen',
-    title: v.omens.length > 0 ? 'Omens for these years' : 'Your home ground',
+    title: v.omens.length > 0 ? 'Omens' : 'Home ground',
     text: lines.map(l => `${l.name}: ${l.about}`).join(' '),
     at: home,
   };
@@ -68,17 +68,18 @@ export function omensOfChoice(choice: string): OmensRequest | undefined {
   return choice === 'random' ? choice : [choice];
 }
 
-/** What the chosen home ground and omen do, in a line each. */
-export function choiceBlurb(home: string, omen: string): string {
-  const ground =
-    home === 'random'
-      ? 'A home ground drawn by chance.'
-      : (HOME_LAYOUTS.find(h => h.key === home)?.about ?? '');
-  const years =
-    omen === 'none'
-      ? 'No omen: the years run as they always have.'
-      : omen === 'random'
-        ? 'One or two omens drawn by chance.'
-        : (OMENS.find(o => o.key === omen)?.about ?? '');
-  return `${ground} ${years}`;
+/** What the chosen home ground is like. */
+export function homeWords(home: string): string {
+  return (
+    HOME_LAYOUTS.find(h => h.key === home)?.about ??
+    'The land round every headquarters.'
+  );
+}
+
+/** What the chosen omen does. */
+export function omenWords(omen: string): string {
+  return omen === 'random'
+    ? 'One or two random omens.'
+    : (OMENS.find(o => o.key === omen)?.about ??
+        'Conditions for the whole match, the same for every player.');
 }

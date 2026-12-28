@@ -307,13 +307,11 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     if (!replay) {
       fatal(
         rewatch
-          ? `${what} is no longer here. Only the last match is kept for ` +
-              'watching back, and clearing this site’s data takes it. ' +
-              'Use “Save replay” to keep one for good.'
+          ? `${what} is no longer here. Only the last match is kept; ` +
+              'use “Save replay” to keep one.'
           : uploadedParam !== null
             ? `${what} could not be fetched. The server may be unreachable, ` +
-              'the recording may have aged off the shelf, or the shelf may ' +
-              'be closed to this browser.'
+              'or the replay removed.'
             : `${what} could not be loaded, and may have been deleted.`,
         {
           menu: true,
@@ -327,9 +325,8 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     // so this is the shelf's check; it costs nothing to run on both.)
     if (replay.replayVersion !== REPLAY_VERSION) {
       fatal(
-        `${what} was recorded under replay version ` +
-          `${replay.replayVersion}. This build plays version ${REPLAY_VERSION}, ` +
-          `so the match would not come out the way it was played.`,
+        `${what} is replay version ${replay.replayVersion}. ` +
+          `This build only plays version ${REPLAY_VERSION}.`,
         {menu: true},
       );
     }
@@ -395,8 +392,8 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     if (written !== undefined && !canReadSave(written)) {
       fatal(
         `${loadName !== null ? `The saved game "${loadName}"` : 'That saved game'} was ` +
-          `written in save format ${written}. This build reads format ` +
-          `${WORLD_SAVE_VERSION} and cannot open that village.`,
+          `written in save format ${written}. ` +
+          `This build only reads format ${WORLD_SAVE_VERSION}.`,
         {menu: true},
       );
     }

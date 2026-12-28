@@ -71,8 +71,8 @@ export function countdownNews(
 ): string {
   if (deadline !== NO_ID && endTick > deadline) {
     return leader === me
-      ? `You reached ${GOAL} prestige. Time runs out first: keep the most prestige until then to win.`
-      : `${seatLabel(leader, me)} reached ${GOAL} prestige. Time runs out first: the most prestige then wins.`;
+      ? `You reached ${GOAL} prestige. Hold the lead until time runs out to win.`
+      : `${seatLabel(leader, me)} reached ${GOAL} prestige. The most prestige when time runs out wins.`;
   }
   return leader === me
     ? `You reached ${GOAL} prestige. Keep the lead and a castle until the countdown ends to win.`
@@ -159,7 +159,7 @@ function howLost(me: PlayerSnap): string {
 /** How the time limit decided the match. */
 function deadlineReason(winner: Owner, me: PlayerSnap): string {
   if (winner === NO_ID) {
-    return 'Time ran out with the lead shared, in prestige and in arms.';
+    return 'Time ran out with prestige and armies tied.';
   }
   if (winner === me.id) return 'Time ran out with you in the lead.';
   if (!me.alive) return howLost(me);
@@ -185,14 +185,12 @@ function reasonOver(
   }
   const byPrestige = outcome.countdownBy === winner;
   if (winner === me.id) {
-    return byPrestige
-      ? 'You kept the prestige lead to the end of the countdown.'
-      : 'Every rival is beaten.';
+    return byPrestige ? 'You won on prestige.' : 'Every rival is beaten.';
   }
   if (!me.alive) return howLost(me);
   const name = seatLabel(winner, me.id);
   return byPrestige
-    ? `${name} kept the prestige lead to the end of the countdown.`
+    ? `${name} won on prestige.`
     : `${name} is the last one standing.`;
 }
 

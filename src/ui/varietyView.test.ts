@@ -2,9 +2,10 @@ import {describe, expect, test} from 'vitest';
 import {homeLayoutId, omenId} from '../sim/defs/variety';
 import {HOME_LAYOUTS, OMENS} from '../sim/defs/variety';
 import {
-  choiceBlurb,
+  homeWords,
   omenChoice,
   omensOfChoice,
+  omenWords,
   varietyAlert,
   varietyLabel,
   varietyLines,
@@ -29,7 +30,7 @@ describe('the omens on the screen', () => {
       key: 'omens',
       tone: 'warn',
       glyph: 'omen',
-      title: 'Omens for these years',
+      title: 'Omens',
       text:
         'Year of storms: Two or three typhoons every summer. ' +
         'An empty granary: Every headquarters opens with little rice.',
@@ -50,7 +51,7 @@ describe('the omens on the screen', () => {
   test('a home ground alone is named in the bar and the card', () => {
     const v = {home: home('forest'), omens: []};
     expect(varietyLabel(v)).toBe('Deep forest');
-    expect(varietyAlert(v, undefined)?.title).toBe('Your home ground');
+    expect(varietyAlert(v, undefined)?.title).toBe('Home ground');
   });
 
   test('an unknown omen is passed over', () => {
@@ -75,13 +76,14 @@ describe("the settings' omen select", () => {
   });
 
   test('says what each choice does', () => {
-    for (const h of HOME_LAYOUTS) {
-      for (const o of OMENS) {
-        expect(choiceBlurb(h.key, o.key)).toBe(`${h.about} ${o.about}`);
-      }
+    for (const h of HOME_LAYOUTS) expect(homeWords(h.key)).toBe(h.about);
+    for (const o of OMENS) expect(omenWords(o.key)).toBe(o.about);
+    for (const words of [
+      homeWords('random'),
+      omenWords('random'),
+      omenWords('none'),
+    ]) {
+      expect(words).toBeTruthy();
     }
-    expect(choiceBlurb('random', 'none')).toBe(
-      'A home ground drawn by chance. No omen: the years run as they always have.',
-    );
   });
 });

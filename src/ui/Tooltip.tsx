@@ -15,6 +15,10 @@
  * tooltipText.ts. Never use the native `title` attribute:
  * nativeTitle.lint.test.ts fails on one.
  *
+ * A tooltip says what its button does not: a figure, a rule, a key, a reason.
+ * A button whose words already say it all has none: a plain <button>, or a
+ * TipButton without `tip` where it can be `inactive`.
+ *
  * - Only a button or a link can have one: the browser ignores `interestfor`
  *   on anything else. For words or a figure with nothing to press, use
  *   <Info>, a button that looks like what it holds.
@@ -48,7 +52,8 @@ declare module 'solid-js' {
 }
 
 export interface TipContent {
-  text: string;
+  /** Left out where the title or the button says it all. */
+  text?: string;
   /** A heading above the words. */
   title?: string;
   /** The keyboard shortcut as on a PC: 'A', 'Space', 'Alt+Enter', 'Mod+S'. */
@@ -78,10 +83,12 @@ function Popover(props: {id: string; tip: TipValue}): JSX.Element {
           </span>
         )}
       </Show>
-      <span class="tip-body">
-        {content().text}
-        <Show when={!content().title && content().shortcut}> {keycap()}</Show>
-      </span>
+      <Show when={content().text}>
+        <span class="tip-body">
+          {content().text}
+          <Show when={!content().title && content().shortcut}> {keycap()}</Show>
+        </span>
+      </Show>
       <Show when={content().note}>
         {note => <span class="tip-note">{note()}</span>}
       </Show>
@@ -93,7 +100,7 @@ type ButtonProps = Omit<
   JSX.ButtonHTMLAttributes<HTMLButtonElement>,
   'onClick' | 'disabled' | 'aria-disabled'
 > & {
-  tip: TipValue;
+  tip?: TipValue;
   /** Looks and says disabled and does nothing, but still has its tooltip. */
   inactive?: boolean;
   onClick?: (
@@ -101,7 +108,7 @@ type ButtonProps = Omit<
   ) => void;
 };
 
-/** A button with a tooltip. */
+/** A button that can have a tooltip, and be inactive. */
 export function TipButton(props: ButtonProps): JSX.Element {
   const id = createUniqueId();
   const [own, rest] = splitProps(props, [
@@ -115,8 +122,8 @@ export function TipButton(props: ButtonProps): JSX.Element {
       <button
         type="button"
         {...rest}
-        attr:interestfor={id}
-        aria-describedby={id}
+        attr:interestfor={own.tip ? id : undefined}
+        aria-describedby={own.tip ? id : undefined}
         aria-disabled={own.inactive}
         onClick={event => {
           // Also keeps an inactive submit button from sending its form.
@@ -126,13 +133,15 @@ export function TipButton(props: ButtonProps): JSX.Element {
       >
         {own.children}
       </button>
-      <Popover id={id} tip={own.tip} />
+      <Show when={own.tip}>{tip => <Popover id={id} tip={tip()} />}</Show>
     </>
   );
 }
 
 /** Words or a figure with a tooltip and nothing to press. */
-export function Info(props: ButtonProps): JSX.Element {
+export function Info(
+  props: ButtonProps & {tip: TipValue | undefined},
+): JSX.Element {
   const [own, rest] = splitProps(props, ['class', 'classList']);
   // One class, the classList folded in: Solid sets the class whole, so a
   // class that changes beside a classList would wipe what it turned on.

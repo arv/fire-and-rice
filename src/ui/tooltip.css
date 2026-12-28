@@ -104,6 +104,13 @@
   cursor: var(--cur-help, help);
 }
 
+/* In a heading, set as the heading is: a button does not take its case or
+ * its spacing by itself. */
+:where(h2, h3) > :where(button.info) {
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
 @starting-style {
   .tip:popover-open {
     opacity: 0;

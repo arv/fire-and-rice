@@ -198,7 +198,7 @@ const cases = [
     name: 'clock and season at 4x',
     async run() {
       const season = await page.textContent('.season-name');
-      await speed('Four times as fast');
+      await speed('4× speed');
       await page.waitForFunction(
         s => document.querySelector('.season-name')?.textContent !== s,
         season,
@@ -296,7 +296,7 @@ const cases = [
       await sleep(600);
       // Let the queue empty, the first soldiers come out and the army bar
       // appear.
-      await speed('Four times as fast');
+      await speed('4× speed');
       await page
         .locator('.building-panel .orders .count:not(.none)')
         .first()
@@ -379,14 +379,16 @@ const cases = [
         {kind: K.assemble, buildingId: hq.id, unit: U.ashigaru},
         {kind: K.assemble, buildingId: hq.id, unit: U.ashigaru},
       ]);
-      await speed('Four times as fast');
-      const out = panel().getByRole('button', {name: 'Send all out'});
-      await out.waitFor({state: 'visible', timeout: 60_000});
+      await speed('4× speed');
+      // Always there, and inactive while the tower is empty.
+      const out = disabled =>
+        panel().getByRole('button', {name: 'Send all out', disabled});
+      await out(false).waitFor({state: 'visible', timeout: 60_000});
       await speed('Normal speed');
       await sleep(1000);
       await snap();
-      await out.click();
-      await see('.building-panel .in-out > .faint:not(.sizer)');
+      await out(false).click();
+      await out(true).waitFor({state: 'visible', timeout: 30_000});
       await sleep(1500);
       await deselect();
       await sleep(600);

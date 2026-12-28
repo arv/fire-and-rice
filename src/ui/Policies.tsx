@@ -23,7 +23,7 @@ import {
 import {Seal} from './Seal';
 import {useMe} from './standing';
 import {mission, myPlayerId, players, speed, standstill} from './store';
-import {TipButton} from './Tooltip';
+import {Info, TipButton} from './Tooltip';
 import {
   CHOOSE_POLICY_WORDS,
   POLICIES_LOCKED_WORDS,
@@ -130,6 +130,7 @@ function Option(props: {
           fallback={
             <TipButton
               class="pick"
+              aria-label={`Choose ${name().toLowerCase()}`}
               inactive={!open()}
               classList={{locked: !open()}}
               tip={{
@@ -139,26 +140,19 @@ function Option(props: {
               }}
               onClick={() => props.ask(props.policy)}
             >
-              Choose {name().toLowerCase()}
+              Choose
             </TipButton>
           }
         >
           <div class="confirm" role="group" aria-label={`Confirm ${name()}`}>
             <strong>{POLICY_FOR_GOOD}</strong>
             <div class="answers">
-              <TipButton
-                class="yes"
-                tip={`Take ${name().toLowerCase()} now.`}
-                onClick={choose}
-              >
-                Yes, {name().toLowerCase()}
-              </TipButton>
-              <TipButton
-                tip="Go back without choosing."
-                onClick={() => props.ask(null)}
-              >
-                Not yet
-              </TipButton>
+              <button type="button" class="yes" onClick={choose}>
+                Confirm
+              </button>
+              <button type="button" onClick={() => props.ask(null)}>
+                Cancel
+              </button>
             </div>
           </div>
         </Show>
@@ -171,7 +165,7 @@ function Option(props: {
 function Everyone(): JSX.Element {
   return (
     <section>
-      <h3>Every player’s choices</h3>
+      <h3>All players</h3>
       <table>
         <thead>
           <tr>
@@ -195,9 +189,7 @@ function Everyone(): JSX.Element {
                     const held = (): PolicyId | 0 => player()[choice.field];
                     return (
                       <td classList={{faint: held() === 0}}>
-                        {held() === 0
-                          ? 'Not chosen'
-                          : POLICY_NAMES[held() as PolicyId]}
+                        {held() === 0 ? '–' : POLICY_NAMES[held() as PolicyId]}
                       </td>
                     );
                   }}
@@ -231,13 +223,13 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
           Policies
           <Seal word="法度" />
         </h2>
-        <TipButton
-          tip="Close this."
+        <button
+          type="button"
           popovertarget={POLICY_SHEET_ID}
           popovertargetaction="hide"
         >
           Close
-        </TipButton>
+        </button>
       </header>
       <p class="warning">
         <Glyph name={policiesOpen(me()) ? 'warning' : 'lock'} />
@@ -246,7 +238,15 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
       <For each={POLICY_CHOICES}>
         {choice => (
           <section>
-            <h3>{choice.title}</h3>
+            <h3>
+              <Info
+                tip={
+                  choice.field === 'warriorPolicy' ? STIPEND_WORDS : undefined
+                }
+              >
+                {choice.title}
+              </Info>
+            </h3>
             <ul class="options">
               <For each={choice.options}>
                 {policy => (
@@ -263,7 +263,6 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
           </section>
         )}
       </For>
-      <p class="faint">{STIPEND_WORDS}</p>
       {/* Its line is kept while the game runs, so that what is below it
           stays put as the game is paused. */}
       <Show when={props.hooks.onCommand}>
@@ -272,7 +271,7 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
           classList={{absent: speed() !== 0 || standstill()}}
           aria-hidden={speed() !== 0 || standstill() ? 'true' : undefined}
         >
-          Paused: a choice takes effect when the game runs again.
+          Paused: applies on resume.
         </p>
       </Show>
       <Everyone />

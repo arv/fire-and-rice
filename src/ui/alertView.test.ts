@@ -78,7 +78,7 @@ describe('the notices', () => {
         }),
       },
     )!;
-    expect(idle.text).toBe('Nothing left to gather, for a minute.');
+    expect(idle.text).toBe('Nothing left to gather.');
   });
 
   it('tells what went bad, and leads to the door it went bad at', () => {
@@ -96,7 +96,7 @@ describe('the notices', () => {
     )!;
     expect([card.title, card.text, card.tone]).toEqual([
       'Rice rotted',
-      '6 rice went bad at doors before carriers took it.',
+      '6 lost outside.',
       'warn',
     ]);
     expect(card.at).toEqual({x: 3, y: 3, buildingId: 9});
@@ -120,7 +120,7 @@ describe('the notices', () => {
     )!;
     expect(card.title).toBe('Stipends unpaid');
     expect(card.text).toBe(
-      'Soldiers are owed 3 rice. Until paid they fight weaker, do not heal and gain no ranks.',
+      '3 rice owed. Soldiers fight weaker and do not heal or rank up.',
     );
     expect(card.at).toEqual(context.home);
     expect(

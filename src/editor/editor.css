@@ -205,7 +205,8 @@
     align-items: center;
     gap: 6px;
 
-    > .info {
+    /* The field's name, with a tooltip or without. */
+    > :first-child {
       flex: none;
       min-width: 66px;
     }

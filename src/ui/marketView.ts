@@ -60,28 +60,24 @@ export function buyWords(market: BuildingSnap, coin: number): string {
   if (market.paused) return 'Paused.';
   if (deal) {
     const what = `Buying: ${goodDef(deal).name.toLowerCase()}`;
-    return held === 'noMerchant'
-      ? `${what}, once a merchant is at the stall.`
-      : `${what}.`;
+    return held === 'noMerchant' ? `${what}. No merchant.` : `${what}.`;
   }
-  if (orders.length === 0) return 'Nothing to buy. Set how many to keep.';
+  if (orders.length === 0) return 'Nothing to buy.';
   switch (held) {
     case 'reached':
       return 'Target reached.';
     case 'locked':
-      return 'Not buying: the rest is locked.';
+      return 'The rest is locked.';
     case 'noMerchant':
-      return 'Not buying: no merchant at the stall.';
+      return 'No merchant.';
     case 'doorFull':
-      return 'Not buying: its door is full.';
+      return 'Door full.';
     case 'noCoin':
-      return coin > 0
-        ? 'Not buying: carriers are bringing coin.'
-        : 'Not buying: no coin. Sell goods to earn some.';
+      return coin > 0 ? 'Coin on its way.' : 'No coin.';
     case '':
       return market.progress01 > 0
-        ? 'The merchant is selling. Buying waits its turn.'
-        : 'Buys when the merchant is free.';
+        ? 'Merchant is selling.'
+        : 'Waiting for merchant.';
   }
 }
 

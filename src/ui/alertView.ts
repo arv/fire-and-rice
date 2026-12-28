@@ -32,7 +32,7 @@ export interface Alert {
   tone: 'danger' | 'warn' | 'good' | 'story';
   glyph: GlyphName;
   title: string;
-  text: string;
+  text?: string;
   /** Where a click leads, if anywhere. */
   at: Spot | undefined;
 }
@@ -64,11 +64,9 @@ export function alertFor(
   const why = (id: EntityId, missing: GoodId | 0): string => {
     const b = context.buildingOf(id);
     if (missing !== NO_GOOD) {
-      return `No ${goodDef(missing).name.toLowerCase()} for a minute.`;
+      return `No ${goodDef(missing).name.toLowerCase()}.`;
     }
-    return b && b.status !== Status.ok
-      ? `${statusLine(b).text}, for a minute.`
-      : 'Nothing done for a minute.';
+    return b && b.status !== Status.ok ? `${statusLine(b).text}.` : 'No work.';
   };
   const {home} = context;
   switch (event.kind) {
@@ -78,7 +76,6 @@ export function alertFor(
         tone: 'danger',
         glyph: 'soldier',
         title: 'Under attack',
-        text: 'Enemy soldiers are attacking.',
         at: {x: event.x, y: event.y},
       };
     case Event.buildingDestroyed:
@@ -88,7 +85,6 @@ export function alertFor(
         tone: 'danger',
         glyph: 'demolish',
         title: `${buildingDef(event.building).name} destroyed`,
-        text: 'You lost a building.',
         at: {x: event.x, y: event.y},
       };
     case Event.buildingIdle:
@@ -105,8 +101,8 @@ export function alertFor(
         key: `stuck:${event.buildingId}`,
         tone: 'warn',
         glyph: 'full',
-        title: `${named(event.buildingId)}: goods not collected`,
-        text: 'Stopped: no carriers are collecting its goods.',
+        title: `${named(event.buildingId)}: door full`,
+        text: 'Waiting for carriers.',
         at: {x: event.x, y: event.y, buildingId: event.buildingId},
       };
     case Event.typhoonWarning: {
@@ -119,7 +115,7 @@ export function alertFor(
         tone: 'danger',
         glyph: 'typhoon',
         title: 'Typhoon coming',
-        text: `Strikes in ${away} s. The minimap shows where.`,
+        text: `Strikes in ${away} s. See minimap.`,
         at: {x: event.x, y: event.y},
       };
     }
@@ -129,7 +125,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'food',
         title: 'Famine',
-        text: 'Out of rice. No new carriers; stipends go unpaid.',
+        text: 'No new carriers or stipends.',
         at: home,
       };
     case Event.foodSpoiled: {
@@ -139,7 +135,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'food',
         title: `${good} rotted`,
-        text: `${event.n} ${good.toLowerCase()} went bad at doors before carriers took it.`,
+        text: `${event.n} lost outside.`,
         at: {x: event.x, y: event.y, buildingId: event.buildingId},
       };
     }
@@ -149,7 +145,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'soldier',
         title: 'Stipends unpaid',
-        text: `Soldiers are owed ${event.owed} rice. Until paid they fight weaker, do not heal and gain no ranks.`,
+        text: `${event.owed} rice owed. Soldiers fight weaker and do not heal or rank up.`,
         at: home,
       };
     case Event.harvestTally:
@@ -180,7 +176,7 @@ export function alertFor(
         tone: 'good',
         glyph: 'policy',
         title: 'Policies open',
-        text: 'Choose your trade and army policies.',
+        text: 'Choose trade and army.',
         at: home,
       };
     default:
@@ -214,7 +210,7 @@ export function plantingAlert(tick: number, home: Spot | undefined): Alert {
     tone: 'warn',
     glyph: 'spring',
     title: 'Plant rice this spring',
-    text: `Spring ends in ${left} s. A paddy not planted by then waits a year: build one on wet, flat land now.`,
+    text: `Spring ends in ${left} s.`,
     at: home,
   };
 }

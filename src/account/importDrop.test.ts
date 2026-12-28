@@ -21,8 +21,8 @@ describe('files dropped on the start screen', () => {
     expect(r.filed).toEqual([{name: 'my village', kind: 'save'}]);
     expect(r.unreadable).toBe(1);
     expect(Object.keys(opfs.dump('saves'))).toEqual(['my village.json']);
-    expect(dropNote(r, 2)).toContain('Filed as “my village” in saved games');
-    expect(dropNote(r, 2)).toContain('1 could not be filed');
+    expect(dropNote(r, 2)).toContain('Imported “my village” to saved games');
+    expect(dropNote(r, 2)).toContain('1 could not be imported');
   });
 
   it('never overwrites a file of the same name', async () => {
@@ -36,7 +36,7 @@ describe('files dropped on the start screen', () => {
   it('says when nothing could be read, or stored', async () => {
     installOpfs();
     const none = await importDropped([file('x', 'a.json')]);
-    expect(dropNote(none, 1)).toMatch(/not a saved game or a replay/);
+    expect(dropNote(none, 1)).toMatch(/Not a saved game or replay/);
     vi.stubGlobal('navigator', {});
     const denied = await importDropped([file(saveText, 'a.json')]);
     expect(dropNote(denied, 1)).toMatch(/storage is unavailable/);

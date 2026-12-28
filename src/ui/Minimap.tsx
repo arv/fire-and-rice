@@ -84,13 +84,13 @@ const OVERLAYS: readonly {
     kind: 'resources',
     glyph: 'resources',
     name: 'Resources',
-    about: 'Show trees, rock, iron sand, sulfur and fish on ground you know.',
+    about: 'Trees, rock, iron sand, sulfur and fish.',
   },
   {
     kind: 'traffic',
     glyph: 'traffic',
     name: 'Traffic',
-    about: 'Show where your carriers crowded over the last minute.',
+    about: 'Where carriers crowded in the last minute.',
   },
 ];
 
@@ -262,7 +262,7 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
             tip={{
               title: 'Turn back',
               shortcut: 'N',
-              text: 'The needle points north. Turn back to the starting view, centred on your headquarters.',
+              text: 'Back to the starting view, over your headquarters.',
             }}
             onClick={() => props.source.faceHome()}
           >

@@ -62,12 +62,12 @@ const SEASON_GLYPHS: readonly GlyphName[] = [
   'winter',
 ];
 
-/** Speed, icon, name, what it does, and its key. */
-const SPEEDS: readonly [number, GlyphName, string, string, string?][] = [
-  [0, 'pause', 'Pause', 'Pause the game.', 'Space'],
-  [1, 'play', 'Normal speed', 'Run at normal speed.'],
-  [2, 'faster', 'Twice as fast', 'Run at 2× speed.'],
-  [4, 'fastest', 'Four times as fast', 'Run at 4× speed.'],
+/** Speed, icon, name, and its key. */
+const SPEEDS: readonly [number, GlyphName, string, string?][] = [
+  [0, 'pause', 'Pause', 'Space'],
+  [1, 'play', 'Normal speed'],
+  [2, 'faster', '2× speed'],
+  [4, 'fastest', '4× speed'],
 ];
 
 /** Pause and the three paces, pressed one at a time. */
@@ -75,14 +75,13 @@ function Pace(props: {onSpeed: (speed: number) => void}): JSX.Element {
   return (
     <div class="segmented" role="group" aria-label="Game speed">
       <For each={SPEEDS}>
-        {([value, glyph, label, about, key]) => (
+        {([value, glyph, label, key]) => (
           <TipButton
             aria-pressed={speed() === value}
             aria-label={label}
             inactive={standstill()}
             tip={{
               title: label,
-              text: about,
               shortcut: key,
               note: standstill() ? STANDSTILL : null,
             }}
@@ -254,7 +253,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           </Stat>
           <Stat
             label="Coin"
-            about="Coin in store. Markets earn it; some buildings cost it."
+            about="In store. Markets earn it."
             value={me()?.stock[GoodId.coin] ?? 0}
             digits={5}
           >
@@ -272,7 +271,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             <Glyph name="prestige" />
           </Stat>
           <Stat
-            label="People and their limit"
+            label="Population"
             about={PEOPLE_WORDS}
             value={
               <>
@@ -326,7 +325,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             class="fps"
             classList={{waiting: !frameReading()}}
             tabindex={-1}
-            tip={`Frames drawn a second. Worst frame lately: ${frameReading()?.worstMs ?? 0} ms.`}
+            tip={`Worst recent frame: ${frameReading()?.worstMs ?? 0} ms.`}
           >
             <span class="figure">{frameReading()?.fps ?? 0}</span> fps
           </Info>
@@ -388,7 +387,7 @@ function GameMenu(props: {
       <TipButton
         class="menu-button"
         aria-label="Menu"
-        tip="Save, settings, surrender, or leave for the start menu."
+        tip="Menu"
         attr:commandfor={id}
         attr:command="toggle-popover"
       >

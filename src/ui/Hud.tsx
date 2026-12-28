@@ -179,8 +179,8 @@ function AbilityButton(props: {
         shortcut: props.ability.key,
         note: waiting()
           ? volley()
-            ? 'Nobody can fire now: reloading or out of powder'
-            : 'Nobody is ready to charge yet'
+            ? 'Reloading or out of powder'
+            : 'Not ready yet'
           : null,
       }}
       onClick={use}
@@ -211,7 +211,7 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
     <Show when={army().rows.length > 0 || army().inside > 0 || army().away > 0}>
       <div class="army" role="group" aria-label="Army">
         <TipButton
-          tip="Select every soldier of yours outside buildings."
+          tip="Select all soldiers outside buildings."
           onClick={() => props.hooks.onSelectArmy()}
         >
           <Glyph name="soldier" />
@@ -227,7 +227,7 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
               <Info
                 class="faint"
                 tabindex={-1}
-                tip="Soldiers inside your buildings. Open one to see them."
+                tip="Open a building to see its soldiers."
               >
                 {army().inside} in buildings
               </Info>
@@ -256,7 +256,7 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
             <TipButton
               tip={{
                 title: unitDef(row().kind).name,
-                text: `${unitWords(row().kind)}\n${press()} to select all of this kind outside buildings.`,
+                text: `${unitWords(row().kind)}\n${press()} to select all outside buildings.`,
               }}
               onClick={() => props.hooks.onSelectArmy(row().kind)}
             >
@@ -282,7 +282,7 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
           <Info
             class="faint"
             tabindex={-1}
-            tip="Ashigaru away at the harvest. Back in their buildings in winter."
+            tip="Ashigaru back in their garrisons in winter."
           >
             {awayWords(army().away)}
           </Info>
@@ -311,8 +311,7 @@ const ARMED: readonly {
     short: 'Attack',
     glyph: 'soldier',
     about: ATTACK_MOVE_WORDS,
-    hint: press =>
-      `${press} a spot to attack-move there, or an enemy to attack it.`,
+    hint: press => `${press} a spot or an enemy.`,
   },
   {
     mode: 'move',
@@ -320,7 +319,7 @@ const ARMED: readonly {
     short: 'Move',
     glyph: 'move',
     about: MOVE_WORDS,
-    hint: press => `${press} a spot to walk there past everything.`,
+    hint: press => `${press} a spot to walk to.`,
   },
   {
     mode: 'patrol',
@@ -336,7 +335,7 @@ const ARMED: readonly {
     short: 'Raid',
     glyph: 'autumn',
     about: RAID_WORDS,
-    hint: press => `${press} a rival's rice paddy or store in sight.`,
+    hint: press => `${press} a rival's paddy or store in sight.`,
     soldiers: true,
   },
 ];
@@ -404,7 +403,7 @@ function Orders(props: {orders: NonNullable<HudHooks['orders']>}): JSX.Element {
           <p class="armed-hint">
             {text()}{' '}
             <Show when={coarsePointer()} fallback={<KeysForArmed />}>
-              Back calls it off.
+              Back cancels.
             </Show>
           </p>
         )}
@@ -562,7 +561,7 @@ function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
                           }}
                           tip={{
                             title: `${unitDef(face().kind).name}, rank ${face().rank}`,
-                            text: `${Math.round(face().health01 * 100)}% health. ${press()} to select this one alone${coarsePointer() ? '' : '; Shift-click to leave it out'}.`,
+                            text: `${Math.round(face().health01 * 100)}% health. ${press()} to select only this one${coarsePointer() ? '' : '; Shift-click to deselect'}.`,
                           }}
                           onClick={e =>
                             props.hooks.onPickUnit(face().id, e.shiftKey)
@@ -603,7 +602,7 @@ function PlacingHint(props: {hooks: HudHooks}): JSX.Element {
               tip={{
                 title: 'Rotate',
                 shortcut: ROTATE_KEY,
-                text: 'Turn the building a quarter. Drag on its spot to turn it any way. Carriers use its door.',
+                text: 'A quarter turn. Drag on the spot for any angle.',
               }}
               onClick={rotatePlacing}
             >
@@ -615,10 +614,6 @@ function PlacingHint(props: {hooks: HudHooks}): JSX.Element {
               <TipButton
                 class="primary"
                 inactive={placingPin() === null || placingProblem() !== null}
-                tip={{
-                  title: 'Build here',
-                  text: 'Build where you placed it.',
-                }}
                 onClick={() => props.hooks.onBuildPinned()}
               >
                 <Glyph name="check" /> Build here
@@ -637,8 +632,7 @@ function PlacingHint(props: {hooks: HudHooks}): JSX.Element {
                     </>
                   }
                 >
-                  Tap a spot to try it there. Drag the building to turn it; tap
-                  it to build.
+                  Tap to move, drag to turn, tap it to build.
                 </Show>
               </span>
               <Show when={placingProblem()}>
@@ -682,7 +676,7 @@ function Rail(props: {hooks: HudHooks}): JSX.Element {
             aria-pressed={bandArm()}
             tip={{
               title: 'Band select',
-              text: 'Then drag a box round your people.',
+              text: 'Drag a box round your people.',
             }}
             onClick={() => props.hooks.onBand(!bandArm())}
           >
@@ -698,7 +692,7 @@ function Rail(props: {hooks: HudHooks}): JSX.Element {
           inactive={!underWay()}
           tip={{
             title: 'Back',
-            text: 'Close the open menu or order, then the building in hand, then the selection.',
+            text: 'Closes the menu, cancels the order or building, or clears the selection.',
           }}
           onClick={() => props.hooks.onBack()}
         >
@@ -720,7 +714,7 @@ function Groups(props: {hooks: HudHooks}): JSX.Element {
             tip={{
               title: `Group ${chip().digit}`,
               shortcut: String(chip().digit),
-              text: `Select it; click again to go there. ${keys(`Ctrl+${chip().digit}`)} sets the group, ${keys(`Shift+${chip().digit}`)} adds the selected people.`,
+              text: `Click again to go there. ${keys(`Ctrl+${chip().digit}`)} sets the group, ${keys(`Shift+${chip().digit}`)} adds to it.`,
             }}
             onClick={() => props.hooks.onGroup(chip().digit)}
           >

@@ -132,7 +132,7 @@ function TiersPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Tiers"
-        lead="Your domain does not grow by research but by holding ground. The buildings come in three tiers, and holding a finished fort or castle opens the next."
+        lead="Buildings come in three tiers. A finished fort or castle opens the next."
       />
       <For each={TIERS}>
         {tier => {
@@ -219,7 +219,7 @@ function TradesPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Trades"
-        lead="A carrier who takes up a post becomes a worker in that trade, taking its tool from store if it needs one. The tool goes back to store if the post is ever given up."
+        lead="A carrier who takes a job becomes a worker, taking its tool from store. The tool goes back when the job ends."
       />
       <table class="recipes">
         <thead>
@@ -340,7 +340,7 @@ function PoliciesPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Policies"
-        lead="Two permanent choices, open from tier II. Each picks one of two ways to run the domain, for the rest of the match. A mission allows them only if it teaches them."
+        lead="Two permanent choices, open from tier II. Missions allow them only where they teach them."
       />
       <For each={POLICY_CHOICES}>
         {choice => (
@@ -410,10 +410,10 @@ function SeasonsPage(): JSX.Element {
         <h2>Crops</h2>
         <p>
           A <BuildingLink lower id={B.ricePaddy} /> gives {PADDY_LOADS} rice and{' '}
-          {PADDY_LOADS} straw a year, all of it at the autumn harvest, so the
-          winter lives on what went into store. A field not planted when spring
-          ends waits a year. A <BuildingLink lower id={B.teaPlantation} /> gives{' '}
-          {TEA_PER_YEAR} tea a year, picked in spring and summer.
+          {PADDY_LOADS} straw a year, all at the autumn harvest. A field not
+          planted when spring ends waits a year. A{' '}
+          <BuildingLink lower id={B.teaPlantation} /> gives {TEA_PER_YEAR} tea a
+          year, picked in spring and summer.
         </p>
         <p>
           The <BuildingLink lower id={B.scribeHouse} />
@@ -459,15 +459,15 @@ function LogisticsPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Carrying"
-        lead="There are no roads to lay and no goods that move by themselves: every load is carried by a person, a led pack horse or a boat, so a jam can be seen on the map."
+        lead="There are no roads. People, led pack horses and boats carry every load."
       />
       <section>
         <h2>Carriers</h2>
         <p>
           A <UnitLink lower id={U.settler} /> carries {unitDef(U.settler).carry}{' '}
           goods and walks at {percent(LOADED_SPEED)} of their pace while loaded.
-          Paths wear into trails where people walk often, and a trail is quicker
-          underfoot.
+          Paths wear into trails where people walk often, and trails are
+          quicker.
         </p>
         <p>
           A finished good nobody asks for waits at its building’s door until{' '}
@@ -504,7 +504,10 @@ function LogisticsPage(): JSX.Element {
           {fmtTicks(BUILD_TICKS_PER_MATERIAL)} for each material after the last
           delivery. In winter, carriers and building work more slowly.
         </p>
-        <p>{DEMOLISH_WORDS}</p>
+        <p>
+          Demolishing{' '}
+          {DEMOLISH_WORDS.charAt(0).toLowerCase() + DEMOLISH_WORDS.slice(1)}
+        </p>
       </section>
     </>
   );
@@ -518,7 +521,7 @@ function MarketPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Trade"
-        lead={`A market sells and buys goods for coin, one trade every ${fmtTicks(SALE_TICKS)}. A seat may trade a good while the tier it holds would let it make the good, whether or not it does. In a mission, only goods made by a building the mission allows can be traded.`}
+        lead={`A market sells and buys goods for coin, one trade every ${fmtTicks(SALE_TICKS)}. You can trade a good if your tier could make it, whether or not you do. In a mission, only goods made by a building the mission allows can be traded.`}
       />
       <section>
         <h2>Prices</h2>
@@ -741,7 +744,7 @@ function DifficultyPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Opponents"
-        lead="Computer players play by the same rules and the same orders as a person, and see only what their own people see, except a mission’s war bands, which know where they were sent."
+        lead="Computer players follow the same rules as people and see only what their own people see, except a mission’s war bands, which know where they were sent."
       />
       <dl class="facts">
         <For each={DIFFICULTY_DEFS}>

@@ -215,13 +215,8 @@
  * then the lessons. */
 .menu .campaign {
   h2 {
-    margin: 0 0 2px;
-    font-size: 1.15em;
-  }
-
-  > p {
     margin: 0 0 8px;
-    opacity: 0.75;
+    font-size: 1.15em;
   }
 
   .story-map {

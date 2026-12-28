@@ -193,11 +193,7 @@ export async function runMatch(
         ...(explored ? {explored} : {}),
         onProgress: done => steps(ART_STEPS + done),
         onContextLoss: lost =>
-          setNotice(
-            lost
-              ? 'The graphics card dropped the picture. Waiting for it to come back…'
-              : 'The picture is back.',
-          ),
+          setNotice(lost ? 'Graphics lost. Restoring…' : 'Graphics restored.'),
       },
       warm.stage?.renderer,
     );

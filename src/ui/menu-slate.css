@@ -534,17 +534,12 @@
       &::before {
         content: '';
         position: absolute;
-        top: 20px;
+        inset-block: 0;
+        margin-block: auto;
         left: 28px;
         width: 3px;
         height: 30px;
         background: var(--vermilion);
-      }
-
-      small {
-        font-size: 17px;
-        font-weight: 500;
-        color: var(--ink);
       }
 
       &:hover,
@@ -569,13 +564,8 @@
         font-size: 24px;
 
         &::before {
-          top: 17px;
           left: 20px;
           height: 24px;
-        }
-
-        small {
-          font-size: 15px;
         }
       }
     }

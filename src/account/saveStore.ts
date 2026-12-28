@@ -84,17 +84,16 @@ export async function saveWithNotice(
   try {
     data = await produce();
   } catch {
-    return 'Could not save: the game could not be captured. Try again.';
+    return 'Could not save. Try again.';
   }
   const name = await saveGameNow(data);
-  if (!name)
-    return 'Could not save: this browser refused the file or has no room. Your other saves are untouched.';
+  if (!name) return 'Could not save: browser storage is full or blocked.';
   // The account's last word on room: this save will not get in either.
   const room = roomRefused('save');
   return room === 'full'
-    ? `Saved as ${name} on this device. Your account is full, so it stays here.`
+    ? `Saved as ${name} on this device only: your account is full.`
     : room === 'too-many'
-      ? `Saved as ${name} on this device. Your account holds as many saved games as it can (deleted ones count for six months), so it stays here.`
+      ? `Saved as ${name} on this device only: your account has reached its limit of saved games (deleted ones count for six months).`
       : `Saved as ${name}`;
 }
 

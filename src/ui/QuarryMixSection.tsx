@@ -10,8 +10,7 @@ import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {HudHooks} from './hooks';
 import {myPlayerId} from './store';
-import {Info, TipButton} from './Tooltip';
-import {QUARRY_MIX_WORDS} from './tooltipText';
+import {TipButton} from './Tooltip';
 
 export function QuarryMixSection(props: {
   building: BuildingSnap;
@@ -27,11 +26,6 @@ export function QuarryMixSection(props: {
   };
   const stone = (): number => props.building.mixStone;
   const sulfur = (): number => props.building.mixSulfur;
-  const words = (): string => {
-    if (stone() === 0) return 'Only the vent.';
-    if (sulfur() === 0) return 'Only the rock.';
-    return `Of every ${stone() + sulfur()} trips, ${stone()} to the rock and ${sulfur()} to the vent.`;
-  };
   return (
     <Show
       when={
@@ -42,14 +36,10 @@ export function QuarryMixSection(props: {
     >
       <section class="quarry-mix">
         <h3>Trips</h3>
-        <Info tabindex={-1} tip={QUARRY_MIX_WORDS}>
-          Stone to sulfur
-        </Info>
         <div class="shares">
           <span>Stone</span>
           <TipButton
             aria-label="Stone share: one less"
-            tip="One less to the rock."
             inactive={stone() === 0 || (stone() === 1 && sulfur() === 0)}
             onClick={() => set(stone() - 1, sulfur())}
           >
@@ -58,7 +48,6 @@ export function QuarryMixSection(props: {
           <b>{stone()}</b>
           <TipButton
             aria-label="Stone share: one more"
-            tip="One more to the rock."
             inactive={stone() === QUARRY_MIX_MAX}
             onClick={() => set(stone() + 1, sulfur())}
           >
@@ -68,7 +57,6 @@ export function QuarryMixSection(props: {
           <span>Sulfur</span>
           <TipButton
             aria-label="Sulfur share: one less"
-            tip="One less to the vent."
             inactive={sulfur() === 0 || (sulfur() === 1 && stone() === 0)}
             onClick={() => set(stone(), sulfur() - 1)}
           >
@@ -77,14 +65,12 @@ export function QuarryMixSection(props: {
           <b>{sulfur()}</b>
           <TipButton
             aria-label="Sulfur share: one more"
-            tip="One more to the vent."
             inactive={sulfur() === QUARRY_MIX_MAX}
             onClick={() => set(stone(), sulfur() + 1)}
           >
             +
           </TipButton>
         </div>
-        <div class="faint words">{words()}</div>
       </section>
     </Show>
   );

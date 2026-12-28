@@ -56,7 +56,7 @@ describe('tooltip words', () => {
 
   it('say the demolish refund is rounded down for each material', () => {
     expect(DEMOLISH_WORDS).toBe(
-      'Tear it down. 50% of each material, rounded down, comes back. Goods in it or at its door are lost.',
+      'Returns 50% of each material, rounded down. Goods in it or at its door are lost.',
     );
   });
 

@@ -130,7 +130,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
       <Show when={ui.hidden()}>
         <TipButton
           class="editor-reveal"
-          tip={{text: 'Bring the panels back.', shortcut: 'H'}}
+          tip={{title: 'Show panels', shortcut: 'H'}}
           onClick={() => ui.setHidden(false)}
         >
           Show panels
@@ -141,7 +141,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
         <div class="editor-row">
           <TipButton
             tip={{
-              text: 'Zoom out until the whole map is in view.',
+              title: 'Whole map',
               shortcut: '0',
             }}
             onClick={() => hooks.showWholeMap()}
@@ -150,7 +150,8 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
           </TipButton>
           <TipButton
             tip={{
-              text: 'Put the panels away to see all of the map. Painting still works.',
+              title: 'Hide panels',
+              text: 'Painting still works.',
               shortcut: 'H',
             }}
             onClick={() => ui.setHidden(true)}
@@ -179,12 +180,10 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
                 </For>
                 <Show when={group.title === 'Height'}>
                   <TipButton
-                    tip="Set every height from the painted ground, as a generated map has them: level lowland, gentle hills, steep mountains. It replaces what you sculpted."
+                    tip="Set every height from the painted ground. Replaces what you sculpted."
                     onClick={() => {
                       hooks.shapeHeights();
-                      say(
-                        'Heights shaped from the ground. Undo brings yours back.',
-                      );
+                      say('Heights set from the ground.');
                     }}
                   >
                     Shape all
@@ -197,7 +196,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
         <label class="editor-field">
           <Info
             tip={{
-              text: 'How far the brush reaches, in tiles. At one tile, resources are placed exactly instead of scattered.',
+              text: 'Radius in tiles. At 1 tile, resources are placed exactly instead of scattered.',
               shortcut: '[ ]',
             }}
           >
@@ -216,7 +215,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
         <label class="editor-field">
           <Info
             tip={{
-              text: 'Repeat each stroke, turned about the middle of the map. With as many turns as seats, moving a start moves them all.',
+              text: 'Repeats each stroke, turned about the middle of the map. With as many turns as seats, moving a start moves them all.',
               shortcut: 'K',
             }}
           >
@@ -240,7 +239,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
           </select>
         </label>
         <label class="editor-field">
-          <Info tip="Mark every tile where this building could stand. It needs the right ground, level enough, with a free door.">
+          <Info tip="Marks every tile where this building could stand.">
             Show room for
           </Info>
           <select
@@ -260,7 +259,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
         </label>
         <div class="editor-row">
           <TipButton
-            tip={{text: 'Take back the last change.', shortcut: 'Mod+Z'}}
+            tip={{title: 'Undo', shortcut: 'Mod+Z'}}
             inactive={!facts().canUndo}
             onClick={() => hooks.undo()}
           >
@@ -268,7 +267,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
           </TipButton>
           <TipButton
             tip={{
-              text: 'Bring back what was undone.',
+              title: 'Redo',
               shortcut: 'Mod+Shift+Z',
             }}
             inactive={!facts().canRedo}
@@ -282,9 +281,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
       <aside class="editor-map" aria-label="Map">
         <section>
           <label class="editor-field">
-            <Info tip="The name the map is saved and exported under.">
-              Name
-            </Info>
+            <span>Name</span>
             <input
               aria-label="Name"
               maxLength={64}
@@ -305,7 +302,8 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
             <TipButton
               id="editor-save"
               tip={{
-                text: 'Keep the map under its name, in this browser.',
+                title: 'Save',
+                text: 'In this browser.',
                 shortcut: 'Mod+S',
               }}
               onClick={save}
@@ -313,20 +311,20 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
               Save
             </TipButton>
             <TipButton
-              tip="Download the map as a file. This is what a campaign mission loads."
+              tip="Campaign missions load this file."
               onClick={() => hooks.exportFile()}
             >
               Export file
             </TipButton>
             <TipButton
-              tip="Back to the start screen. The map stays here as a draft."
+              tip="The map stays here as a draft."
               onClick={() => hooks.leave()}
             >
               Menu
             </TipButton>
           </div>
           <label class="editor-field">
-            <Info tip="Open a map from a file.">Import</Info>
+            <span>Import</span>
             <input
               aria-label="Import"
               type="file"
@@ -356,17 +354,17 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
                 >
                   {name}
                 </span>
-                <TipButton
-                  tip="Open this map in place of the one shown."
+                <button
+                  type="button"
                   onClick={() => replacing(() => say(hooks.open(name)))}
                 >
                   Open
-                </TipButton>
-                <TipButton
-                  tip="Delete this saved map for good."
+                </button>
+                <button
+                  type="button"
                   onClick={() =>
                     ask({
-                      text: `Delete the saved map “${name}” for good?`,
+                      text: `Delete the saved map “${name}”?`,
                       go: 'Delete',
                       onGo: () => {
                         hooks.remove(name);
@@ -377,7 +375,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
                   }
                 >
                   Delete
-                </TipButton>
+                </button>
               </div>
             )}
           </For>
@@ -386,10 +384,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
         <details open>
           <summary>Checks ({ui.report().checks.length})</summary>
           <ul class="editor-checks">
-            <Index
-              each={ui.report().checks}
-              fallback={<li>Nothing to report.</li>}
-            >
+            <Index each={ui.report().checks} fallback={<li>No problems.</li>}>
               {item => (
                 <li data-level={item().level}>
                   <CheckIcon level={item().level} />
@@ -398,10 +393,6 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
               )}
             </Index>
           </ul>
-          <p class="editor-dim">
-            Errors stop a play-test. Warnings do not: a map may be unfair on
-            purpose.
-          </p>
           <table>
             <caption>Within {NEAR} tiles’ walk of each start</caption>
             <thead>
@@ -438,7 +429,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
         <details open>
           <summary>Seats</summary>
           <label class="editor-field">
-            <Info tip="Change how many seats this map has, keeping the ground. Seat 1 stays put and the others start at its turns.">
+            <Info tip="Keeps the ground. Seat 1 stays put; the others start at its turns.">
               Seats
             </Info>
             <select
@@ -463,14 +454,11 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
               <div class="editor-row editor-slot">
                 <i style={{background: seatCss(seat)}} />
                 <span class="editor-slot-name">Player {seat + 1}</span>
-                <TipButton
-                  tip="Bring this seat’s start to the middle of the view. Zoom with the wheel."
-                  onClick={() => hooks.showSeat(seat)}
-                >
+                <button type="button" onClick={() => hooks.showSeat(seat)}>
                   Show
-                </TipButton>
+                </button>
                 <TipButton
-                  tip="Make the map symmetric: copy this seat’s share of the ground, turned, onto every other seat’s, and move their starts to match. Exact for 2 and 4 seats, close for 3."
+                  tip="Copies this seat’s share of the map, turned, onto every other seat’s, starts included. Exact for 2 and 4 seats, close for 3."
                   inactive={facts().players < 2}
                   onClick={() => {
                     hooks.copySeat(seat);
@@ -487,9 +475,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
         <details open>
           <summary>Play-test</summary>
           <label class="editor-field">
-            <Info tip="Who holds the other seats. You always take player 1.">
-              Others
-            </Info>
+            <span>Others</span>
             <select
               aria-label="Others"
               onChange={e =>
@@ -497,13 +483,11 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
               }
             >
               <option value="computer">computer players</option>
-              <option value="idle">nobody (they stand idle)</option>
+              <option value="idle">nobody (idle)</option>
             </select>
           </label>
           <label class="editor-field">
-            <Info tip="The match’s dice: the same number plays out the same way.">
-              Match seed
-            </Info>
+            <Info tip="The same seed plays out the same way.">Match seed</Info>
             <input
               aria-label="Match seed"
               type="number"
@@ -513,7 +497,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
           </label>
           <TipButton
             class="editor-play"
-            tip="Play on this map. The editor keeps it: choose Map editor on the start screen to come back."
+            tip="The map stays in the editor. Errors under Checks stop it."
             onClick={() =>
               say(hooks.play({opponents: opponents(), seed: playSeed()}))
             }
@@ -525,7 +509,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
         <details>
           <summary>New map</summary>
           <label class="editor-field">
-            <Info tip="Seats on the new map.">Players</Info>
+            <span>Players</span>
             <select
               aria-label="New map players"
               onChange={e => {
@@ -544,7 +528,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
             </select>
           </label>
           <label class="editor-field">
-            <Info tip="Playable tiles across: 80, 92 and 100 for 2, 3 and 4 players. Scenery surrounds them.">
+            <Info tip="Playable tiles across: 80, 92 and 100 for 2, 3 and 4 players.">
               Side
             </Info>
             <input
@@ -558,9 +542,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
             />
           </label>
           <label class="editor-field">
-            <Info tip="The number the next map is generated from. It goes up after each.">
-              Seed
-            </Info>
+            <Info tip="Goes up by one after each map.">Seed</Info>
             <input
               aria-label="Seed"
               type="number"
@@ -569,8 +551,8 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
             />
           </label>
           <div class="editor-row">
-            <TipButton
-              tip="Replace this map with a generated one."
+            <button
+              type="button"
               onClick={() =>
                 replacing(() => {
                   hooks.generate(newSize(), newPlayers(), genSeed());
@@ -580,9 +562,9 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
               }
             >
               Generate
-            </TipButton>
-            <TipButton
-              tip="Replace this map with an empty one."
+            </button>
+            <button
+              type="button"
               onClick={() =>
                 replacing(() => {
                   hooks.newMap(newSize(), newPlayers());
@@ -591,7 +573,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
               }
             >
               Blank
-            </TipButton>
+            </button>
           </div>
         </details>
       </aside>
@@ -608,18 +590,14 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
         }}
       >
         <form method="dialog">
-          {/* The question takes the focus: a focused button would lay its
-              tooltip over it. */}
-          <p tabindex={-1} autofocus={true}>
-            {question()?.text}
-          </p>
+          <p>{question()?.text}</p>
           <div class="editor-row">
-            <TipButton type="submit" value="cancel" tip="Change nothing.">
+            <button type="submit" value="cancel">
               Cancel
-            </TipButton>
-            <TipButton type="submit" value="go" tip="Go ahead.">
+            </button>
+            <button type="submit" value="go">
               {question()?.go}
-            </TipButton>
+            </button>
           </div>
         </form>
       </dialog>

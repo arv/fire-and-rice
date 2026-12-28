@@ -57,8 +57,8 @@ export function SharingLine(): JSX.Element {
   return (
     <p class="sharing">
       {viewSettings().shareReplays
-        ? 'Finished matches are sent to a public replay shelf and may be used to train the computer players.'
-        : 'Replay sharing is off: this browser sends no finished matches.'}{' '}
+        ? 'Finished matches are made public and may be used to train the computer players.'
+        : 'Replay sharing is off.'}{' '}
       <button
         type="button"
         attr:commandfor={REPLAY_NOTICE}
@@ -88,80 +88,75 @@ export function ReplayNotice(): JSX.Element {
       </header>
       <div class="prose">
         <p class="lede">
-          When a match ends, the game sends its replay to the server. Replays
-          are kept on a public shelf and may be used to train the game’s
-          computer players. This says what is sent, who can see it, how long it
-          stays, and how to stop it.
+          When a match ends, the game puts its replay on a public shelf. Replays
+          may be kept and used as training data for the computer players.
         </p>
 
-        <h2>What a replay holds</h2>
-        <p>
-          A replay is the match written down: the map it was dealt, the settings
-          it was played on, which seats were people and which the computer, and
-          every order given, yours and the computer’s alike, under the moment it
-          was given. A match started from a saved game also carries that save
-          and the part of the map you had explored. A multiplayer match carries
-          anything said in chat while it was being played, though not what was
-          said in the room before it began.
-        </p>
+        <h2>What is sent</h2>
+        <ul>
+          <li>The map, the settings, and which seats were people.</li>
+          <li>Every order given, and when.</li>
+          <li>
+            For a match started from a saved game: the save, and the part of the
+            map you had explored.
+          </li>
+          <li>
+            For a multiplayer match: chat during the match, but not in the room
+            before it.
+          </li>
+        </ul>
         <p>
           It holds no account, no name and nothing typed outside the game. The
-          server adds when it arrived, whether it was solo or multiplayer,
-          whether it was played out or quit, and roughly where it came from: the
-          country, and where Cloudflare can tell, the region and city, read from
-          your network address. The address is not kept with the replay. The
-          server’s log notes it beside the upload, and a hash of it is held for
-          an hour to limit how many uploads one address can make.
+          server adds the time, whether it was solo or multiplayer, whether it
+          was finished or quit, and a rough location from your network address:
+          the country, and where known the region and city. The address is not
+          kept with the replay, but the server’s log records it beside the
+          upload, and a hash of it is held for an hour to limit uploads.
         </p>
 
-        <h2>When it is sent</h2>
+        <h2>When</h2>
+        <ul>
+          <li>When a match is played to a winner.</li>
+          <li>
+            When you quit a single-player match that ran for at least half a
+            minute.
+          </li>
+          <li>
+            Not when you leave a multiplayer match early, watch a replay, or
+            play offline.
+          </li>
+        </ul>
         <p>
-          A match played out to a winner is sent when it ends. A single-player
-          match you quit is sent too, once it has run for half a minute. A
-          multiplayer match you leave before it is decided is not sent from your
-          game, nothing is sent while you watch a replay, and a match played
-          with the network off is never sent.
-        </p>
-        <p>
-          In a multiplayer match every player’s game sends its own copy, so the
-          match reaches the shelf if anyone at the table shares, whatever you
-          chose.
+          In multiplayer every player’s game sends its own copy: the match
+          becomes public if anyone in it shares, whatever you chose.
         </p>
 
-        <h2>Where it is kept, and who can see it</h2>
+        <h2>Who can see it, and for how long</h2>
         <p>
-          Replays are stored with Cloudflare, in its R2 storage, and a summary
-          of each in its D1 database. The shelf is public: anyone can open{' '}
+          Anyone can list, watch and download replays, chat included, at{' '}
           <a href="/all-replays" target="_blank" rel="noopener">
             /all-replays
-          </a>{' '}
-          on this site, read the list, and watch or download any replay on it,
-          chat included.
+          </a>
+          . They are stored with Cloudflare (R2 and D1).
         </p>
         <p>
-          The shelf keeps the newest 500 replays, fewer if they come to more
-          than 256 MB, and drops the oldest as new ones arrive. That is
-          housekeeping on one shelf, not a promise of deletion: a replay can be
-          copied off it while it is there, and a game that has already taught
-          something cannot be untaught. Treat a match you send as sent for good.
+          The shelf keeps the newest 500 replays, fewer above 256 MB. That is
+          not a promise of deletion: a replay can be copied while it is there,
+          and a game trained on it cannot be untaught. Treat a match you send as
+          sent for good.
         </p>
 
-        <h2>What the replays are for</h2>
+        <h2>What they are for</h2>
         <p>
-          Two things. The first is knowing the game is played at all: whether
-          anyone finishes a match, where a village stalls, which opponent turns
-          out to be unfair, where people put it down. The second is{' '}
-          <strong>training</strong>: the computer players follow playbooks
-          written by hand, and the intention is to teach them from real games
-          instead. Your matches may be kept and used as training data for that,
-          and for whatever the computer players become afterwards.
+          Seeing how the game is played and where it goes wrong, and{' '}
+          <strong>training</strong> the computer players, now and in future.
         </p>
 
         <h2>Turning it off</h2>
         <p>
-          Clear <em>Share finished matches</em>, below or in the settings, and
-          this browser sends nothing from then on. Signed in, the choice follows
-          your account. It does not take back a replay already sent.
+          Clear <em>Share finished matches</em>, below or in the settings.
+          Signed in, the choice follows your account. Replays already sent stay
+          sent.
         </p>
       </div>
       <form method="dialog" class="done">

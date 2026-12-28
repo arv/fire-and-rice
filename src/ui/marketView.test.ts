@@ -61,15 +61,15 @@ describe("a market's buying", () => {
         },
         coin,
       );
-    expect(words('noCoin')).toMatch(/no coin/);
-    expect(words('noCoin', 5)).toMatch(/bringing coin/);
-    expect(words('noMerchant')).toMatch(/no merchant/);
+    expect(words('noCoin')).toMatch(/No coin/);
+    expect(words('noCoin', 5)).toMatch(/Coin on its way/);
+    expect(words('noMerchant')).toMatch(/No merchant/);
     expect(words('reached')).toMatch(/Target reached/);
-    expect(words('doorFull')).toBe('Not buying: its door is full.');
+    expect(words('doorFull')).toBe('Door full.');
     expect(buyWords(market(), 0)).toMatch(/Nothing to buy/);
     const begun = {orders: [], deal: Good.log, held: 'noMerchant' as const};
     expect(buyWords({...market(), buying: begun}, 0)).toMatch(
-      /once a merchant/,
+      /Buying: .*No merchant/,
     );
   });
 

@@ -1149,8 +1149,7 @@
 }
 
 .hud .building-panel .buy-state {
-  /* Room for two lines, whatever it says. */
-  min-height: 2.6em;
+  min-height: 1.3em;
   margin: 0 0 4px;
   line-height: 1.3;
 }
@@ -2017,15 +2016,10 @@
     margin: 0;
   }
 
-  .holds,
-  .hint {
+  .holds {
     font-size: 12px;
     line-height: 1.35;
     min-height: 2.7em;
-  }
-
-  .hint.far {
-    color: inherit;
   }
 
   button {
@@ -2399,11 +2393,5 @@
     .sep {
       margin-inline: 2px;
     }
-  }
-
-  .words {
-    font-size: 12px;
-    line-height: 1.35;
-    min-height: 2.7em;
   }
 }

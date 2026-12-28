@@ -139,31 +139,14 @@ export const DEADLINE_WORDS =
   'When time runs out, the most prestige wins; on a tie, the stronger army.';
 
 export const COUNTDOWN_WORDS =
-  'To stop it, pass their prestige or take their last castle.';
-export const SURRENDER_WORDS = 'Give up the match. You are asked first.';
+  'Pass their prestige or take their last castle to stop it.';
 export const SURRENDER_CONFIRM_WORDS =
-  'You are out of the match. Your people and buildings are gone.';
-export const KEEP_PLAYING_WORDS = 'Close this and play on.';
-export const BEGIN_WORDS = 'Start the clock.';
-export const BRIEFING_WORDS = 'Mission goals.';
-export const CLOSE_BRIEFING_WORDS = 'Close this and play on.';
-export const NEXT_MISSION_WORDS = 'Start the next mission.';
-export const RETRY_MISSION_WORDS = 'Restart this mission.';
+  'You lose your people and buildings and leave the match.';
 export const LOCKED_MISSION_WORDS = 'Win the previous mission to open it.';
-export const TO_MENU_WORDS = 'Back to the start menu.';
-export const WATCH_REPLAY_WORDS = 'Watch this match from the start.';
 export const REPLAY_WAITS = 'A replay is ready once the match is decided';
 export const STANDSTILL = 'Match over.';
-export const LOOK_WORDS = 'Close this and look at the map.';
-export const STATISTICS_END_WORDS =
-  'Your goods over the match, and how the towns compare.';
-export const RESULT_BACK_WORDS = 'Return to the result.';
-export const TOTAL_GOODS_WORDS = 'Everything your town made, rice included.';
-export const TOTAL_RICE_WORDS = 'All the rice your paddies harvested.';
-export const TOTAL_PEOPLE_WORDS = 'Most people at once, soldiers included.';
-export const TOTAL_KILLED_WORDS = 'Enemy soldiers killed.';
-export const TOTAL_LOST_WORDS = 'Your soldiers killed in battle.';
-export const TOTAL_ARMY_WORDS = 'Your largest army, counted in new ashigaru.';
+export const TOTAL_PEOPLE_WORDS = 'Soldiers included.';
+export const TOTAL_ARMY_WORDS = 'Counted in new ashigaru.';
 
 /** A pile of goods as words: 'log ×2, stone ×1'. */
 export function goodsWords(pile: GoodAmounts): string {
@@ -223,16 +206,16 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.charcoalKiln]: () =>
     `${recipeOf(B.charcoalKiln)} Ash fertilises rice paddies.`,
   [B.quarry]: () =>
-    `Digs stone from rock and sulfur from vents within ${gatherRadius(B.quarry)} tiles, sharing its trips as you set: one each to start.`,
+    `Digs stone from rock and sulfur from vents within ${gatherRadius(B.quarry)} tiles. Set how it splits its trips.`,
   [B.ricePaddy]: () =>
     `${PADDY_LOADS} rice and ${PADDY_LOADS} straw a year. Planted in spring, reaped in autumn.`,
   [B.fishery]: () =>
     `Catches fish within ${gatherRadius(B.fishery)} tiles. ${percent(winterPace(B.fishery))}% speed in winter.`,
   [B.market]: () =>
-    `Sells and buys goods for coin, one trade every ${seconds(SALE_TICKS)} s. A sale lowers that good’s price for a while; a purchase raises it.`,
+    `Sells and buys goods for coin, one trade every ${seconds(SALE_TICKS)} s. Selling a good lowers its price for a while; buying raises it.`,
   [B.shrine]: () => aura(B.shrine),
   [B.watchtower]: () =>
-    `${holds(B.watchtower)} Bows are kept inside: when enemy soldiers come within ${TOWER_ALARM_RADIUS} tiles, the nearest workers within as many tiles drop their work and run in to fill its places (not builders, carriers, nor anyone carrying a load), and everyone inside but a musketeer shoots at enemy soldiers within ${TOWER_BOW_RANGE} tiles. Sees far. Upgrades to a fort.`,
+    `${holds(B.watchtower)} When enemy soldiers come within ${TOWER_ALARM_RADIUS} tiles, the nearest workers within as many tiles run in to fill empty places (not builders, carriers or anyone with a load). Everyone inside but musketeers shoots bows, up to ${TOWER_BOW_RANGE} tiles. Sees far. Upgrades to a fort.`,
   [B.fort]: () => `${holds(B.fort)} ${opens(B.fort)}`,
   [B.forester]: () =>
     `Plants 1 tree every ${seconds(FORESTER_PLANT_TICKS)} s within ${named(B.forester).radius} tiles. Ready to fell after ${seconds(TREE_MATURE_TICKS) / 60} minutes.`,
@@ -243,17 +226,17 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.sakeBrewery]: () =>
     `${recipeOf(B.sakeBrewery)} Sake brought to a garrison raises a soldier’s rank, but not while rice is owed.`,
   [B.stable]: () =>
-    `${recipeOf(B.stable)} It keeps ${PACK_HORSES_PER_STABLE} pack horses at work (carry ${unitDef(U.packHorse).carry}), replacing any that die. The rest go to samurai.`,
+    `${recipeOf(B.stable)} Keeps ${PACK_HORSES_PER_STABLE} pack horses at work (carry ${unitDef(U.packHorse).carry}); the rest go to samurai.`,
   [B.scribeHouse]: () =>
     `Surveys each paddy within ${named(B.scribeHouse).radius} tiles once: +${percent(SURVEY_YIELD - 1)}% crop.`,
   [B.temple]: () => aura(B.temple),
   [B.castle]: () =>
-    `${holds(B.castle)} Carriers appear and soldiers are armed here. ${opens(B.castle)} Heals and repairs only while it has rice.`,
+    `${holds(B.castle)} Carriers appear and soldiers are armed here. ${opens(B.castle)} Without rice it neither heals nor repairs, and wears down under siege.`,
   [B.swordsmith]: () => `${recipeOf(B.swordsmith)} A sword arms a samurai.`,
   [B.powderMill]: () =>
-    `${recipeOf(B.powderMill)} A harbour buys the saltpetre; a quarry digs sulfur at a vent.`,
+    `${recipeOf(B.powderMill)} Saltpetre comes from a harbour, sulfur from a quarry.`,
   [B.harbour]: () =>
-    `Buys saltpetre for ${SALTPETRE_PRICE} coin each (less under free markets), with coin carriers bring, until you hold ${SALTPETRE_PER_POWDER_MILL} for each powder mill at work. Boats also carry goods between your harbours.`,
+    `Buys saltpetre for ${SALTPETRE_PRICE} coin each (less under free markets), up to ${SALTPETRE_PER_POWDER_MILL} in store per working powder mill. Boats carry goods between your harbours.`,
   [B.teaPlantation]: () =>
     `${TEA_PER_YEAR} tea a year, picked in spring and summer.`,
   [B.teaHouse]: () =>
@@ -342,7 +325,7 @@ export function buildingTip(
 }
 
 const TAB_WORDS: Readonly<Record<BuildMenuTab, string>> = {
-  [Tab.food]: 'Rice, fish, food storage and sake.',
+  [Tab.food]: 'Rice, fish, storage and sake.',
   [Tab.materials]: 'Wood, stone, charcoal, iron and what the smiths make.',
   [Tab.logistics]: 'Markets, stables, harbours and towns.',
   [Tab.military]: 'Buildings that hold soldiers, and the powder mill.',
@@ -392,9 +375,6 @@ const UPGRADE_WORDS: Readonly<Record<UpgradeId, () => string>> = {
     `Your musketeers reload in ${seconds(VOLLEY_RELOAD_DRILLED_TICKS)} s instead of ${seconds(VOLLEY_RELOAD_TICKS)} s. One castle only.`,
 };
 
-/** The panel's line under a castle with stone walls. */
-export const STONE_WALLS_NOTE = `Stone walls: +${percent(STONE_WALLS_HP - 1)}% health for your soldiers within ${SIEGE_RADIUS} tiles.`;
-
 export function upgradeWords(id: UpgradeId): string {
   return UPGRADE_WORDS[id]();
 }
@@ -414,7 +394,7 @@ const UNIT_WORDS: Readonly<Record<UnitTypeId, string>> = {
   [U.packHorse]: `Carries up to ${unitDef(U.packHorse).carry} goods, led by a carrier. Waits when no carrier is free.`,
   [U.boat]: `Carries up to ${unitDef(U.boat).carry} goods between your harbours. Takes no orders; cannot be harmed.`,
   [U.ashigaru]: `Spearmen: ${SPEAR_VS_MOUNTED}× damage to mounted enemies. Can set a spear wall.`,
-  [U.musketeer]: `Gunners, weak hand to hand. Fire by themselves; each shot uses 1 of the ${MUSKET_AMMO} gunpowder they carry, filled beside or inside your headquarters or a garrisoned building that has some.`,
+  [U.musketeer]: `Gunners, weak hand to hand. Fire by themselves, 1 gunpowder a shot. Carry ${MUSKET_AMMO}; refill beside or inside your headquarters or a garrisoned building that has some.`,
   [U.samurai]: 'Mounted swordsmen: fast and strong. Charge by themselves.',
 };
 
@@ -435,24 +415,22 @@ export function armTip(kind: UnitTypeId, note: string | null): TipContent {
 
 /** The abilities, as the command card explains them. */
 export const SPEAR_WALL_WORDS = `Brace: less damage taken, ${SPEAR_WALL_COUNTER}× first blow on a charging enemy. Use again, or move, to end it.`;
-export const VOLLEY_WORDS = `Fire at a spot. Those over ${VOLLEY_RANGE} tiles away walk up first. Each shot uses 1 gunpowder and hits ${percent(VOLLEY_HIT_CHANCE)}% of the time (${percent(VOLLEY_HIT_CHANCE_RAIN)}% in rain). Musketeers also fire by themselves.`;
+export const VOLLEY_WORDS = `Fire at a spot. Range ${VOLLEY_RANGE} tiles; those farther off walk up first. Each shot uses 1 gunpowder and hits ${percent(VOLLEY_HIT_CHANCE)}% of the time (${percent(VOLLEY_HIT_CHANCE_RAIN)}% in rain). Musketeers also fire by themselves.`;
 export const CHARGE_WORDS = `${CHARGE_SPEED}× speed for ${seconds(CHARGE_TICKS)} s and ${1 + CHARGE_DAMAGE_BONUS}× first blow. Ready again after ${seconds(CHARGE_COOLDOWN_TICKS)} s. Samurai also charge by themselves, unless holding or near a spear wall.`;
 
-export const WATCH_AS_WORDS =
-  'See the match as this player did: their stores, people and view.';
-export const REPLAY_FOG_WORDS =
-  'Hide what this player could not see. Off shows the whole map.';
+export const WATCH_AS_WORDS = 'See this player’s stores, people and view.';
+export const REPLAY_FOG_WORDS = 'Hide what this player could not see.';
 
 export const ATTACK_MOVE_WORDS =
-  'Then click a spot to walk there, fighting on the way, or an enemy to attack it.';
-export const MOVE_WORDS = 'Then click a spot to walk there without fighting.';
+  'Walk to a spot, fighting on the way, or attack an enemy.';
+export const MOVE_WORDS = 'Walk to a spot without fighting.';
 export const PATROL_WORDS =
-  'Then click the far end to walk back and forth, fighting on the way.';
-export const RAID_WORDS = `Then click a rival's rice paddy or store in sight: soldiers take up to ${RAID_CARRY} bags each of the rice reaped or stored there and carry them home, walking slowly and not fighting while laden.`;
-export const HOLD_WORDS = 'Stay put and fight only what comes within reach.';
-export const STOP_WORDS = 'Stop walking and forget queued orders.';
+  'Walk back and forth to a spot, fighting on the way.';
+export const RAID_WORDS = `Steal rice from a rival’s paddy or store in sight: up to ${RAID_CARRY} bags each. Soldiers carrying rice walk slowly and do not fight.`;
+export const HOLD_WORDS = 'Stay put; fight only what comes within reach.';
+export const STOP_WORDS = 'Cancels all orders, queued ones too.';
 export const SEND_OUT_WORDS =
-  'Order every soldier out of all your buildings, and select them as they come out at the doors. They stay out until sent back in.';
+  'Send every soldier out of your buildings and select them. They stay out until sent back in.';
 
 const SEASON_WORDS: Readonly<Record<SeasonId, string>> = {
   [Season.spring]: 'Farmers plant the paddies.',
@@ -466,42 +444,38 @@ export function seasonWords(season: SeasonId): string {
 }
 
 export const RAIN_WORDS = `Musket shots hit ${percent(VOLLEY_HIT_CHANCE_RAIN)}% of the time.`;
-export const TYPHOON_WORDS = `Takes ${percent(TYPHOON_LOSS)}% of each growing crop it hits (${percent(TYPHOON_LOSS_IRRIGATED)}% with an irrigation weir). The minimap shows where.`;
-export const PEOPLE_WORDS = `Your people, soldiers included, and the limit. It starts at ${BASE_POPULATION_CAP}; forts, castles and castle towns raise it.`;
+export const TYPHOON_WORDS = `Takes ${percent(TYPHOON_LOSS)}% of each growing crop it hits (${percent(TYPHOON_LOSS_IRRIGATED)}% with an irrigation weir). See the minimap.`;
+export const PEOPLE_WORDS = `Includes soldiers. Forts, castles and castle towns raise the limit from ${BASE_POPULATION_CAP}.`;
 export const TIER_WORDS =
-  'What you can build. A fort opens tier II and the policies; a castle opens tier III.';
+  'A fort opens tier II and the policies; a castle opens tier III.';
 
 export const WORK_AREA_RATE_WORDS =
-  'Average output. Areas farther out mean longer trips.';
-/** The quarry's two shares, set with a plus and a minus on each side. */
-export const QUARRY_MIX_WORDS =
-  'How the quarry shares its trips. Stone 1 and sulfur 3 is one trip to the rock for three to the vent. A zero is never that one.';
+  'Average output. Farther areas mean longer trips.';
 
-export const WORK_AREA_HOME_WORDS = 'Centre the work area on the building.';
-export const WORK_AREA_FAR_WORDS = `The limit: ${WORK_AREA_REACH} tiles from the building.`;
+export const WORK_AREA_FAR_WORDS = `At most ${WORK_AREA_REACH} tiles from the building.`;
 
 /** What to do about a building's status, under its few words. */
-const STATUS_ADVICE: Readonly<Record<BuildingStatus, string>> = {
-  [Status.ok]: 'Nothing is holding it up.',
-  [Status.noWorker]: 'Waits for a free carrier to work here.',
-  [Status.noTool]: 'Its worker’s tool is not in store. A smithy makes tools.',
-  [Status.noMaterials]: 'Waits for carriers to bring its materials.',
-  [Status.noInput]: 'Waits for carriers to bring what it uses.',
-  [Status.noFood]: 'Heavy work: needs rice or fish brought here.',
-  [Status.outputFull]: 'Goods are piled at its door. Waits for carriers.',
+const STATUS_ADVICE: Readonly<Record<BuildingStatus, string | undefined>> = {
+  [Status.ok]: undefined,
+  [Status.noWorker]: 'Waiting for a free carrier.',
+  [Status.noTool]: 'Its tool is not in store. A smithy makes tools.',
+  [Status.noMaterials]: 'Waiting for carriers.',
+  [Status.noInput]: 'Waiting for carriers.',
+  [Status.noFood]: 'Heavy work needs rice or fish.',
+  [Status.outputFull]: 'Its door is full. Waiting for carriers.',
   [Status.noResource]: 'Nothing left within reach.',
   [Status.unreachable]: 'No path from your stores to its door.',
-  [Status.paused]: 'Paused. Resume to start it again.',
+  [Status.paused]: undefined,
 };
 
-export function statusWords(b: BuildingSnap): string {
+export function statusWords(b: BuildingSnap): string | undefined {
   const status = b.paused ? Status.paused : b.status;
   const built = b.state === BuildingState.built;
   if (!built && status === Status.noWorker) {
-    return 'Waits for a builder.';
+    return 'Waiting for a builder.';
   }
   if (!built && status === Status.noTool) {
-    return 'Needs a hammer. None in store.';
+    return 'No hammer in store.';
   }
   if (
     built &&
@@ -509,8 +483,8 @@ export function statusWords(b: BuildingSnap): string {
     buildingDef(b.type).movableArea
   ) {
     return b.type === B.forester
-      ? 'No room for another tree in its work area. Move the area.'
-      : 'Nothing left to gather in its work area. Move the area.';
+      ? 'Its work area is full of trees. Move it.'
+      : 'Nothing left in its work area. Move it.';
   }
   if (built && status === Status.noInput && b.type === B.market) {
     if (b.missing === Good.coin) {
@@ -518,12 +492,12 @@ export function statusWords(b: BuildingSnap): string {
     }
     return b.sales.length === 0
       ? 'Choose goods to sell or buy below.'
-      : 'Waits for carriers to bring goods to sell.';
+      : 'Waiting for carriers.';
   }
   if (built && status === Status.ok && b.type === B.smithy) {
     return b.progress01 > 0
-      ? 'Nothing is holding it up.'
-      : 'Forges when a tool is needed or stock falls below the list.';
+      ? undefined
+      : 'Forges when someone needs a tool or stock runs below the list.';
   }
   return STATUS_ADVICE[status];
 }
@@ -575,19 +549,17 @@ export const POLICY_TERMS: Readonly<Record<PolicyId, string>> = {
   [Policy.warriorClass]: 'heinō bunri',
 };
 
-export const POLICIES_WORDS =
-  'Two permanent choices, from tier II. What they do, and what every player chose.';
+export const POLICIES_WORDS = 'Two permanent choices, from tier II.';
 export const POLICIES_LOCKED_WORDS = 'Opens at tier II: build a fort.';
 export const POLICY_FOR_GOOD = 'Permanent for the whole match.';
-export const CHOOSE_POLICY_WORDS = `You confirm next. ${POLICY_FOR_GOOD}`;
+export const CHOOSE_POLICY_WORDS = POLICY_FOR_GOOD;
 export const UNPAID_WORDS = `While rice is owed, your soldiers deal ${percent(UNPAID_DAMAGE_PENALTY)}% less damage, do not heal and gain no ranks.`;
 // A mission's camp pays none: it has no stores (payStipends, sim/systems/policies.ts).
-export const STIPEND_WORDS = `Each samurai costs ${every(U.samurai)} under either army policy; a mission's camp, with no stores, pays none. Unpaid rice stays owed. ${UNPAID_WORDS}`;
+export const STIPEND_WORDS = `Each samurai costs ${every(U.samurai)} under either army policy; a mission’s camp pays none. Unpaid rice stays owed. ${UNPAID_WORDS}`;
 
 /** The top bar's rice figure. */
 export function riceWords(owed: number): string {
-  const words =
-    'Rice in store and free to use. Pays for new carriers and stipends.';
+  const words = 'In store and free to use. Pays for new carriers and stipends.';
   return owed > 0
     ? `${words}\nOwed to soldiers: ${owed} rice. ${UNPAID_WORDS}`
     : words;
@@ -600,24 +572,17 @@ export function awayWords(n: number): string {
 }
 
 export function paddyBonusWords(bonus: number): string {
-  return `Garrisons nearby: +${percent(bonus)}% on a crop planted now.`;
-}
-
-export function castleTownReachWords(markets: number): string {
-  return `${markets} of your markets within ${named(B.castleTown).radius} tiles sell for +${percent(CASTLE_TOWN_SALE_BONUS)}% while it works.`;
+  return `Garrisons nearby: +${percent(bonus)}% crop`;
 }
 
 export const TOWN_SALES_WORDS = `Castle town nearby: +${percent(CASTLE_TOWN_SALE_BONUS)}%.`;
 
 /** Said of a good that is set to be traded and may not be for now. */
-export const TRADE_PAUSED_WORDS =
-  'Not traded until then. Your setting is kept.';
+export const TRADE_PAUSED_WORDS = 'Not traded until then.';
 
 export const VASSAL_WORDS = `A vassal only defends its own town, sends its lord ${TRIBUTE_PERCENT}% of its rice harvest and counts as defeated.`;
-export const ACCEPT_WORDS = 'Take it as your vassal. Permanent.';
-export const REFUSE_WORDS = 'Turn it down. It may offer again later.';
 
-export const SUPPLY_FIRST_WORDS = 'Supply this site before others.';
-export const PAUSE_WORDS = 'Stop work. The worker and tool go back to store.';
-export const RESUME_WORDS = 'Start work again. A carrier brings the tool.';
-export const DEMOLISH_WORDS = `Tear it down. ${percent(DEMOLISH_REFUND)}% of each material, rounded down, comes back. Goods in it or at its door are lost.`;
+export const SUPPLY_FIRST_WORDS = 'Carriers supply this site before others.';
+export const PAUSE_WORDS = 'The worker leaves and the tool goes back to store.';
+export const RESUME_WORDS = 'A carrier takes up the work again.';
+export const DEMOLISH_WORDS = `Returns ${percent(DEMOLISH_REFUND)}% of each material, rounded down. Goods in it or at its door are lost.`;

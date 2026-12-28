@@ -6,7 +6,7 @@
  * back, and takes no focus. Only its one line is announced (offerNews).
  */
 import {For, Index, Show, createMemo, type JSX} from 'solid-js';
-import {SUBMISSION_RATIO, SUBMISSION_SEASONS} from '../sim/defs/prestige';
+import {SUBMISSION_SEASONS} from '../sim/defs/prestige';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {Owner} from '../sim/ids/types';
 import {Crest} from './Crest';
@@ -14,11 +14,8 @@ import type {HudHooks} from './hooks';
 import {myPlayerId, players, speed, standstill} from './store';
 import './submission.css';
 import {Info, TipButton} from './Tooltip';
-import {ACCEPT_WORDS, REFUSE_WORDS, VASSAL_WORDS} from './tooltipText';
+import {VASSAL_WORDS} from './tooltipText';
 import {offersTo, seatLabel, TRIBUTE_PERCENT, ties} from './vassalView';
-
-/** SUBMISSION_RATIO as the fraction it is: 1/3. */
-const RATIO_WORDS = `1/${Math.round(1 / SUBMISSION_RATIO)}`;
 
 function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
   const answer = (accept: boolean): void =>
@@ -35,31 +32,28 @@ function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
         {seatLabel(props.from, myPlayerId())} offers to become your vassal
       </h2>
       <p>
-        Its army and yearly rice have been under {RATIO_WORDS} of yours for{' '}
-        {SUBMISSION_SEASONS} seasons. As your vassal it only defends its own
-        town, sends you {TRIBUTE_PERCENT}% of its rice harvest and counts as
-        defeated. Neither of you can attack the other.
+        Permanent. A vassal defends only its own town, sends you{' '}
+        {TRIBUTE_PERCENT}% of its rice harvest and counts as defeated.
       </p>
       <Show when={props.hooks.onCommand && !standstill()}>
         <div class="answers">
-          <TipButton
-            class="accept"
-            tip={ACCEPT_WORDS}
-            onClick={() => answer(true)}
-          >
+          <button type="button" class="accept" onClick={() => answer(true)}>
             Accept
-          </TipButton>
-          <TipButton tip={REFUSE_WORDS} onClick={() => answer(false)}>
+          </button>
+          <TipButton
+            tip={`It may offer again in ${SUBMISSION_SEASONS} seasons.`}
+            onClick={() => answer(false)}
+          >
             Refuse
           </TipButton>
         </div>
-        <p class="faint">
-          <Show
-            when={speed() === 0}
-            fallback={`If refused, it may offer again after ${SUBMISSION_SEASONS} more seasons.`}
-          >
-            Paused: your answer takes effect when the game runs again.
-          </Show>
+        {/* Its line is kept, unseen, while the game runs. */}
+        <p
+          class="faint"
+          classList={{absent: speed() !== 0}}
+          aria-hidden={speed() !== 0 ? 'true' : undefined}
+        >
+          Paused: applies on resume.
         </p>
       </Show>
     </section>

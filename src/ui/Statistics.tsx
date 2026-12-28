@@ -43,7 +43,6 @@ export function StatisticsButton(): JSX.Element {
       label="Stats"
       tip={{
         title: 'Statistics',
-        text: 'Your goods over time, and how the towns compare.',
       }}
     />
   );
@@ -66,7 +65,7 @@ function GoodRow(props: {
     <TipButton
       class="good-row"
       aria-pressed={props.chosen}
-      tip={`${goodDef(props.good).name}: ${stored()} in store. In the last five minutes, ${rate('made')} made and ${rate('used')} used a minute. Click for the graphs.`}
+      tip={`${goodDef(props.good).name}: ${stored()} in store. Per minute, over the last five: ${rate('made')} made, ${rate('used')} used.`}
       onClick={() => props.choose()}
     >
       <GoodIcon good={props.good} />
@@ -106,7 +105,8 @@ function Goods(): JSX.Element {
       </div>
       <div class="graphs">
         <LineChart
-          title={`${name()}: made and used a minute`}
+          title={`${name()}: per minute`}
+          note="Used includes spoiled and lost goods."
           series={[
             {
               name: 'Made',
@@ -123,7 +123,7 @@ function Goods(): JSX.Element {
           width={GOODS_WIDTH}
         />
         <LineChart
-          title={`${name()}: in your stores`}
+          title={`${name()}: in store`}
           series={[
             {
               name: 'Stored',
@@ -134,10 +134,6 @@ function Goods(): JSX.Element {
           height={120}
           width={GOODS_WIDTH}
         />
-        <p class="faint">
-          Used includes what spoiled or was lost. The list’s rates are over the
-          last five minutes.
-        </p>
       </div>
     </div>
   );
@@ -182,13 +178,12 @@ function Towns(): JSX.Element {
       />
       <LineChart
         title="Rice a year"
-        note={note(rice(), 'Harvested in the year up to then.')}
+        note={note(rice(), 'Over the past year.')}
         series={rice().series}
         width={TOWNS_WIDTH}
       />
       <LineChart
         title="Prestige"
-        note={note(prestige(), 'Everyone’s is public.')}
         series={prestige().series}
         width={TOWNS_WIDTH}
       />
@@ -196,12 +191,9 @@ function Towns(): JSX.Element {
   );
 }
 
-const PAGES = [
-  {name: 'Goods', about: 'Each of your goods over time.'},
-  {name: 'Towns', about: 'Your town beside the others.'},
-] as const;
+const PAGES = ['Goods', 'Towns'] as const;
 
-type Page = (typeof PAGES)[number]['name'];
+type Page = (typeof PAGES)[number];
 
 /** The two pages and the switch between them: the window's, and the end
  * screen's. */
@@ -212,13 +204,13 @@ export function StatisticsPages(props: {first?: Page}): JSX.Element {
       <div class="pages" role="group" aria-label="What to show">
         <For each={PAGES}>
           {p => (
-            <TipButton
-              aria-pressed={page() === p.name}
-              tip={p.about}
-              onClick={() => setPage(p.name)}
+            <button
+              type="button"
+              aria-pressed={page() === p}
+              onClick={() => setPage(p)}
             >
-              {p.name}
-            </TipButton>
+              {p}
+            </button>
           )}
         </For>
       </div>

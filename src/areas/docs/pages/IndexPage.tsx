@@ -41,7 +41,7 @@ export function IndexPage(): JSX.Element {
       <PageHead
         kicker="Fire and Rice"
         title="The Guide"
-        lead="Welcome to the Guide. Here you will find every building, unit and good of the Sengoku age as Fire and Rice knows it, and how the game works. Every figure is read from the game’s own tables, so the numbers here are the ones your match is played by."
+        lead="Every building, unit and good, and how the game works."
       />
       <div class="cards big">
         <For each={sections}>

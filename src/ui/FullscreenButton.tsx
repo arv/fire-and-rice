@@ -18,9 +18,10 @@ export function FullscreenButton(): JSX.Element {
         aria-pressed={full()}
         aria-label={full() ? 'Exit full screen' : 'Full screen'}
         tip={{
+          title: full() ? 'Exit full screen' : 'Full screen',
           text: full()
-            ? 'Go back to the window.'
-            : 'Fill the screen with the game. In a match, the edges of the screen then scroll the view.',
+            ? undefined
+            : 'In a match, the edges of the screen scroll the view.',
           shortcut: FULLSCREEN_SHORTCUT,
         }}
         onClick={() => toggleFullscreen()}

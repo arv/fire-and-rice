@@ -38,15 +38,15 @@ export function dropNote(r: DropResult, dropped: number): string {
   const n = r.filed.length;
   if (n === 0) {
     return r.storage > 0
-      ? 'Could not file that: storage is unavailable here.'
+      ? 'Could not import: storage is unavailable.'
       : dropped === 1
-        ? 'That file is not a saved game or a replay, so it was not kept.'
-        : 'None of those files are saved games or replays.';
+        ? 'Not a saved game or replay.'
+        : 'No saved games or replays in those files.';
   }
   const first =
     n === 1
-      ? `Filed as “${r.filed[0]!.name}” in ${r.filed[0]!.kind === 'save' ? 'saved games' : 'replays'}.`
-      : `Filed ${n} files.`;
+      ? `Imported “${r.filed[0]!.name}” to ${r.filed[0]!.kind === 'save' ? 'saved games' : 'replays'}.`
+      : `Imported ${n} files.`;
   const bad = r.unreadable + r.storage;
-  return bad > 0 ? `${first} ${bad} could not be filed.` : first;
+  return bad > 0 ? `${first} ${bad} could not be imported.` : first;
 }

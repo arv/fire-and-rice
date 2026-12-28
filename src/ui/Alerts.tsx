@@ -6,7 +6,7 @@
  * that nothing moves under the hand; once the column is let go, that place
  * folds away and the cards below slide up (alertView.ts).
  */
-import {For, createMemo, onCleanup, type JSX} from 'solid-js';
+import {For, Show, createMemo, onCleanup, type JSX} from 'solid-js';
 import './alerts.css';
 import {
   alerts,
@@ -57,13 +57,7 @@ function Card(props: {posted: number; hooks: HudHooks}): JSX.Element {
           class="go"
           // This card also opens the sheet where the choice is made.
           popovertarget={alert().key === 'policy' ? POLICY_SHEET_ID : undefined}
-          tip={
-            alert().key === 'policy'
-              ? 'Choose them.'
-              : alert().at
-                ? 'Go there.'
-                : alert().title
-          }
+          tip={alert().at ? 'Go there' : undefined}
           onClick={() => {
             const {at} = alert();
             if (at) props.hooks.onJump(at.x, at.y, at.buildingId);
@@ -72,13 +66,15 @@ function Card(props: {posted: number; hooks: HudHooks}): JSX.Element {
           <Glyph name={alert().glyph} />
           <span>
             <strong>{alert().title}</strong>
-            <span class="faint">{alert().text}</span>
+            <Show when={alert().text}>
+              <span class="faint">{alert().text}</span>
+            </Show>
           </span>
         </TipButton>
         <TipButton
           class="dismiss"
           aria-label={`Dismiss: ${alert().title}`}
-          tip="Put this notice away."
+          tip="Dismiss"
           onClick={() => dismissAlert(props.posted)}
         >
           <Glyph name="close" />
