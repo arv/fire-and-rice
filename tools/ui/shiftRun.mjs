@@ -55,7 +55,7 @@ async function game() {
   await shot('start');
   await phase('idle at normal speed');
   await sleep(8000);
-  await page.click('button[aria-label="Four times as fast"]');
+  await page.click('button[aria-label="4× speed"]');
   await phase('idle at 4x');
   await sleep(8000);
 

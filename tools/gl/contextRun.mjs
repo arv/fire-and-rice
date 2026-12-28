@@ -145,7 +145,7 @@ try {
   await sleep(1200);
   note(
     'notice while lost:',
-    await evaluate("document.body.innerText.includes('graphics card dropped')"),
+    await evaluate("document.body.innerText.includes('Graphics lost')"),
   );
   await shot('2-lost.png');
   await evaluate('window.__lose.restoreContext()');
@@ -154,8 +154,8 @@ try {
   const after = await stats();
   note('after restore', JSON.stringify(after));
   note(
-    'picture-back notice:',
-    await evaluate("document.body.innerText.includes('picture is back')"),
+    'restored notice:',
+    await evaluate("document.body.innerText.includes('Graphics restored')"),
   );
   const px = await evaluate(`(() => {
     const c = document.createElement('canvas'); c.width = 64; c.height = 40;

@@ -65,7 +65,7 @@ function GoodRow(props: {
     <TipButton
       class="good-row"
       aria-pressed={props.chosen}
-      tip={`${goodDef(props.good).name}: ${stored()} in store. Per minute: ${rate('made')} made, ${rate('used')} used.`}
+      tip={`${goodDef(props.good).name}: ${stored()} in store. Per minute, over the last five: ${rate('made')} made, ${rate('used')} used.`}
       onClick={() => props.choose()}
     >
       <GoodIcon good={props.good} />
@@ -106,7 +106,7 @@ function Goods(): JSX.Element {
       <div class="graphs">
         <LineChart
           title={`${name()}: per minute`}
-          note="Over the last five minutes. Used includes spoiled and lost goods."
+          note="Used includes spoiled and lost goods."
           series={[
             {
               name: 'Made',
