@@ -420,14 +420,19 @@ export function createMatchView(
   const occlusion =
     touch || asked.get('ao') === '0' || !AmbientOcclusion.supported(renderer)
       ? null
-      : new AmbientOcclusion(renderer, fog.uniforms, [
-          ground.group,
-          landscape.group,
-          buildings.group,
-          goods.group,
-          people.group,
-          wildArt.group,
-        ]);
+      : new AmbientOcclusion(
+          renderer,
+          fog.uniforms,
+          [
+            ground.group,
+            landscape.group,
+            buildings.group,
+            goods.group,
+            people.group,
+            wildArt.group,
+          ],
+          landscape.airy,
+        );
 
   const mark = (name: string): void => {
     if (!init.backdrop) startMark(name);

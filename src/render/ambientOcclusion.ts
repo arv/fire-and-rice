@@ -208,6 +208,7 @@ export class AmbientOcclusion {
   readonly #renderer: THREE.WebGLRenderer;
   readonly #uniforms: OcclusionUniforms;
   readonly #solid: ReadonlySet<THREE.Object3D>;
+  readonly #airy: readonly THREE.Object3D[];
   readonly #depths = new THREE.WebGLRenderTarget(1, 1, {
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
@@ -234,15 +235,19 @@ export class AmbientOcclusion {
   }
 
   /** `solid` is what closes things in, of the scene's own children: the rest
-   * (grass, rain, marks) is left out of the depths. */
+   * (grass, rain, marks) is left out of the depths. So is what is `airy`
+   * within them: a flame gives light and closes nothing in, though it writes
+   * its depth for the smoke's sake. */
   constructor(
     renderer: THREE.WebGLRenderer,
     uniforms: OcclusionUniforms,
     solid: readonly THREE.Object3D[],
+    airy: readonly THREE.Object3D[],
   ) {
     this.#renderer = renderer;
     this.#uniforms = uniforms;
     this.#solid = new Set(solid);
+    this.#airy = airy;
     // three makes a material another program for a buffer than for the
     // screen, untoned, and would look each one up anew twice a frame. A
     // headset's buffer is the one it treats as the screen.
@@ -282,9 +287,12 @@ export class AmbientOcclusion {
   }
 
   #drawDepths(scene: THREE.Scene, camera: THREE.Camera): void {
-    const hidden = scene.children.filter(
-      thing => thing.visible && !this.#solid.has(thing) && !isLight(thing),
-    );
+    const hidden = [
+      ...scene.children.filter(
+        thing => !this.#solid.has(thing) && !isLight(thing),
+      ),
+      ...this.#airy,
+    ].filter(thing => thing.visible);
     for (const thing of hidden) thing.visible = false;
     this.#uniforms.uOccluding.value = DEPTHS;
     this.#renderer.setRenderTarget(this.#depths);
