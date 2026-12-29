@@ -134,8 +134,16 @@ describe('shapeToTerrain', () => {
     expect(asymmetry(state)).toBe(0);
   });
 
-  it('leaves a generated map as it was', () => {
+  it('evens the hills of a generated map, and leaves its low ground', () => {
     const state = createGeneratedMap({size: 112, players: 2, seed: 5});
+    const {terrain} = state.map;
+    const changed = shapeToTerrain(state);
+    expect(changed.length).toBeGreaterThan(0);
+    const low = changed.filter(
+      i => terrain[i] !== Terrain.hillside && terrain[i] !== Terrain.mountain,
+    );
+    expect(low).toEqual([]);
+    expect(asymmetry(state)).toBe(0);
     expect(shapeToTerrain(state)).toEqual([]);
   });
 });
