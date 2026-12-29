@@ -434,6 +434,7 @@ export function createMatchView(
     ...landscape.unmirrored,
     ...people.marks,
     ...buildings.marks,
+    effects.group,
     overlay.group,
     weather.group,
     rain.group,
