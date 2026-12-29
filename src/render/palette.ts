@@ -88,6 +88,9 @@ export const WINTER_SKY_LIFT = 0.35;
 export const WINTER_HAZE = 0xc4d0da;
 /** How high the sun stands: its height over its reach on the ground. */
 export const SUN_HEIGHT = 0.85;
+/** Which way over the ground the sun stands from what it lights, not a unit
+ * long. The sky's pictures are baked to it (tools/art/sky.ts). */
+export const SUN_FROM = {x: -0.8, z: 0.55} as const;
 /** The haze that thickens with distance: warm grey-green, as in the valleys
  * of the game. */
 export const HAZE = 0x9c8e66;
@@ -124,6 +127,8 @@ export const EVENING = {
   /** The haze as it comes out of the grade, so that no line shows where
    * the land ends. */
   sky: 0x9b5227,
+  /** The sky over the haze, on the whole (sky/sky.ts). */
+  skyColour: 0x8a6a72,
   haze: 0x9a5a34,
   sun: 0xffbe86,
   sunStrength: 3.4,

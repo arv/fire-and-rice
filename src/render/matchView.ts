@@ -40,6 +40,7 @@ import {
   SKY,
   SKY_LIGHT,
   SKY_STRENGTH,
+  SUN_FROM,
   SUN_HEIGHT,
   SUN_LIGHT,
   SUN_STRENGTH,
@@ -64,6 +65,7 @@ import {gradedSky} from './screenGrade.ts';
 import {yearLook} from './seasonLook.ts';
 import {markOf, SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
+import {eveningSky, loadDome, loadStrip, skyUniforms} from './sky/sky.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
@@ -321,9 +323,11 @@ export function createMatchView(
   fog.uniforms.uScreenGrade.value = init.backdrop ? 0 : 1;
   // The plain sky is a cleared colour, which no shader grades; draw it
   // instead.
-  if (!init.backdrop) {
-    scene.add(gradedSky(scene.background as THREE.Color, fog.uniforms));
-  }
+  scene.add(
+    init.backdrop
+      ? eveningSky(daySky, new THREE.Color(EVENING.skyColour))
+      : gradedSky(scene.background as THREE.Color, fog.uniforms),
+  );
   /** The sim's tick as last heard. */
   let tick = 0;
   const landscape = art.landscapeLayer(fog, world.map, world.buildings, tick);
@@ -440,6 +444,8 @@ export function createMatchView(
       compileAsync(renderer, wildArt.group, camera.three, scene),
       compiled(landscape.group, 'compile-landscape'),
       art.ready,
+      loadDome(),
+      init.backdrop && loadStrip(),
     ]);
     drawable = true;
     mark('art-on');
@@ -622,7 +628,11 @@ export function createMatchView(
     const x = camera.target.x + Math.sin(camera.heading) * ahead;
     const z = camera.target.z - Math.cos(camera.heading) * ahead;
     sun.target.position.set(x, 0, z);
-    sun.position.set(x - reach * 0.8, reach * day.sunHeight, z + reach * 0.55);
+    sun.position.set(
+      x + reach * SUN_FROM.x,
+      reach * day.sunHeight,
+      z + reach * SUN_FROM.z,
+    );
     const s = sun.shadow.camera;
     if (s.right !== reach) {
       s.left = s.bottom = -reach;
@@ -807,6 +817,7 @@ export function createMatchView(
       haze.near *= 1 - 0.35 * winterness;
       haze.far *= 1 - 0.3 * winterness;
       waterWinter.value = winterness;
+      skyUniforms.uOvercast.value = gloom;
 
       if (nowMs - fogAt >= FOG_MS) {
         units.poll(nowMs);

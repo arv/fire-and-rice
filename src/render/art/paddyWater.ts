@@ -6,10 +6,9 @@
  * A paddy's water is shallow and still, and lies a hand over the ground as
  * the field does (tools/art/lib/field.ts). Seen from the game camera it is a
  * muddy olive where it is looked into, and a calm mirror of the sky where it
- * is looked across: slow clouds drift over it, softened where a breath of
- * wind ruffles it. Along the banks it thins into mud. Drained for the
- * harvest, a few puddles are left in the low places; in winter it freezes in
- * patches under a dusting of snow.
+ * is looked across, softened where a breath of wind ruffles it. Along the
+ * banks it thins into mud. Drained for the harvest, a few puddles are left in
+ * the low places; in winter it freezes in patches under a dusting of snow.
  *
  * Each instance's colour says how it stands: red, how much is ice; green, how
  * murky the water is; blue, how much of the plot it covers.
@@ -31,6 +30,7 @@ import {
 import {fogged, type Fog} from '../fog.ts';
 import {groundHeightUniforms} from '../groundHeights.ts';
 import {Instances} from '../instances.ts';
+import {SKY_MIRROR, skyUniforms} from '../sky/sky.ts';
 import {GROUND_AT} from './artMaterial.ts';
 
 const VERTEX_PARS = /* glsl */ `
@@ -59,6 +59,7 @@ const FRAGMENT_PARS = /* glsl */ `
 uniform float uTime;
 varying float vEdge;
 varying vec3 vWorld;
+${SKY_MIRROR}
 float pHash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -134,15 +135,10 @@ const REFLECT = /* glsl */ `
   float facing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
   float fresnel = (0.3 + 0.5 * pow(1.0 - facing, 3.0))
     * (1.0 - 0.55 * murk) * (1.0 - 0.85 * shore) * (1.0 - 0.35 * smoothstep(0.35, 0.8, silt));
-  // Blue sky and white clouds drifting over it, broken a little where the
-  // wind ruffles it.
-  float cloud = pNoise(m * 0.2 + vec2(uTime * 0.03, uTime * 0.012)) * 0.65
-    + pNoise(m * 0.55 + vec2(uTime * 0.05, 0.0)) * 0.35;
-  cloud = smoothstep(0.5, 0.8, cloud);
-  float ruffle = pRipple(m);
-  float bright = dot(sky, vec3(0.3, 0.5, 0.2));
-  vec3 mirrored = mix(sky * vec3(0.58, 0.6, 0.5), vec3(bright * 1.2), cloud);
-  mirrored *= 1.0 + (ruffle - 0.4) * 0.1;
+  // Broken a little where the wind ruffles it.
+  vec3 up = inverseTransformDirection(normal, viewMatrix);
+  vec3 mirrored = mirroredSky(vWorld, up) * sky;
+  mirrored *= 1.0 + (pRipple(m) - 0.4) * 0.1;
   outgoingLight = mix(outgoingLight, mirrored, fresnel * (1.0 - ice));
 }`;
 
@@ -258,7 +254,7 @@ export class PaddyWater {
     });
     material.onBeforeCompile = shader => {
       shader.uniforms['uTime'] = this.#time;
-      Object.assign(shader.uniforms, groundHeightUniforms);
+      Object.assign(shader.uniforms, groundHeightUniforms, skyUniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${VERTEX_PARS}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>${VERTEX}`);
