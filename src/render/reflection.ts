@@ -9,8 +9,8 @@
  * water is in view and the camera near enough for it to show.
  */
 import * as THREE from 'three';
+import type {Fog} from './fog.ts';
 import {WATER_SURFACE} from './heights.ts';
-import type {ScreenGradeUniforms} from './screenGrade.ts';
 
 /** The picture's resolution, as a share of the canvas's. */
 const SHARE = 0.5;
@@ -118,7 +118,7 @@ export class Reflection {
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
     distance: number,
-    grade: ScreenGradeUniforms,
+    {uViewPixels, uFogMirror}: Fog['uniforms'],
     hidden: readonly THREE.Object3D[],
     shadows: boolean,
   ): void {
@@ -140,12 +140,14 @@ export class Reflection {
     const shown = hidden.filter(thing => thing.visible);
     const {background} = scene;
     const clearAlpha = renderer.getClearAlpha();
-    const pixels = grade.uViewPixels.value.clone();
+    const pixels = uViewPixels.value.clone();
     for (const thing of shown) thing.visible = false;
     scene.background = null;
     renderer.setClearAlpha(0);
     // The grade across the screen goes on with the water, not twice.
-    grade.uViewPixels.value.set(0, 0);
+    uViewPixels.value.set(0, 0);
+    // Nor is what is out of sight dimmed twice.
+    uFogMirror.value = 1;
     renderer.shadowMap.autoUpdate = shadows;
     renderer.setRenderTarget(this.#target);
     try {
@@ -153,7 +155,8 @@ export class Reflection {
     } finally {
       renderer.setRenderTarget(null);
       renderer.shadowMap.autoUpdate = true;
-      grade.uViewPixels.value.copy(pixels);
+      uFogMirror.value = 0;
+      uViewPixels.value.copy(pixels);
       renderer.setClearAlpha(clearAlpha);
       scene.background = background;
       for (const thing of shown) thing.visible = true;

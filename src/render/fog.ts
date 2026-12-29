@@ -53,6 +53,9 @@ export class Fog {
     uFogMap: THREE.IUniform<THREE.DataTexture>;
     uFogSize: THREE.IUniform<number>;
     uFogOn: THREE.IUniform<number>;
+    /** 1 while the water's reflection is drawn (reflection.ts): what is out
+     * of sight is not dimmed then, for the water's own fog dims it. */
+    uFogMirror: THREE.IUniform<number>;
     /** How much of the grade's warm light is left: 1 in the year, less in
      * midwinter, so that snow stays white (seasonLook.ts, `winterLight`). */
     uGradeWarm: THREE.IUniform<number>;
@@ -87,6 +90,7 @@ export class Fog {
       uFogMap: {value: this.#texture},
       uFogSize: {value: size},
       uFogOn: {value: 0},
+      uFogMirror: {value: 0},
       uGradeWarm: {value: 1},
       uViewPixels: {value: new THREE.Vector2(0, 0)},
       uScreenGrade: {value: 0},
@@ -290,6 +294,7 @@ varying vec2 vFogAt;
 uniform sampler2D uFogMap;
 uniform float uFogSize;
 uniform float uFogOn;
+uniform float uFogMirror;
 uniform float uGradeWarm;
 ${SCREEN_GRADE_HEAD}`,
       )
@@ -329,6 +334,7 @@ if (uFogOn > 0.5) {
   float lit = smoothstep(0.5, 1.0, seen);
   float grey = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
   vec3 dim = mix(gl_FragColor.rgb, vec3(grey), 0.45) * 0.52;
+  dim = mix(dim, gl_FragColor.rgb, uFogMirror);
   vec3 dark = vec3(0.035, 0.045, 0.055);
   gl_FragColor.rgb = mix(mix(dark, dim, known), gl_FragColor.rgb, lit);
 }
