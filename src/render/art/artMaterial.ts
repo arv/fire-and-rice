@@ -2,7 +2,8 @@
  * The one material of the art: a Lambert that reads its texture from the
  * atlas by a layer kept in each vertex. Each vertex also says whether it
  * takes the owner's colour (the instance's) and whether it lights itself a
- * little, as the pack's leaves do. Geometry comes from bake.ts.
+ * little, as the pack's leaves do. Its relief, the pack's normal maps, is the
+ * same layer of a second array. Geometry comes from bake.ts.
  *
  * To Lambert's light it adds the sun's gleam on what is smooth, by the
  * roughness the atlas keeps in the alpha of its solid layers (roughness.ts).
@@ -46,9 +47,12 @@ vArt = aArt;`;
 
 const FRAGMENT_PARS = /* glsl */ `
 uniform highp sampler2DArray uArt;
+uniform mediump sampler2DArray uArtRelief;
 varying vec2 vArtUv;
 varying vec3 vArt;
 varying float vSeat;
+// How much of the relief shows: what lies on a surface fills it.
+float artRelief = 1.0;
 /** 1 is dull: what draws over the art (snow) sets it back to that. */
 float artRough = 1.0;`;
 
@@ -110,6 +114,30 @@ void RE_Direct_Art( const in IncidentLight directLight, const in vec3 geometryPo
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Art`;
+
+/**
+ * The relief leans the normal the light falls on. No vertex carries a
+ * tangent: which way the picture runs over the surface is had from how it and
+ * the place change from pixel to pixel, as three's own normal maps have it
+ * (getTangentFrame), so a mirrored or turned piece is right as it is. The
+ * picture's rows run down and its green leans up.
+ */
+const RELIEF = /* glsl */ `
+#include <normal_fragment_maps>
+{
+  vec2 lean = texture( uArtRelief, vec3( artUv, floor( vArt.x + 0.5 ) ) ).rg * ( 255.0 / 127.0 ) - 128.0 / 127.0;
+  float rise = sqrt( max( 1.0 - dot( lean, lean ), 0.0 ) );
+  lean *= vec2( artRelief, -artRelief );
+  vec3 across = cross( dFdy( -vViewPosition ), normal );
+  vec3 along = cross( normal, dFdx( -vViewPosition ) );
+  vec2 uvX = dFdx( vArtUv );
+  vec2 uvY = dFdy( vArtUv );
+  vec3 right = across * uvX.x + along * uvY.x;
+  vec3 down = across * uvX.y + along * uvY.y;
+  float most = max( dot( right, right ), dot( down, down ) );
+  // What is coloured by vertex alone has no picture to lie along.
+  if ( most > 0.0 ) normal = normalize( ( right * lean.x + down * lean.y ) * inversesqrt( most ) + normal * rise );
+}`;
 
 /** A footing's bottom, deeper than anything else of a building goes, in
  * metres: every vertex below this is brought down to the ground. */
@@ -214,7 +242,9 @@ if ( artTexel.a < ${CUT.toFixed(2)} ) discard;`,
       );
       return;
     }
+    shader.uniforms['uArtRelief'] = atlas.relief;
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_fragment_maps>', RELIEF)
       .replace(
         '#include <map_fragment>',
         `${SAMPLE}

@@ -6,12 +6,22 @@
  *
  * A layer's alpha is its cover where it has holes, and its roughness
  * (roughness.ts) where it has none.
+ *
+ * Beside it is the relief of the same layers, from the pack's normal maps: a
+ * second array, layer for layer, flat where a texture has none.
  */
 import * as THREE from 'three';
 import {writeRoughness} from './roughness.ts';
 
 /** Every layer is this many pixels square. */
 export const LAYER_SIZE = 1024;
+
+/** And every layer of the relief: the strokes of a wall or a roof are broad,
+ * and at the closest the camera comes this holds them. */
+export const RELIEF_SIZE = 512;
+
+/** No tilt, in a byte of the relief. */
+const LEVEL = 128;
 
 /** The first layer is plain white, for what is coloured by vertex alone. */
 export const WHITE_LAYER = 0;
@@ -22,12 +32,20 @@ interface Layer {
   /** Whether its see-through parts are cut out. Else it is solid, and its
    * alpha says how rough it is. */
   cutout: boolean;
+  /** Its normal map, green up, if it has one. */
+  normals?: THREE.Texture | undefined;
 }
 
 export class ArtAtlas {
   /** Shared by every material that reads the array. */
   readonly uniform: THREE.IUniform<THREE.DataArrayTexture | null> = {
     value: null,
+  };
+  /** The relief: how far each texel's normal leans to the right and up its
+   * picture, in red and green. One level texel until there is any, which
+   * every layer then reads. */
+  readonly relief: THREE.IUniform<THREE.DataArrayTexture> = {
+    value: reliefArray(new Uint8Array([LEVEL, LEVEL]), 1, 1),
   };
   #layers: Layer[] = [{texture: null, cutout: false}];
   #index = new Map<THREE.Texture, number>();
@@ -36,7 +54,11 @@ export class ArtAtlas {
   #named = new Map<string, number>();
 
   /** The layer of a texture, giving it one if it has none yet. */
-  layerOf(texture: THREE.Texture, cutout: boolean): number {
+  layerOf(
+    texture: THREE.Texture,
+    cutout: boolean,
+    normals?: THREE.Texture | null,
+  ): number {
     let at = this.#index.get(texture);
     if (at === undefined && texture.name && this.#named.has(texture.name)) {
       at = this.#named.get(texture.name)!;
@@ -44,10 +66,12 @@ export class ArtAtlas {
     }
     if (at === undefined) {
       at = this.#layers.length;
-      this.#layers.push({texture, cutout});
+      this.#layers.push({texture, cutout, normals: normals ?? undefined});
       this.#index.set(texture, at);
-    } else if (cutout) {
-      this.#layers[at]!.cutout = true;
+    } else {
+      const layer = this.#layers[at]!;
+      if (cutout) layer.cutout = true;
+      layer.normals ??= normals ?? undefined;
     }
     return at;
   }
@@ -66,18 +90,25 @@ export class ArtAtlas {
   #sharpening: {renderer: THREE.WebGLRenderer; done: Promise<void>} | null =
     null;
 
-  /** What the pack keeps of the atlas: which layers, and apart from them
-   * their pixels (a file of their own, which can arrive while the rest is
-   * set up). Call after commit. */
-  snapshot(): {layers: AtlasLayers; data: Uint8Array} {
+  /** What the pack keeps of the atlas: which layers, their relief, and apart
+   * from them their pixels (a file of their own, which can arrive while the
+   * rest is set up). Call after commit. */
+  snapshot(): {layers: AtlasLayers; relief: Uint8Array; data: Uint8Array} {
     this.commit();
     return {
       layers: {
         names: this.#layers.map(l => l.texture?.name ?? ''),
         cutout: this.#layers.map(l => l.cutout),
       },
+      relief: this.relief.value.image.data as Uint8Array,
       data: this.uniform.value!.image.data as Uint8Array,
     };
+  }
+
+  /** Gives a restored atlas the relief it was snapshotted with, all at once:
+   * before anything draws with it (else `raise`). */
+  giveRelief(data: Uint8Array): void {
+    this.#layRelief(data, RELIEF_SIZE);
   }
 
   /**
@@ -150,55 +181,45 @@ export class ArtAtlas {
       return;
     }
     const sharp = this.#array(pixels, LAYER_SIZE);
-    // The storage, every level of it, and nothing in it yet.
-    sharp.source.dataReady = false;
-    renderer.initTexture(sharp);
-    const to = (
-      renderer.properties.get(sharp) as {__webglTexture: WebGLTexture}
-    ).__webglTexture;
-    const bytes = LAYER_SIZE * LAYER_SIZE * 4;
-    const write = (work: () => void): void => {
-      renderer.resetState();
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, to);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      work();
-      renderer.resetState();
-    };
-    for (let layer = 0; layer <= this.#layers.length; layer++) {
-      await new Promise(resolve => requestAnimationFrame(resolve));
-      // Given away, or lost: another may take it up.
-      if (gl.isContextLost() || this.#sharpening?.renderer !== renderer) {
-        sharp.dispose();
-        return;
-      }
-      write(() => {
-        if (layer === this.#layers.length) {
-          gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-          return;
-        }
-        gl.texSubImage3D(
-          gl.TEXTURE_2D_ARRAY,
-          0,
-          0,
-          0,
-          layer,
-          LAYER_SIZE,
-          LAYER_SIZE,
-          1,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          pixels,
-          layer * bytes,
-        );
-      });
-    }
-    // Any other renderer uploads it the usual way.
-    sharp.source.dataReady = true;
+    const wanted = (): boolean => this.#sharpening?.renderer === renderer;
+    if (!(await layByLayer(renderer, sharp, gl.RGBA, wanted))) return;
     this.#waiting = null;
     this.uniform.value = sharp;
     small.dispose();
+  }
+
+  /** The relief on its way in, and to whom. */
+  #raising: {renderer: THREE.WebGLRenderer; done: Promise<void>} | null = null;
+
+  /**
+   * Gives a restored atlas its relief while `renderer` may be drawing with it:
+   * at once if it has drawn nothing with it yet, and else a layer a frame, as
+   * `sharpen` does the pixels. Resolves once it is what is drawn.
+   */
+  raise(renderer: THREE.WebGLRenderer, data: Uint8Array): Promise<void> {
+    if (this.#raising?.renderer === renderer) return this.#raising.done;
+    const done = this.#raiseIn(renderer, data);
+    this.#raising = {renderer, done};
+    return done;
+  }
+
+  async #raiseIn(
+    renderer: THREE.WebGLRenderer,
+    data: Uint8Array,
+  ): Promise<void> {
+    const level = this.relief.value;
+    // Another renderer's turn put it there already.
+    if (level.image.data === data) return;
+    if (!uploadedTo(renderer, level)) {
+      this.giveRelief(data);
+      return;
+    }
+    const {RG} = renderer.getContext() as WebGL2RenderingContext;
+    const raised = reliefArray(data, RELIEF_SIZE, this.#layers.length);
+    const wanted = (): boolean => this.#raising?.renderer === renderer;
+    if (!(await layByLayer(renderer, raised, RG, wanted))) return;
+    this.relief.value = raised;
+    level.dispose();
   }
 
   get layers(): number {
@@ -221,16 +242,43 @@ export class ArtAtlas {
    */
   commit(): void {
     if (this.#built === this.#layers.length) return;
-    const bytes = LAYER_SIZE * LAYER_SIZE * 4;
-    const data = new Uint8Array(bytes * this.#layers.length);
-    // What was made before is kept in the array alone, not twice.
-    const before = this.uniform.value?.image.data as Uint8Array | undefined;
-    if (before) data.set(before);
-    for (let i = this.#built; i < this.#layers.length; i++) {
-      data.set(pixelsOf(this.#layers[i]!), i * bytes);
-    }
-    this.#upload(data, LAYER_SIZE);
+    // What was made before is kept in the arrays alone, not twice.
+    const grown = (
+      before: Uint8Array | undefined,
+      bytes: number,
+      make: (layer: Layer) => Uint8Array,
+    ): Uint8Array => {
+      const data = new Uint8Array(bytes * this.#layers.length);
+      if (before) data.set(before);
+      for (let i = this.#built; i < this.#layers.length; i++) {
+        data.set(make(this.#layers[i]!), i * bytes);
+      }
+      return data;
+    };
+    this.#upload(
+      grown(
+        this.uniform.value?.image.data as Uint8Array | undefined,
+        LAYER_SIZE * LAYER_SIZE * 4,
+        pixelsOf,
+      ),
+      LAYER_SIZE,
+    );
+    this.#layRelief(
+      grown(
+        this.#built > 0
+          ? (this.relief.value.image.data as Uint8Array)
+          : undefined,
+        RELIEF_SIZE * RELIEF_SIZE * 2,
+        reliefOf,
+      ),
+      RELIEF_SIZE,
+    );
     this.#built = this.#layers.length;
+  }
+
+  #layRelief(data: Uint8Array, size: number): void {
+    this.relief.value.dispose();
+    this.relief.value = reliefArray(data, size, this.#layers.length);
   }
 
   #upload(data: Uint8Array, size: number): void {
@@ -240,21 +288,99 @@ export class ArtAtlas {
   }
 
   #array(data: Uint8Array, size: number): THREE.DataArrayTexture {
-    const array = new THREE.DataArrayTexture(
-      data,
-      size,
-      size,
-      this.#layers.length,
-    );
+    const array = repeating(data, size, this.#layers.length);
     array.colorSpace = THREE.SRGBColorSpace;
-    array.wrapS = array.wrapT = THREE.RepeatWrapping;
-    array.magFilter = THREE.LinearFilter;
-    array.minFilter = THREE.LinearMipmapLinearFilter;
-    array.generateMipmaps = true;
-    array.anisotropy = 4;
-    array.needsUpdate = true;
     return array;
   }
+}
+
+/** A texture array whose layers repeat, with its mipmaps to be made. */
+function repeating(
+  data: Uint8Array,
+  size: number,
+  layers: number,
+): THREE.DataArrayTexture {
+  const array = new THREE.DataArrayTexture(data, size, size, layers);
+  array.wrapS = array.wrapT = THREE.RepeatWrapping;
+  array.magFilter = THREE.LinearFilter;
+  array.minFilter = THREE.LinearMipmapLinearFilter;
+  array.generateMipmaps = true;
+  array.anisotropy = 4;
+  array.needsUpdate = true;
+  return array;
+}
+
+function reliefArray(
+  data: Uint8Array,
+  size: number,
+  layers: number,
+): THREE.DataArrayTexture {
+  const array = repeating(data, size, layers);
+  array.format = THREE.RGFormat;
+  return array;
+}
+
+/**
+ * Hands `renderer` an array it does not draw with yet, a layer a frame and
+ * then its mipmaps, so that the picture on show never stops for it. `format`
+ * is WebGL's name for the array's. False, and the array disposed of, if the
+ * context is lost or it is no longer `wanted` on the way.
+ */
+async function layByLayer(
+  renderer: THREE.WebGLRenderer,
+  array: THREE.DataArrayTexture,
+  format: number,
+  wanted: () => boolean,
+): Promise<boolean> {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const {width, height, depth} = array.image;
+  const pixels = array.image.data as Uint8Array;
+  const bytes = pixels.length / depth;
+  // The storage, every level of it, and nothing in it yet.
+  array.source.dataReady = false;
+  renderer.initTexture(array);
+  const to = (renderer.properties.get(array) as {__webglTexture: WebGLTexture})
+    .__webglTexture;
+  const write = (work: () => void): void => {
+    renderer.resetState();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, to);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    work();
+    renderer.resetState();
+  };
+  for (let layer = 0; layer <= depth; layer++) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    // Given away, or lost: another may take it up.
+    if (gl.isContextLost() || !wanted()) {
+      array.dispose();
+      return false;
+    }
+    write(() => {
+      if (layer === depth) {
+        gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+        return;
+      }
+      gl.texSubImage3D(
+        gl.TEXTURE_2D_ARRAY,
+        0,
+        0,
+        0,
+        layer,
+        width,
+        height,
+        1,
+        format,
+        gl.UNSIGNED_BYTE,
+        pixels,
+        layer * bytes,
+      );
+    });
+  }
+  // Any other renderer uploads it the usual way.
+  array.source.dataReady = true;
+  return true;
 }
 
 /** Whether `renderer` holds a copy of `texture`. */
@@ -316,6 +442,28 @@ function pixelsOf({texture, cutout}: Layer): Uint8Array {
     writeRoughness(data, LAYER_SIZE, texture?.name ?? '');
   }
   return new Uint8Array(data.buffer);
+}
+
+/** A layer's relief at its array's size, top row first. */
+function reliefOf({normals}: Layer): Uint8Array {
+  const out = new Uint8Array(RELIEF_SIZE * RELIEF_SIZE * 2).fill(LEVEL);
+  const image = normals ? drawable(normals) : undefined;
+  if (!image) return out;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = RELIEF_SIZE;
+  const g = canvas.getContext('2d', {willReadFrequently: true})!;
+  // Some of the pack's are see-through, and black, where their sheet is
+  // empty: that is level, not a normal leaning hard down and left.
+  g.fillStyle = `rgb(${LEVEL}, ${LEVEL}, 255)`;
+  g.fillRect(0, 0, RELIEF_SIZE, RELIEF_SIZE);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(image, 0, 0, RELIEF_SIZE, RELIEF_SIZE);
+  const {data} = g.getImageData(0, 0, RELIEF_SIZE, RELIEF_SIZE);
+  for (let i = 0; i < out.length; i += 2) {
+    out[i] = data[i * 2]!;
+    out[i + 1] = data[i * 2 + 1]!;
+  }
+  return out;
 }
 
 /** Below this alpha, the colour read back from a canvas is not to be trusted. */

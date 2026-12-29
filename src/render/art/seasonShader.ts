@@ -216,6 +216,8 @@ if ( uRoofSnow > 0.001 && vArt.z < ${BARE_STEP - 0.5} && ( vRoofUp > 0.3 || vArt
   diffuseColor.rgb = mix( diffuseColor.rgb, snow, snowed );
   // Snow is dull, whatever it lies on.
   artRough = mix( artRough, 1.0, snowed );
+  // Snow fills what it lies on, all but the deepest grooves.
+  artRelief *= 1.0 - lies * 0.75;
 }`,
       );
   };
