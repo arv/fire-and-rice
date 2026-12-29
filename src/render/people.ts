@@ -291,6 +291,11 @@ export class People {
     );
   }
 
+  /** The marks over and under them, which the water does not mirror. */
+  get marks(): readonly THREE.Object3D[] {
+    return [this.#rings.object, this.#bars.object];
+  }
+
   /** Cycles of work done by somebody drawn at work that is heard, a whole
    * number as each is (PeopleLayer.workBeat); else undefined. */
   workBeat(id: EntityId): number | undefined {

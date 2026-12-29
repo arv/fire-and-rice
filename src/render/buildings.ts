@@ -550,6 +550,11 @@ export class Buildings implements Piles, HaulPile {
     );
   }
 
+  /** The marks over them, which the water does not mirror. */
+  get marks(): readonly THREE.Object3D[] {
+    return [this.#bars.object];
+  }
+
   /** Note the time. True if the fields are due a new look, for which
    * `update` must be called. */
   setTime(tick: number): boolean {

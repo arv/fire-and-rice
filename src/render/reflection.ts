@@ -110,7 +110,8 @@ export class Reflection {
   /**
    * Draw the reflection for a picture from `camera`, `distance` from what it
    * looks at. `hidden` is what the water does not show: the water itself,
-   * and what is not worth it.
+   * and what is not worth it. `shadows` has it draw the shadow map first,
+   * for when there is none yet.
    */
   draw(
     renderer: THREE.WebGLRenderer,
@@ -119,6 +120,7 @@ export class Reflection {
     distance: number,
     grade: ScreenGradeUniforms,
     hidden: readonly THREE.Object3D[],
+    shadows: boolean,
   ): void {
     const {uMirror, uMirrorAt, uMirrorShare} = reflectionUniforms;
     uMirrorShare.value = reflectionShare(distance);
@@ -144,7 +146,7 @@ export class Reflection {
     renderer.setClearAlpha(0);
     // The grade across the screen goes on with the water, not twice.
     grade.uViewPixels.value.set(0, 0);
-    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.autoUpdate = shadows;
     renderer.setRenderTarget(this.#target);
     try {
       renderer.render(scene, this.#camera);

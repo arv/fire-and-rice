@@ -418,7 +418,8 @@ export function createMatchView(
     new URLSearchParams(location.search).get('reflections') !== '0';
   const reflection = new Reflection();
   /** Whether a picture has been drawn on this context, and with it the shadow
-   * map, which the reflection takes as it was last drawn. */
+   * map. The reflection takes that as it was last drawn, and in the first
+   * picture, which may be the only one, draws it itself. */
   let shadowed = false;
   /** What the water does not mirror: itself, the sky, whose place its own
    * colour takes, and the marks, the weather and the grass. */
@@ -427,6 +428,8 @@ export function createMatchView(
     ...(plainSky ? [plainSky] : []),
     ...(grass ? [grass.group] : []),
     ...landscape.unmirrored,
+    ...people.marks,
+    ...buildings.marks,
     overlay.group,
     weather.group,
     rain.group,
@@ -873,7 +876,7 @@ export function createMatchView(
       goods.end();
       markers.end();
       renderer.info.reset();
-      if (reflected && shadowed && ground.waterInView(frustum)) {
+      if (reflected && ground.waterInView(frustum)) {
         reflection.draw(
           renderer,
           scene,
@@ -881,6 +884,7 @@ export function createMatchView(
           camera.distance,
           fog.uniforms,
           unmirrored,
+          !shadowed,
         );
       } else reflection.skip();
       renderer.render(scene, camera.three);
