@@ -44,6 +44,7 @@ import {
 import {WalkerCrowd} from '../walker/walkerCrowd.ts';
 import {artDepthMaterial, artMaterial, patchArt} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
+import {blowsOf, passes} from './blows.ts';
 import {
   heldAt,
   HOIST_SECONDS,
@@ -52,7 +53,14 @@ import {
   STOOP_SECONDS,
   turned,
 } from './carryClips.ts';
-import {heldPhase, workClip, workStyle, type ClipName} from './clips.ts';
+import {
+  heldPhase,
+  workClip,
+  workStyle,
+  workStyles,
+  type ClipName,
+} from './clips.ts';
+import type {Effects} from './effects.ts';
 import {
   cycleTiles,
   GAITS,
@@ -169,6 +177,10 @@ const FLASH = new THREE.Color(0xffd27a);
 const HIT_DELAY = 0.15;
 const FLINCH = 0.5;
 const FLINCH_MOST = 0.9;
+/** How far before its middle a body is struck, in metres; and where a
+ * soldier's blow meets a wall, to the left, up and ahead. */
+const STRUCK_AHEAD = 0.25;
+const WALL_BLOW = [0, 1.1, 2] as const;
 /** Degrees each way a fall may be turned from straight back, so that the
  * dead do not all lie alike. */
 const FALL_TURN = 50;
@@ -237,6 +249,8 @@ export interface UnitSeen {
   /** On a watchtower's ladder, `moment` of the way through a cycle of the
    * climb (climbs.ts). */
   climbing?: boolean;
+  /** What a soldier strikes at is a building. */
+  atWall?: boolean;
   /** Sim ticks since it was seen to die, which sinks the body into the
    * ground (corpseSink.ts); none if left out. */
   deadTicks?: number;
@@ -533,6 +547,14 @@ function hoofFalls(name: HorseGaitName): readonly Footfall[] {
   return found;
 }
 
+/** The moment of a soldier's fighting clip that its blow lands. */
+const fightLands = (kind: UnitTypeId): number =>
+  kind === U.samurai
+    ? SLASH_LANDS
+    : kind === U.musketeer
+      ? CLUB_LANDS
+      : THRUST_LANDS;
+
 const isSoldier = (kind: UnitTypeId): boolean =>
   kind === U.ashigaru || kind === U.musketeer || kind === U.samurai;
 
@@ -724,6 +746,8 @@ export function clipFor(unit: UnitSeen): ClipName {
 export class PeopleLayer {
   readonly group = new THREE.Group();
   readonly kit: UnitKit;
+  /** Where what their blows throw off is drawn, if anywhere. */
+  effects: Effects | null = null;
   #materials: THREE.Material[] = [];
   /** Each design's crowds, one for each set of clothes. */
   #people = new Map<string, WalkerCrowd[]>();
@@ -999,6 +1023,7 @@ export class PeopleLayer {
       };
       this.#motion.set(unit.id, m);
     }
+    const watched = m.seen === this.#tick - 1;
     m.seen = this.#tick;
     const dead = unit.action === UnitAction.dead;
     // On the sim's clock when the view says when it died, so that one seen
@@ -1016,7 +1041,12 @@ export class PeopleLayer {
       unit.kind === U.musketeer && unit.cooling
         ? Math.max(0, m.loading) + (m.loading < 0 ? 0 : dt)
         : -1;
-    m.hurt = unit.health < m.health ? 0 : m.hurt + dt;
+    // A hit nobody saw is not felt when its man comes back into view, and
+    // one close behind another is felt with it, rather than putting it off.
+    const struckNow = watched && unit.health < m.health && m.hurt >= HIT_DELAY;
+    const hurt = struckNow ? 0 : m.hurt + dt;
+    if (watched && m.hurt < HIT_DELAY && hurt >= HIT_DELAY) this.#struck(unit);
+    m.hurt = hurt;
     // Felt as the blow lands, not as the sim strikes.
     const struck = m.hurt - HIT_DELAY;
     m.health = unit.health;
@@ -1101,13 +1131,7 @@ export class PeopleLayer {
     if (name === 'fight' && m.rider.clip !== clip.name) {
       // Into the fight on the blow, not part way through whatever came
       // before it.
-      const lands =
-        unit.kind === U.samurai
-          ? SLASH_LANDS
-          : unit.kind === U.musketeer
-            ? CLUB_LANDS
-            : THRUST_LANDS;
-      m.rider.phase = lands - FIRST_BLOW / clip.duration;
+      m.rider.phase = fightLands(unit.kind) - FIRST_BLOW / clip.duration;
     }
     // The stride lengthens with the pace, between the two baked.
     const long = unit.moving ? clipsOf(model.bake).long.get(name) : undefined;
@@ -1120,6 +1144,8 @@ export class PeopleLayer {
             (wanted - m.rider.long) * (1 - Math.exp(-dt / STRIDE_EASE));
     }
     const share = long ? m.rider.long : 0;
+    // Where in this same clip it was, for the blows that land in this frame.
+    const from = m.rider.clip === clip.name ? m.rider.phase : null;
     play(
       m.rider,
       clip,
@@ -1141,6 +1167,9 @@ export class PeopleLayer {
       // The hands are on the load in both as it changes hands: one pose.
       HELD.has(name) && HELD.has(m.rider.clip),
     );
+    if (from !== null && watched && !unit.moving) {
+      this.#blow(unit, key, name, from, m.rider.phase, world);
+    }
     const heard =
       name === 'work' ? HEARD[workStyle(key) as LandStyle] : undefined;
     m.beat = heard === undefined ? undefined : m.rider.phase - heard;
@@ -1204,6 +1233,49 @@ export class PeopleLayer {
         model.handAt.clone().applyMatrix4(this.#bone).applyMatrix4(body),
       );
     }
+  }
+
+  /** What a hit throws off whoever took it, back at whoever struck, whom it
+   * faces: sparks off armour, dust out of cloth. */
+  #struck(unit: UnitSeen): void {
+    const {middle} = this.heights(unit.kind);
+    const ahead = STRUCK_AHEAD / METRES_PER_TILE;
+    this.effects?.spray(
+      isSoldier(unit.kind) ? 'steel' : 'cloth',
+      unit.x + Math.sin(unit.heading) * ahead,
+      unit.floor + middle * 1.3,
+      unit.z + Math.cos(unit.heading) * ahead,
+      unit.heading + Math.PI,
+      unit.floor,
+    );
+  }
+
+  /** What the blows of `clip` that land between two of its phases throw off:
+   * a trade's work, or a soldier's at a wall. */
+  #blow(
+    unit: UnitSeen,
+    key: string,
+    clip: string,
+    from: number,
+    to: number,
+    world: THREE.Matrix4,
+  ): void {
+    if (!this.effects) return;
+    const blows = clip.startsWith('work')
+      ? blowsOf(workStyles(key)[Math.max(0, Number(clip.slice(4)) - 1)])
+      : undefined;
+    const wall = clip === 'fight' && unit.atWall === true;
+    const lands = blows?.lands ?? (wall ? [fightLands(unit.kind)] : []);
+    if (!lands.some(moment => passes(from, to, moment))) return;
+    const at = this.#end.set(...(blows?.at ?? WALL_BLOW)).applyMatrix4(world);
+    this.effects.spray(
+      blows?.throws ?? 'splinters',
+      at.x,
+      at.y,
+      at.z,
+      unit.heading,
+      unit.floor,
+    );
   }
 
   /** The smoke of a shot `age` seconds old, from the muzzle as the gun was
