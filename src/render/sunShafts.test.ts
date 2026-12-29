@@ -47,9 +47,7 @@ describe('sun shafts', () => {
 
   it('do not jump when the drift of the clouds wraps', () => {
     const [, scale, shift] =
-      /\(foot \+ along \* t\) \* ([\d.]+) - uCloudShift\.xy \* ([\d.]+)/.exec(
-        SHAFT_GLSL,
-      )!;
+      /lands \* ([\d.]+) - uCloudShift\.xy \* ([\d.]+)/.exec(SHAFT_GLSL)!;
     expect(Number.isInteger(Number(shift))).toBe(true);
     // The breaks drift over the land as fast as the clouds do.
     expect(Number(shift) / Number(scale)).toBeCloseTo(CLOUD_TILES, 1);

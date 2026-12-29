@@ -8,11 +8,11 @@
  * Whatever stands in a beam therefore hides just the part behind it.
  *
  * The clouds are a flat picture (cloudShade.ts) thrown along the sun, so a
- * line of sight crosses it in a straight line. Where that line runs near a
- * cloud's edge, a finer read of the same picture says where the breaks are,
- * at a few steps along it. Deep under a cloud and far from any, the steps are
- * skipped: air that is lit all through has no beams to show, and its even
- * veil is the haze's to draw.
+ * line of sight crosses it in a straight line. At a few steps along that
+ * line, a finer read of the same picture says where the breaks are, and the
+ * clouds themselves whether the light there is near an edge and out of the
+ * shade. Air far from any cloud is lit all through and has no beams to show:
+ * its even veil is the haze's to draw.
  */
 import * as THREE from 'three';
 import {CLOUD_TILES} from './cloudShade.ts';
@@ -64,27 +64,27 @@ vec2 sunFoot(vec3 at) {
   return at.xz - uSunSlope * at.y;
 }
 vec3 sunShafts(vec3 at) {
-  float strength = uShaftDensity * uShaftLight.r;
+  if (uShaftDensity * uShaftLight.r <= 0.0) return vec3(0.0);
   vec3 ray = cameraPosition - at;
   ray *= clamp((${TOP.toFixed(1)} - at.y) / max(ray.y, 0.01), 0.0, 1.0);
   vec2 foot = sunFoot(at);
   vec2 along = sunFoot(at + ray) - foot;
-  float cloud = cloudThick(foot + along * 0.4);
-  // Gone under a cloud, as judged at one point of the line, a little below its
-  // middle: the rest of it may still cross the shade. Judging each step
-  // would take two more reads a step.
-  float edge = smoothstep(0.46, 0.56, cloud) * (1.0 - cloudCover(cloud));
-  if (strength * edge <= 0.0) return vec3(0.0);
   // Each pixel starts a little further on. The breaks are narrower than a step
   // is long, so even steps draw a beam as a row of scallops, not a streak.
   float start = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float lit = 0.0;
   for (int i = 0; i < ${STEPS}; i++) {
     float t = (float(i) + start) / ${STEPS.toFixed(1)};
-    float gap = texture2D(uCloudMap, (foot + along * t) * ${(FINER / CLOUD_TILES).toFixed(5)} - uCloudShift.xy * ${FINER.toFixed(1)}).r;
+    vec2 lands = foot + along * t;
+    float gap = smoothstep(0.6, 0.74, texture2D(uCloudMap, lands * ${(FINER / CLOUD_TILES).toFixed(5)} - uCloudShift.xy * ${FINER.toFixed(1)}).r);
+    // The clouds take two more reads: only where there is a break.
+    if (gap <= 0.0) continue;
+    // Near a cloud's edge, and out of its shade.
+    float cloud = cloudThick(lands);
+    float edge = smoothstep(0.46, 0.56, cloud) * (1.0 - cloudCover(cloud));
     // The haze thins out toward its top.
     float high = clamp((at.y + ray.y * t) / ${TOP.toFixed(1)}, 0.0, 1.0);
-    lit += smoothstep(0.6, 0.74, gap) * (1.0 - high * high);
+    lit += gap * edge * (1.0 - high * high);
   }
-  return uShaftLight * (uShaftDensity * edge * length(ray) * lit / ${STEPS.toFixed(1)});
+  return uShaftLight * (uShaftDensity * length(ray) * lit / ${STEPS.toFixed(1)});
 }`;

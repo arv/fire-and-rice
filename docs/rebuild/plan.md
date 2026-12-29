@@ -488,7 +488,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Smoother running and fighting (Erik) | Merged: strides that grow with pace, a second blow for each soldier, flinches as a blow lands, smoke from the guns, and a dev page with a real fight (`src/render/dev/battle.html`). People carrying something go at 0.8 of their pace. No clear cost at 1440p. Replay 120 |
 | Samurai closer to the enemy (Erik: "it needs to get closer") | Done: `SWORD_REACH` 0.75 tiles from a man on foot, 1.1 between riders, where everyone stood off at a spear's 1.3. Under a hold order and at walls the old reach stays, and a musketeer's butt stroke still has it. Replay 121 |
 | Livelier light (Erik: "it feels very sterile") | Merged: cloud shadows, wind in grass and trees, firelight at workshops that burn. No clear cost at 1440p. The sun itself is no warmer |
-| Volumetric light (Erik) | Done here (`src/render/sunShafts.ts`): beams of sun through the breaks round the clouds' edges, drifting with them, out in rain. Drawn in every lit material's shader, with no pass of its own. Up to 14 more texture reads a pixel; **not measured on a real GPU**. Trees and buildings cast no shadow into the air |
+| Volumetric light (Erik) | Done here (`src/render/sunShafts.ts`): beams of sun through the breaks round the clouds' edges, drifting with them, out in rain. Drawn in every lit material's shader, with no pass of its own. Up to 36 more texture reads a pixel; **not measured on a real GPU**. Trees and buildings cast no shadow into the air |
 | A smelter that clearly looks new (Erik) | Merged: a walled furnace yard under a smoke tower |
 
 ### What is left
