@@ -115,6 +115,14 @@ export const START_DISTANCE: Readonly<Record<number, number>> = {
 export const HILL_SLOPE = 0.18;
 export const HILL_TOP = 1.1;
 export const MOUNTAIN_SLOPE = 0.55;
+/** How uneven generated hills and mountains are, as a share of their rise, so
+ * that it fades out at their feet; how many tiles the widest swells take; and
+ * how many octaves of noise they are made of. Kept to 0.5, no rise can turn
+ * into a hollow, even in the middle of four sectors, where the noise adds up
+ * (mapGen.ts, `relief`). */
+export const RELIEF = 0.5;
+export const RELIEF_SCALE = 8;
+export const RELIEF_OCTAVES = 3;
 /** A gentle shore, by the pond, the rivers and the sea alike: the bed by how
  * far it lies from the bank, in tiles, shallow at the bank and deepening ring
  * by ring (the last holds for the rest); and how far the low land beside it
