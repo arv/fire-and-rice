@@ -3,6 +3,7 @@
  * shingle roofs, and the plain surfaces of the few code-built blocks.
  */
 import * as THREE from 'three';
+import {GLAZE} from '../../../src/render/art/roughness.ts';
 import type {PaintName} from '../paint/surfacePaint.ts';
 import {paintedMap} from '../paint/surfacePaint.ts';
 import type {RoofKind, Surface} from '../recipes/types.ts';
@@ -63,6 +64,20 @@ export function surfaceMaterial(
     surfaces.set(surface, material);
   }
   return material;
+}
+
+let glaze: THREE.DataTexture | null = null;
+
+/** A white picture that the game draws smooth, for lacquer and polished metal
+ * whose colour is their own (src/render/art/roughness.ts). */
+export function glazed(): THREE.Texture {
+  if (!glaze) {
+    glaze = new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1);
+    glaze.name = GLAZE;
+    glaze.colorSpace = THREE.SRGBColorSpace;
+    glaze.needsUpdate = true;
+  }
+  return glaze;
 }
 
 /** A repeatable pseudo-random stream, so textures look the same each load. */

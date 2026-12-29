@@ -66,6 +66,9 @@ export class Fog {
      * (screenGrade.ts): a match, a replay and the editor, not the menu's
      * village, which has an evening of its own. */
     uScreenGrade: THREE.IUniform<number>;
+    /** How near the sun the nearest thing stands (shadowEdges.ts); null
+     * leaves every shadow's edge sharp (the asset pages). */
+    uSunDepth: THREE.IUniform<THREE.Texture | null>;
   };
 
   constructor(size: number, viewer: Owner, explored?: Uint8Array) {
@@ -94,6 +97,7 @@ export class Fog {
       uGradeWarm: {value: 1},
       uViewPixels: {value: new THREE.Vector2(0, 0)},
       uScreenGrade: {value: 0},
+      uSunDepth: {value: null},
     };
   }
 

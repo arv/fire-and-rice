@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {Painting, random, rgb, blend, pick, type RGB} from '../paintKit.ts';
+import {lightThroughLeaves} from './leafLight.ts';
 import {
   caneLean,
   ringsOf,
@@ -42,6 +43,10 @@ const BARK: Cell = [0.5, 0.5];
 const SOLID: readonly [number, number] = [0.985, 0.985];
 
 const CUTOUT = 0.45;
+
+/** Whether a fragment is a sprig's: wood is in the sheet's last quarter, and so
+ * is the solid texel (GLSL). */
+const IS_SPRIG = 'min( vMapUv.x, vMapUv.y ) < 0.505';
 
 /** Leaf tones from shade to sun: cool in the dark, yellow in the light. */
 function leafTone(light: number): RGB {
@@ -809,7 +814,10 @@ export function leafMaterial(sheet: THREE.Texture): THREE.Material {
   // A card is lit as part of its mass from either side: three would turn
   // the normal over on the back face and leave half of every tree dark.
   material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.fragmentShader = lightThroughLeaves(
+      shader.fragmentShader,
+      IS_SPRIG,
+    ).replace(
       '#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal = normalize(vNormal);',
     );

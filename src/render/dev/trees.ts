@@ -6,6 +6,9 @@
  *   keys=SM_Env_Tree_Pine_01,...   models under /art/PolygonSamuraiEmpire/Models/ENV/
  *   columns=6&gap=9                the sheet, the gap in metres
  *   pitch=45&distance=40           the camera, in metres
+ *   turn=150                       degrees round the trees; the sun is behind
+ *                                  the camera's left shoulder at 0, and the
+ *                                  trees stand against it at about 125
  *   painted=1                      the game's own painted trees instead, 7 m tall
  */
 import * as THREE from 'three';
@@ -83,11 +86,12 @@ scene.add(ground);
 
 const pitch = THREE.MathUtils.degToRad(Number(query.get('pitch') ?? 45));
 const distance = Number(query.get('distance') ?? columns * gap * 1.3);
+const turn = THREE.MathUtils.degToRad(Number(query.get('turn') ?? 0));
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 1000);
 camera.position.set(
-  0,
+  Math.sin(turn) * Math.cos(pitch) * distance,
   3 + Math.sin(pitch) * distance,
-  Math.cos(pitch) * distance,
+  Math.cos(turn) * Math.cos(pitch) * distance,
 );
 camera.lookAt(0, 3, 0);
 const resize = (): void => {
@@ -180,7 +184,14 @@ if (painted) {
   const material = leafMaterial(woods.sheet);
   for (const [i, geometry] of woods.trees.entries()) {
     const tree = new THREE.Mesh(geometry, material);
-    tree.castShadow = tree.receiveShadow = true;
+    // As the game has them: a plainer shape throws the shadow, and the tree
+    // takes none (art/chunked.ts).
+    const caster = new THREE.Mesh(
+      geometry.userData['shadow'] as THREE.BufferGeometry,
+      new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false}),
+    );
+    caster.castShadow = true;
+    tree.add(caster);
     tree.scale.setScalar(7);
     const at = new THREE.Vector3(
       ((i % columns) - (columns - 1) / 2) * gap,

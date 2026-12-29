@@ -130,6 +130,16 @@ export type StampFn = (
   hoof: boolean,
 ) => void;
 
+/** A foot or hoof coming down hard enough to raise something: at (x, y, z),
+ * heading `yaw`, on ground as bare as `earth`, 0..1. */
+export type KickFn = (
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  earth: number,
+) => void;
+
 interface Tracker {
   x: number;
   y: number;
@@ -510,6 +520,8 @@ export class Footprints {
   #stamped = false;
   /** The current unit's prints obey the fog (it is someone else's). */
   #foreign = false;
+  /** And what they raise, if anything. */
+  #kick: KickFn | null = null;
 
   constructor(map: MapView, fog: Fog) {
     this.#map = map;
@@ -585,19 +597,23 @@ export class Footprints {
   }
 
   /** A unit walking at (x, z) this frame; `own` if it is the viewer's, and
-   * how its feet were drawn, if they were. */
+   * how its feet were drawn, if they were. `kick` hears of each footfall on
+   * open ground the viewer sees, whether or not that takes a print: a dry
+   * trail takes none, and is dustiest. */
   walk(
     id: number,
     x: number,
     z: number,
     own: boolean,
     footing: Footing | null = null,
+    kick: KickFn | null = null,
   ): void {
     if (this.#stale) {
       this.#planner.shadow(id, x, z);
       return;
     }
     this.#foreign = !own;
+    this.#kick = kick;
     this.#planner.advance(id, x, z, footing, this.#stamp);
   }
 
@@ -675,19 +691,7 @@ export class Footprints {
     if (this.#foreign && !this.#fog.canSee(px, pz)) return;
     // A trail's packed earth takes no print, so they thin out into it; but
     // trodden snow and mud take them, if not every one.
-    const cover = ribbonCover(map, px, pz);
-    const soft = Math.max(
-      smoothstep(0.25, 0.6, this.#uSnow.value),
-      smoothstep(0.1, 0.6, this.#uWet.value),
-    );
-    const onTrail = smoothstep(0.05, 0.45, cover);
-    const strength = 1 - onTrail * (1 - soft);
-    if (strength < 0.04) return;
-    if (
-      onTrail > 0.5 &&
-      hash2(Math.floor(px * 97), Math.floor(pz * 89)) > ON_TRAIL_KEEP
-    )
-      return;
+    const onTrail = smoothstep(0.05, 0.45, ribbonCover(map, px, pz));
     // Earth, by how bare the ground is: a trail, a patch the meadow wore
     // through, a hillside or a mountain.
     const idx = tileIdx(Math.floor(px), Math.floor(pz), size);
@@ -696,7 +700,19 @@ export class Footprints {
       TERRAIN_BARE[map.terrain[idx]!] ?? 0,
       smoothstep(0.3, 0.7, soilShare(map, px, pz)),
     );
-
+    const h = heightAt(map, px, pz);
+    this.#kick?.(px, h, pz, yaw, earth);
+    const soft = Math.max(
+      smoothstep(0.25, 0.6, this.#uSnow.value),
+      smoothstep(0.1, 0.6, this.#uWet.value),
+    );
+    const strength = 1 - onTrail * (1 - soft);
+    if (strength < 0.04) return;
+    if (
+      onTrail > 0.5 &&
+      hash2(Math.floor(px * 97), Math.floor(pz * 89)) > ON_TRAIL_KEEP
+    )
+      return;
     const slot = this.#cursor;
     this.#cursor = (this.#cursor + 1) % CAPACITY;
     if (slot >= this.#high) this.#high = slot + 1;
@@ -705,7 +721,6 @@ export class Footprints {
 
     // Lie in the ground's plane: its slope from the heights round the foot.
     const e = 0.08;
-    const h = heightAt(map, px, pz);
     normal
       .set(
         heightAt(map, px - e, pz) - heightAt(map, px + e, pz),

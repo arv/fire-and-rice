@@ -106,6 +106,34 @@ function noise(x: number, y: number, scale: number, salt: number): number {
   );
 }
 
+/**
+ * What a rise is multiplied by at a spot, about 1 either way: smooth noise in
+ * octaves, each half as wide and half as strong as the one before. It is
+ * summed over the spot's turns into every sector, so it runs on across the
+ * lines between sectors, which cut through the massif, and still comes out
+ * the same in each: every sum starts from the spot's own sector. The root
+ * keeps the hills as uneven however many seats there are.
+ */
+function relief(plan: Plan, axes: readonly Vec[], at: Local): number {
+  const first = axes[0]!;
+  let sum = 0;
+  for (const axis of axes) {
+    // The turn from the first seat to this one.
+    const cos = first.x * axis.x + first.y * axis.y;
+    const sin = first.x * axis.y - first.y * axis.x;
+    const a = at.a * cos - at.b * sin;
+    const b = at.a * sin + at.b * cos;
+    let scale = Gen.RELIEF_SCALE;
+    let weight = 1;
+    for (let octave = 0; octave < Gen.RELIEF_OCTAVES; octave++) {
+      sum += (noise(a, b, scale, plan.salt + 37 + octave) - 0.5) * weight;
+      scale /= 2;
+      weight /= 2;
+    }
+  }
+  return 1 + (sum * Gen.RELIEF) / Math.sqrt(axes.length);
+}
+
 /** A scatter value for one spot of a sector, the same in every sector. */
 function scatter(at: Local, salt: number): number {
   return hash2(Math.round(at.a * 4) + salt, Math.round(at.b * 4) - salt);
@@ -456,9 +484,13 @@ function isHigh(terrain: number): boolean {
 }
 
 /** Level lowlands, gentle shores that slide into shallow water, hills that
- * rise gently and mountains that rise steeply. The editor shapes painted
- * ground with it too. */
-export function shapeHeights(map: GameMap): void {
+ * rise gently and mountains that rise steeply. `relief` is what a high tile's
+ * rise is multiplied by: the generator roughens it, and the editor, which
+ * shapes painted ground with this too, leaves it even. */
+export function shapeHeights(
+  map: GameMap,
+  relief: (idx: number) => number = () => 1,
+): void {
   const {size, terrain, height} = map;
   const high = (i: number): boolean => isHigh(terrain[i]!);
   const hill = depthInside(size, high);
@@ -478,6 +510,9 @@ export function shapeHeights(map: GameMap): void {
         MAX_HEIGHT,
         Math.max(h, MOUNTAIN_HEIGHT * 0.5) + peak[i]! * Gen.MOUNTAIN_SLOPE,
       );
+    }
+    if (high(i)) {
+      h = Math.min(MAX_HEIGHT, LAND_HEIGHT + (h - LAND_HEIGHT) * relief(i));
     }
     height[i] = h;
   }
@@ -733,7 +768,17 @@ export function generateMap(
     }
   }
   const fords = layFords(map, plan, axes);
-  shapeHeights(map);
+  shapeHeights(map, i =>
+    relief(
+      plan,
+      axes,
+      localOf(
+        axes,
+        (i % map.size) + 0.5 - mid,
+        Math.floor(i / map.size) + 0.5 - mid,
+      ),
+    ),
+  );
   placeNodes(map, plan, axes, fords);
   recomputeBlocked(map);
   return {map, starts};
