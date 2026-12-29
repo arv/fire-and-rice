@@ -1,7 +1,8 @@
-/** Footprints as the people are drawn: asked of whoever was drawn, whatever
- * design they were drawn in a moment before. */
+/** What the ground and the air hear of the people as they are drawn: where
+ * their feet fall, asked of whoever was drawn, whatever design they were drawn
+ * in a moment before; and what their blows throw off. */
 import * as THREE from 'three';
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {NO_GOOD} from '../../sim/defs/goods.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
 import * as Action from '../../sim/ids/unitActionEnum.ts';
@@ -10,6 +11,7 @@ import type {Fog} from '../fog.ts';
 import type {GoodsLayer} from '../goodsLayer.ts';
 import type {BakedClip, BoneBake} from '../walker/bakeBones.ts';
 import type {ArtAtlas} from './atlas.ts';
+import type {Effects} from './effects.ts';
 import {PeopleLayer, type UnitSeen} from './peopleLayer.ts';
 import type {PersonModel, UnitKit} from './unitKit.ts';
 
@@ -61,7 +63,7 @@ function person(key: string, clips: readonly string[]): PersonModel {
 }
 
 /** The ashigaru with every stride baked. */
-const ARMED = [...strides('walk', 'run', 'charge'), 'idle'];
+const ARMED = [...strides('walk', 'run', 'charge'), 'fight', 'death', 'idle'];
 
 function layer(armed: readonly string[] = ARMED): PeopleLayer {
   const people = new Map<string, PersonModel>([
@@ -70,6 +72,10 @@ function layer(armed: readonly string[] = ARMED): PeopleLayer {
       person('carrier', [...strides('walk', 'run', 'haul', 'haulRun'), 'idle']),
     ],
     ['ashigaru', person('ashigaru', armed)],
+    [
+      'woodcutter',
+      person('woodcutter', [...strides('walk', 'run'), 'work', 'idle']),
+    ],
   ]);
   const kit = {
     people,
@@ -142,5 +148,70 @@ describe('footing', () => {
       art.add(seen({kind: U.ashigaru}), DT, goods);
       expect(art.footing(7, false, 0)).not.toBeNull();
     }
+  });
+});
+
+describe('what blows throw off', () => {
+  /** What is thrown in ten seconds (clips here last one) of drawing somebody
+   * who is as `state` says at each frame. */
+  function thrown(
+    state: (frame: number) => Partial<UnitSeen>,
+    {
+      dt = DT,
+      drawn = () => true,
+    }: {dt?: number; drawn?: (frame: number) => boolean} = {},
+  ): unknown[][] {
+    const art = layer();
+    const spray = vi.fn();
+    art.effects = {spray} as unknown as Effects;
+    for (let i = 0; i < 300; i++) {
+      art.begin();
+      if (drawn(i)) art.add(seen({moving: false, ...state(i)}), dt, goods);
+    }
+    return spray.mock.calls;
+  }
+  const felling = {profession: Job.woodcutter, action: Action.work};
+  const fighting = {kind: U.ashigaru, action: Action.fight};
+
+  it('is chips at each fall of the axe', () => {
+    const calls = thrown(() => felling);
+    expect(calls.length).toBeGreaterThanOrEqual(9);
+    expect(calls.length).toBeLessThanOrEqual(10);
+    for (const [kind] of calls) expect(kind).toBe('wood');
+  });
+
+  it('is nothing while the game is paused, or he walks or rests', () => {
+    expect(thrown(() => felling, {dt: 0})).toEqual([]);
+    expect(thrown(() => ({...felling, moving: true}))).toEqual([]);
+    expect(thrown(() => ({...felling, action: Action.idle}))).toEqual([]);
+  });
+
+  it('is one burst for each hit taken, sparks or dust by who took it', () => {
+    const hit = (i: number) => ({health: i < 20 ? 255 : i < 80 ? 200 : 100});
+    const soldier = thrown(i => ({kind: U.ashigaru, ...hit(i)}));
+    expect(soldier.map(([kind]) => kind)).toEqual(['steel', 'steel']);
+    expect(thrown(hit).map(([kind]) => kind)).toEqual(['cloth', 'cloth']);
+  });
+
+  it('is felt on the blow that kills', () => {
+    const calls = thrown(i =>
+      i < 20 ? fighting : {...fighting, action: Action.dead, health: 0},
+    );
+    expect(calls.map(([kind]) => kind)).toEqual(['steel']);
+  });
+
+  it('is nothing for a hit nobody saw', () => {
+    // Hurt while out of view, and well again before it is drawn.
+    const calls = thrown(i => ({health: i < 50 ? 255 : 90}), {
+      drawn: i => i < 20 || i > 200,
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it('is splinters of a wall, and nothing of the air before a man', () => {
+    const wall = thrown(() => ({...fighting, atWall: true}));
+    expect(wall.length).toBeGreaterThanOrEqual(9);
+    for (const [kind] of wall) expect(kind).toBe('splinters');
+    expect(thrown(() => fighting)).toEqual([]);
   });
 });
