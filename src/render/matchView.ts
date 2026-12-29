@@ -10,6 +10,7 @@ import {footprintOf} from '../sim/footprint.ts';
 import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
+import {AmbientOcclusion} from './ambientOcclusion.ts';
 import type {GameArt} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import {roofSnow, SNOW_WHITE, snowTint} from './art/seasonShader.ts';
@@ -411,6 +412,23 @@ export function createMatchView(
     markers.mesh,
   );
 
+  const asked = new URLSearchParams(location.search);
+  const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  // Not on a phone or a tablet: it draws the solid things twice, and there no
+  // render scale makes up for a frame that comes late. ?ao=0 leaves it out,
+  // to compare.
+  const occlusion =
+    touch || asked.get('ao') === '0' || !AmbientOcclusion.supported(renderer)
+      ? null
+      : new AmbientOcclusion(renderer, fog.uniforms, [
+          ground.group,
+          landscape.group,
+          buildings.group,
+          goods.group,
+          people.group,
+          wildArt.group,
+        ]);
+
   const mark = (name: string): void => {
     if (!init.backdrop) startMark(name);
   };
@@ -475,9 +493,7 @@ export function createMatchView(
   // menu's backdrop, nor on a screen that is capped to thirty on purpose,
   // nor where the address says (?renderscale=off) for measuring.
   const renderScale =
-    init.backdrop ||
-    window.matchMedia?.('(pointer: coarse)').matches ||
-    new URLSearchParams(location.search).get('renderscale') === 'off'
+    init.backdrop || touch || asked.get('renderscale') === 'off'
       ? null
       : new RenderScale(fullRatio);
   let last = performance.now();
@@ -506,7 +522,9 @@ export function createMatchView(
     // three sizes the buffer on setting the ratio, too.
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    renderer.getDrawingBufferSize(fog.uniforms.uViewPixels.value);
+    const pixels = fog.uniforms.uViewPixels.value;
+    renderer.getDrawingBufferSize(pixels);
+    occlusion?.setSize(pixels);
   };
   const resize = (): void => {
     sizeVersion++;
@@ -844,7 +862,8 @@ export function createMatchView(
       weather.setStormInView(rain.stormInView);
       goods.end();
       markers.end();
-      renderer.render(scene, camera.three);
+      if (occlusion) occlusion.render(scene, camera.three);
+      else renderer.render(scene, camera.three);
       frames.drawn();
       const next = renderScale?.drawn(nowMs);
       if (next != null) {
@@ -1062,6 +1081,7 @@ export function createMatchView(
       for (const texture of textures) texture.dispose();
       // Likewise the art kit's shapes, shared by every match of the page.
       for (const geometry of geometries) geometry.dispose();
+      occlusion?.dispose();
       sun.shadow.dispose();
       if (handedOn) return;
       renderer.dispose();
