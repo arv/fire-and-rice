@@ -193,6 +193,15 @@ describe('what blows throw off', () => {
     expect(thrown(hit).map(([kind]) => kind)).toEqual(['cloth', 'cloth']);
   });
 
+  it('is not put off by the next hit coming close behind', () => {
+    // Set upon by many: hit every tenth of a second.
+    const calls = thrown(i => ({
+      kind: U.ashigaru,
+      health: 255 - Math.floor(Math.min(i, 150) / 3),
+    }));
+    expect(calls.length).toBeGreaterThan(20);
+  });
+
   it('is felt on the blow that kills', () => {
     const calls = thrown(i =>
       i < 20 ? fighting : {...fighting, action: Action.dead, health: 0},

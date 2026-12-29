@@ -1041,8 +1041,10 @@ export class PeopleLayer {
       unit.kind === U.musketeer && unit.cooling
         ? Math.max(0, m.loading) + (m.loading < 0 ? 0 : dt)
         : -1;
-    // A hit nobody saw is not felt when its man comes back into view.
-    const hurt = watched && unit.health < m.health ? 0 : m.hurt + dt;
+    // A hit nobody saw is not felt when its man comes back into view, and
+    // one close behind another is felt with it, rather than putting it off.
+    const struckNow = watched && unit.health < m.health && m.hurt >= HIT_DELAY;
+    const hurt = struckNow ? 0 : m.hurt + dt;
     if (watched && m.hurt < HIT_DELAY && hurt >= HIT_DELAY) this.#struck(unit);
     m.hurt = hurt;
     // Felt as the blow lands, not as the sim strikes.

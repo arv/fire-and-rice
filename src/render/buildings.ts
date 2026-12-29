@@ -66,6 +66,7 @@ import {
   collapseStyle,
   demolishedAt,
   showsCollapse,
+  showsFinish,
   type BuildingEnd,
   type CollapsePose,
   type CollapseStyle,
@@ -933,13 +934,16 @@ export class Buildings implements Piles, HaulPile {
       ].join();
       let entry = this.#shown.get(id);
       this.#burn(b);
-      // The last of the work done while the viewer looks on.
       if (
         settle &&
-        entry?.seen &&
-        !field &&
-        entry.snap.state === BuildingState.site &&
-        b.state === BuildingState.built
+        entry &&
+        showsFinish({
+          site: entry.snap.state === BuildingState.site,
+          build01: entry.snap.build01,
+          built: b.state === BuildingState.built,
+          field,
+          seen: entry.seen,
+        })
       ) {
         const at = footprintCentre(footprintOf(b));
         const {size} = buildingDef(b.type);

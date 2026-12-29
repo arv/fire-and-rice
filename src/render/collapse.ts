@@ -78,6 +78,23 @@ export function showsCollapse(b: {
   return b.built && !b.field && b.seen;
 }
 
+/** How far built a site was last shown for its finish to be the next news. */
+const NEARLY_BUILT = 0.9;
+
+/** Whether a building is drawn being finished: the last of the work done
+ * while the viewer looks on. The ground may come into sight a moment before
+ * the news of what stands on it, so a site last shown far from done was
+ * finished out of sight, whenever that was. */
+export function showsFinish(b: {
+  site: boolean;
+  build01: number;
+  built: boolean;
+  field: boolean;
+  seen: boolean;
+}): boolean {
+  return b.site && b.build01 >= NEARLY_BUILT && b.built && !b.field && b.seen;
+}
+
 /** Where the model is, `seconds` into its fall. */
 export interface CollapsePose {
   /** How far down it has gone, 0..1 of the drop that takes it below the
