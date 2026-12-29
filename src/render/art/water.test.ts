@@ -21,4 +21,21 @@ describe('the moving water', () => {
     expect(shader.fragmentShader).toContain('texture2D(uFogMap');
     expect(shader.fragmentShader).toContain('texture2D(uBed');
   });
+
+  it('keeps its reflections under the fog', () => {
+    const {map} = generateMap(new Rng(7), 80, 2);
+    const {material} = new Water(map, new Fog(map.size, 0));
+    const {vertexShader, fragmentShader} = THREE.ShaderLib.lambert;
+    const shader = {
+      uniforms: {},
+      vertexShader,
+      fragmentShader,
+    } as THREE.WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, null as unknown as THREE.WebGLRenderer);
+    const mirrored = shader.fragmentShader.indexOf('texture2D(uMirror');
+    expect(mirrored).toBeGreaterThan(-1);
+    expect(shader.fragmentShader.indexOf('texture2D(uFogMap')).toBeGreaterThan(
+      mirrored,
+    );
+  });
 });

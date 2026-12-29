@@ -86,7 +86,9 @@ export class LandscapeLayer {
   readonly water: Water;
   readonly butterflies: Butterflies;
   readonly falling: FallLayer;
-  /** What hangs in the air and closes nothing in (ambientOcclusion.ts). */
+  /** What hangs in the air: it closes nothing in (ambientOcclusion.ts), and
+   * the water does not mirror it, being small, thin or sized in the
+   * screen's pixels. */
   readonly airy: readonly THREE.Object3D[];
   /** What the year's materials read; set by `setTime`. */
   readonly season = makeSeasonUniforms();

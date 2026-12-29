@@ -267,10 +267,7 @@ export class AmbientOcclusion {
   /** Draw the scene to the screen, with the occlusion in it. */
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
     const renderer = this.#renderer;
-    const {shadowMap, info} = renderer;
-    // Count all of the frame's draws as one frame's.
-    info.autoReset = false;
-    info.reset();
+    const {shadowMap} = renderer;
     this.#drawDepths(scene, camera);
     this.#projection.value.copy(camera.projectionMatrix);
     this.#unproject.value.copy(camera.projectionMatrixInverse);
@@ -283,7 +280,6 @@ export class AmbientOcclusion {
     shadowMap.autoUpdate = false;
     renderer.render(scene, camera);
     shadowMap.autoUpdate = true;
-    info.autoReset = true;
   }
 
   #drawDepths(scene: THREE.Scene, camera: THREE.Camera): void {
