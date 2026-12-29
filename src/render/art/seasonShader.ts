@@ -212,7 +212,10 @@ if ( uRoofSnow > 0.001 && vArt.z < ${BARE_STEP - 0.5} && ( vRoofUp > 0.3 || vArt
     * mix( 0.84 + clamp( roofLum, 0.0, 0.3 ) * 0.55, 1.0, eave );
   // The lip is rounded: in its own shade toward its foot.
   snow *= mix( vec3( 1.0 ), vec3( 0.8, 0.86, 0.96 ), eave * clamp( vArt.z - 3.0, 0.0, 1.0 ) );
-  diffuseColor.rgb = mix( diffuseColor.rgb, snow, max( lies * 0.96, rim * uRoofSnow ) );
+  float snowed = max( lies * 0.96, rim * uRoofSnow );
+  diffuseColor.rgb = mix( diffuseColor.rgb, snow, snowed );
+  // Snow is dull, whatever it lies on.
+  artRough = mix( artRough, 1.0, snowed );
 }`,
       );
   };

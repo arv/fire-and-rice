@@ -3,8 +3,12 @@
  * of it draws with one material: the pack's own, the roofs drawn by code and
  * the painted skin. A layer repeats by itself, which the walls, gables and
  * roofs need and a single packed sheet could not give.
+ *
+ * A layer's alpha is its cover where it has holes, and its roughness
+ * (roughness.ts) where it has none.
  */
 import * as THREE from 'three';
+import {writeRoughness} from './roughness.ts';
 
 /** Every layer is this many pixels square. */
 export const LAYER_SIZE = 1024;
@@ -15,7 +19,8 @@ export const WHITE_LAYER = 0;
 interface Layer {
   /** Null for the white one. */
   texture: THREE.Texture | null;
-  /** Whether its see-through parts are cut out. Else it is made solid. */
+  /** Whether its see-through parts are cut out. Else it is solid, and its
+   * alpha says how rough it is. */
   cutout: boolean;
 }
 
@@ -308,7 +313,7 @@ function pixelsOf({texture, cutout}: Layer): Uint8Array {
   if (cutout) {
     bleed(data, LAYER_SIZE);
   } else {
-    for (let i = 3; i < data.length; i += 4) data[i] = 255;
+    writeRoughness(data, LAYER_SIZE, texture?.name ?? '');
   }
   return new Uint8Array(data.buffer);
 }

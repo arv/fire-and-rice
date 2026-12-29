@@ -497,6 +497,20 @@ from `tools/art`.
   texture array, and each vertex says its layer and whether it takes the
   owner's colour. A building is then one geometry, drawn instanced. See-through
   texels are filled from their neighbours, or leaves filter to black.
+- **Roughness.** Lacquer, fired tiles, planed boards and polished steel gleam
+  in the sun; thatch, plaster, cloth, leaves and snow do not. A layer with no
+  holes keeps its roughness in its alpha, so it costs no texture and no read.
+  The pack has no maps for it (`T_Roof_01_Spec.png` only marks the gilt eave,
+  and what `materials.json` calls `metallicRoughness` on the generic material
+  is a sheet of glowing colours), so `src/render/art/roughness.ts` reads them
+  off the paint: a rule for each texture, by the texel's colour. A texture
+  with no rule is dull and is drawn as if there were no roughness. The
+  pack's shared colour sheets are nearly all dull, as one grey is steel on one
+  piece and stone on the next: the blades and the gilt horns do not gleam.
+  What is coloured by vertex and smooth takes the `glazed()` texture
+  (`tools/art/lib/surfaces.ts`). The light is Lambert's with a GGX term added
+  (`artMaterial.ts`), not three's standard material, which would pay for
+  reflections there is nothing to make. The preview does not show it.
 - **Buildings** stand on the highest corner of their ground (raised at most
   0.3 tiles over the mean), with an earth footing below, so that flat yards and
   paddies are not buried. One going up is clipped at the height reached, inside
