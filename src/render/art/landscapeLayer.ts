@@ -174,9 +174,7 @@ export class LandscapeLayer {
     applyYear(this.season, yearLook(tick));
     // Trees' shadows thin with their leaves; below the trunk's height they
     // keep it.
-    const shadowDepth = new THREE.MeshDepthMaterial({
-      depthPacking: THREE.RGBADepthPacking,
-    });
+    const shadowDepth = new THREE.MeshDepthMaterial();
     seasonalShadow(shadowDepth, this.season, METRES_PER_TILE * 0.4);
     swaying(shadowDepth, TREE_SWAY);
     this.#materials = [
