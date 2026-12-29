@@ -73,6 +73,7 @@ import {
 } from './gait.ts';
 import {HORSE_GAITS, horseStride, type HorseGaitName} from './horseGait.ts';
 import {CLUB_LANDS, SLASH_LANDS, THRUST_LANDS} from './soldierClips.ts';
+import {Streaks} from './streaks.ts';
 import type {HorseModel, PersonModel, UnitKit} from './unitKit.ts';
 import {HEARD, type LandStyle} from './workClipsLand.ts';
 
@@ -756,6 +757,7 @@ export class PeopleLayer {
   #boats: Instances;
   #reins: Instances;
   #arrows: Instances;
+  #streaks: Streaks;
   /** This frame's led horses' heads and their leaders' hands, by horse. */
   #bits = new Map<number, THREE.Vector3>();
   #hands = new Map<number, THREE.Vector3>();
@@ -833,6 +835,8 @@ export class PeopleLayer {
     this.#arrows = solid(kit.arrow);
     ({mesh: this.#smoke, fade: this.#smokeFade} = gunSmoke(fog));
     this.group.add(this.#smoke);
+    this.#streaks = new Streaks(fog);
+    this.group.add(this.#streaks.mesh);
   }
 
   /** Over the ground, for what the view draws over and picks by. */
@@ -917,6 +921,7 @@ export class PeopleLayer {
     this.#boats.begin();
     this.#reins.begin();
     this.#arrows.begin();
+    this.#streaks.begin();
     this.#bits.clear();
     this.#hands.clear();
     this.#puffs = 0;
@@ -950,6 +955,7 @@ export class PeopleLayer {
     }
     this.#reins.end();
     this.#arrows.end();
+    this.#streaks.end();
     const n = this.#puffs;
     this.#smoke.count = n;
     this.#smoke.visible = n > 0;
@@ -980,6 +986,8 @@ export class PeopleLayer {
     const {at, way} = flight;
     const ahead = this.#end.set(way.x, way.y, way.z).normalize();
     this.#turn.setFromUnitVectors(FORWARD, ahead);
+    const length = (ARROW_LENGTH * ARROW_SEEN[2]) / METRES_PER_TILE;
+    this.#streaks.arrow(from, to, moment, length);
     // Its middle where the flight has got to.
     this.#at
       .set(at.x, at.y, at.z)
@@ -1208,6 +1216,22 @@ export class PeopleLayer {
     }
     crowd.add(body, unit.tint, m.rider.row, m.rider.fadeRow, m.rider.fade);
     if (dead) return;
+    if (
+      (name === 'fight' || name === 'fight2') &&
+      isSoldier(unit.kind) &&
+      !unit.aloft
+    ) {
+      const {shown, shownPhase, fade} = m.rider;
+      const held = unit.moment;
+      this.#streaks.blow(
+        model.geometry,
+        model.bake,
+        held === undefined && shown ? shown : clip,
+        held ?? shownPhase,
+        body,
+        1 - fade,
+      );
+    }
     if (unit.kind === U.samurai) {
       this.#rein(model, m, world, body, unit.tint);
     }
@@ -1376,6 +1400,7 @@ export class PeopleLayer {
     this.#boats.release();
     this.#reins.release();
     this.#arrows.release();
+    this.#streaks.dispose();
     this.#smoke.geometry.dispose();
     (this.#smoke.material as THREE.Material).dispose();
     this.#smoke.dispose();
