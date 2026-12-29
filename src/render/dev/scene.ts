@@ -23,6 +23,7 @@
  *   deposit=flat|slope|water  lay a deposit of iron sand (more=sulfur,rock beside) on grass, a hillside or a lake shore, and look at it
  *   nopaths=1              strip the trails, so walkers cross grass and leave prints
  *   noclouds=1             no cloud shadows (cloudShade.ts), for comparing pictures
+ *   noshafts=1             no shafts of sunlight (sunShafts.ts), likewise
  *   shore=east|west|north|south  dig water along that side of each fishery and harbour (shore.ts)
  *   bank=0                 stand a fisher at the map's own shore beside a school, away from any jetty, and look at it: the first such place, or the one this many on
  *   ford=0                 look at the nth ford of the map: the river over it, its bridge and people crossing on it (lanes=0,1.5,-1.5 says how far along the river from the bridge's line each crosses)
@@ -50,6 +51,7 @@ import {MAX_DISTANCE} from '../camera.ts';
 import {cloudUniforms} from '../cloudShade.ts';
 import {FrameMeter, type FrameReading} from '../frameMeter.ts';
 import {createMatchView} from '../matchView.ts';
+import {shaftUniforms} from '../sunShafts.ts';
 import {stepTown, townCargo} from '../town.ts';
 import {makeTown} from './fakeTown.ts';
 import {crossTheFord, fordOf} from './ford.ts';
@@ -171,6 +173,7 @@ const bank = params.has('bank')
 if (params.has('nopaths')) town.map.pathLevel.fill(0);
 if (params.has('bare')) document.body.classList.add('bare');
 if (params.has('noclouds')) cloudUniforms.uCloudDepth.value = 0;
+if (params.has('noshafts')) shaftUniforms.uShaftDensity.value = 0;
 
 const buffer = new ArrayBuffer(SAB_BYTES);
 const writer = new SabWriter(buffer);

@@ -92,17 +92,21 @@ export function setCloudTime(seconds: number): void {
   );
 }
 
-/** How much sun gets through at a point on the map, 0..1: the GLSL. */
-const CLOUD_GLSL = `
+/** How thick the cloud is over a point on the map, and how much sun gets
+ * through there, 0..1: the GLSL. */
+export const CLOUD_GLSL = `
 uniform sampler2D uCloudMap;
 uniform vec4 uCloudShift;
 uniform float uCloudDepth;
-float cloudSun(vec2 at) {
+float cloudThick(vec2 at) {
   float big = texture2D(uCloudMap, at / ${CLOUD_TILES.toFixed(1)} - uCloudShift.xy).r;
   float small = texture2D(uCloudMap, at / ${SMALL_TILES.toFixed(1)} - uCloudShift.zw + 0.37).r;
+  return big * 0.7 + small * 0.45;
+}
+float cloudSun(vec2 at) {
   // Most of the sky stays clear (about a quarter of the land lies under
   // cloud), the clouds' edges soft.
-  float cover = smoothstep(0.6, 0.68, big * 0.7 + small * 0.45);
+  float cover = smoothstep(0.6, 0.68, cloudThick(at));
   return 1.0 - uCloudDepth * cover;
 }`;
 
@@ -111,17 +115,17 @@ const LIGHTS = '#include <lights_fragment_begin>';
 
 /**
  * A fragment shader, its includes not yet put in, made to dim the sun under
- * the clouds. `at` names a vec2 of the point's map position (x, z) that the
- * shader has. A shader with no sun is left alone.
+ * the clouds. `at` is GLSL for the vec2 on the map (x, z) whose sun the point
+ * has; the shader must declare it, and `CLOUD_GLSL`. A shader with no sun is
+ * left alone.
  */
 export function cloudShaded(source: string, at: string): string {
-  let out = source.includes(LIGHTS)
+  const out = source.includes(LIGHTS)
     ? source.replace(LIGHTS, THREE.ShaderChunk.lights_fragment_begin)
     : source;
   if (!out.includes(SUN_LINE)) return source;
-  out = out.replace(
+  return out.replace(
     SUN_LINE,
     `${SUN_LINE}\n\t\tdirectLight.color *= cloudSun(${at});`,
   );
-  return out.replace('#include <common>', `#include <common>\n${CLOUD_GLSL}`);
 }

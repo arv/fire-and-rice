@@ -65,6 +65,7 @@ import {yearLook} from './seasonLook.ts';
 import {markOf, SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
+import {setShafts} from './sunShafts.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
 import {Wildlife, type Walkers} from './wildlife/wander.ts';
@@ -308,6 +309,7 @@ export function createMatchView(
     new THREE.Vector3(),
   );
   const lightNow = new THREE.Vector3();
+  const toSun = new THREE.Vector3();
 
   // The rivers' fords are drawn as water, and bridged: view only.
   const fords = new Fords(world.map);
@@ -784,6 +786,11 @@ export function createMatchView(
         day.skyStrength + (WINTER_SKY_STRENGTH - day.skyStrength) * winterness;
       sun.intensity =
         sunDay * (1 - WINTER_SUN_DIM * winterness) * (1 - 0.55 * gloom);
+      setShafts(
+        sun,
+        toSun.subVectors(sun.position, sun.target.position),
+        gloom,
+      );
       // Snow under any light comes out as it does at midwinter.
       snowLight(
         sun.color,

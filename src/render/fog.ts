@@ -19,9 +19,10 @@ import type {
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
-import {cloudShaded, cloudUniforms} from './cloudShade.ts';
+import {CLOUD_GLSL, cloudShaded, cloudUniforms} from './cloudShade.ts';
 import {SCREEN_GRADE_APPLY, SCREEN_GRADE_HEAD} from './screenGrade.ts';
 import {softShadows} from './shadowEdges.ts';
+import {SHAFT_GLSL, shaftUniforms} from './sunShafts.ts';
 import type {ViewFog} from './viewApi.ts';
 
 /** Texel values. */
@@ -252,16 +253,17 @@ function soften(from: Uint8Array, to: Uint8Array, size: number): void {
  * walkers' bone skinning), whose patch it runs first. It also makes the
  * material read its shadows as the match view does (shadowEdges.ts):
  * everything there that a shadow falls on comes through here. And it dims
- * the sun under the clouds (cloudShade.ts).
+ * the sun under the clouds (cloudShade.ts) and lays the shafts of light
+ * between them over it (sunShafts.ts).
  */
 export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
   const before = material.onBeforeCompile.bind(material);
   const key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    Object.assign(shader.uniforms, fog.uniforms, cloudUniforms);
+    Object.assign(shader.uniforms, fog.uniforms, cloudUniforms, shaftUniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vFogAt;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFogAt;')
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -270,22 +272,29 @@ export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
 #ifdef USE_INSTANCING
   fogPoint = instanceMatrix * fogPoint;
 #endif
-  vFogAt = (modelMatrix * fogPoint).xz;
+  vFogAt = (modelMatrix * fogPoint).xyz;
 }`,
       );
     shader.fragmentShader = cloudShaded(
       softShadows(shader.fragmentShader),
-      'vFogAt',
+      'sunFoot(vFogAt)',
     )
       .replace(
         '#include <common>',
         `#include <common>
-varying vec2 vFogAt;
+varying vec3 vFogAt;
 uniform sampler2D uFogMap;
 uniform float uFogSize;
 uniform float uFogOn;
 uniform float uGradeWarm;
+${CLOUD_GLSL}
+${SHAFT_GLSL}
 ${SCREEN_GRADE_HEAD}`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `#include <opaque_fragment>
+gl_FragColor.rgb += sunShafts(vFogAt);`,
       )
       .replace(
         '#include <dithering_fragment>',
@@ -317,7 +326,7 @@ ${SCREEN_GRADE_HEAD}`,
   gl_FragColor.rgb = clamp(c, 0.0, 1.0);
 }
 if (uFogOn > 0.5) {
-  float seen = texture2D(uFogMap, vFogAt / uFogSize).r;
+  float seen = texture2D(uFogMap, vFogAt.xz / uFogSize).r;
   float known = smoothstep(0.0, 0.5, seen);
   float lit = smoothstep(0.5, 1.0, seen);
   float grey = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
@@ -328,6 +337,7 @@ if (uFogOn > 0.5) {
 ${SCREEN_GRADE_APPLY}`,
       );
   };
-  material.customProgramCacheKey = () => `${key()}|fogged|one-read|cloud`;
+  material.customProgramCacheKey = () =>
+    `${key()}|fogged|one-read|cloud|shafts`;
   return material;
 }

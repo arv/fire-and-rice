@@ -14,7 +14,6 @@ describe('cloud shade', () => {
     expect(out).toMatch(
       /getDirectionalLightInfo\( directionalLight, directLight \);\s*directLight\.color \*= cloudSun\(vFogAt\);/,
     );
-    expect(out).toContain('float cloudSun(vec2 at)');
   });
 
   it('leaves a shader with no sun alone', () => {
