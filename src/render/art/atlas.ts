@@ -100,7 +100,8 @@ export class ArtAtlas {
     };
   }
 
-  /** Gives a restored atlas the relief it was snapshotted with. */
+  /** Gives a restored atlas the relief it was snapshotted with, all at once:
+   * before anything draws with it (else `raise`). */
   giveRelief(data: Uint8Array): void {
     this.#layRelief(data, RELIEF_SIZE);
   }
@@ -175,55 +176,45 @@ export class ArtAtlas {
       return;
     }
     const sharp = this.#array(pixels, LAYER_SIZE);
-    // The storage, every level of it, and nothing in it yet.
-    sharp.source.dataReady = false;
-    renderer.initTexture(sharp);
-    const to = (
-      renderer.properties.get(sharp) as {__webglTexture: WebGLTexture}
-    ).__webglTexture;
-    const bytes = LAYER_SIZE * LAYER_SIZE * 4;
-    const write = (work: () => void): void => {
-      renderer.resetState();
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, to);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      work();
-      renderer.resetState();
-    };
-    for (let layer = 0; layer <= this.#layers.length; layer++) {
-      await new Promise(resolve => requestAnimationFrame(resolve));
-      // Given away, or lost: another may take it up.
-      if (gl.isContextLost() || this.#sharpening?.renderer !== renderer) {
-        sharp.dispose();
-        return;
-      }
-      write(() => {
-        if (layer === this.#layers.length) {
-          gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-          return;
-        }
-        gl.texSubImage3D(
-          gl.TEXTURE_2D_ARRAY,
-          0,
-          0,
-          0,
-          layer,
-          LAYER_SIZE,
-          LAYER_SIZE,
-          1,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          pixels,
-          layer * bytes,
-        );
-      });
-    }
-    // Any other renderer uploads it the usual way.
-    sharp.source.dataReady = true;
+    const wanted = (): boolean => this.#sharpening?.renderer === renderer;
+    if (!(await layByLayer(renderer, sharp, gl.RGBA, wanted))) return;
     this.#waiting = null;
     this.uniform.value = sharp;
     small.dispose();
+  }
+
+  /** The relief on its way in, and to whom. */
+  #raising: {renderer: THREE.WebGLRenderer; done: Promise<void>} | null = null;
+
+  /**
+   * Gives a restored atlas its relief while `renderer` may be drawing with it:
+   * at once if it has drawn nothing with it yet, and else a layer a frame, as
+   * `sharpen` does the pixels. Resolves once it is what is drawn.
+   */
+  raise(renderer: THREE.WebGLRenderer, data: Uint8Array): Promise<void> {
+    if (this.#raising?.renderer === renderer) return this.#raising.done;
+    const done = this.#raiseIn(renderer, data);
+    this.#raising = {renderer, done};
+    return done;
+  }
+
+  async #raiseIn(
+    renderer: THREE.WebGLRenderer,
+    data: Uint8Array,
+  ): Promise<void> {
+    const level = this.relief.value;
+    // Another renderer's turn put it there already.
+    if (level.image.data === data) return;
+    if (!uploadedTo(renderer, level)) {
+      this.giveRelief(data);
+      return;
+    }
+    const {RG} = renderer.getContext() as WebGL2RenderingContext;
+    const raised = reliefArray(data, RELIEF_SIZE, this.#layers.length);
+    const wanted = (): boolean => this.#raising?.renderer === renderer;
+    if (!(await layByLayer(renderer, raised, RG, wanted))) return;
+    this.relief.value = raised;
+    level.dispose();
   }
 
   get layers(): number {
@@ -322,6 +313,69 @@ function reliefArray(
   const array = repeating(data, size, layers);
   array.format = THREE.RGFormat;
   return array;
+}
+
+/**
+ * Hands `renderer` an array it does not draw with yet, a layer a frame and
+ * then its mipmaps, so that the picture on show never stops for it. `format`
+ * is WebGL's name for the array's. False, and the array disposed of, if the
+ * context is lost or it is no longer `wanted` on the way.
+ */
+async function layByLayer(
+  renderer: THREE.WebGLRenderer,
+  array: THREE.DataArrayTexture,
+  format: number,
+  wanted: () => boolean,
+): Promise<boolean> {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const {width, height, depth} = array.image;
+  const pixels = array.image.data as Uint8Array;
+  const bytes = pixels.length / depth;
+  // The storage, every level of it, and nothing in it yet.
+  array.source.dataReady = false;
+  renderer.initTexture(array);
+  const to = (renderer.properties.get(array) as {__webglTexture: WebGLTexture})
+    .__webglTexture;
+  const write = (work: () => void): void => {
+    renderer.resetState();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, to);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    work();
+    renderer.resetState();
+  };
+  for (let layer = 0; layer <= depth; layer++) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    // Given away, or lost: another may take it up.
+    if (gl.isContextLost() || !wanted()) {
+      array.dispose();
+      return false;
+    }
+    write(() => {
+      if (layer === depth) {
+        gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+        return;
+      }
+      gl.texSubImage3D(
+        gl.TEXTURE_2D_ARRAY,
+        0,
+        0,
+        0,
+        layer,
+        width,
+        height,
+        1,
+        format,
+        gl.UNSIGNED_BYTE,
+        pixels,
+        layer * bytes,
+      );
+    });
+  }
+  // Any other renderer uploads it the usual way.
+  array.source.dataReady = true;
+  return true;
 }
 
 /** Whether `renderer` holds a copy of `texture`. */

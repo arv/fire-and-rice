@@ -61,7 +61,8 @@ export interface GameArt {
    * chip before a match asks. */
   laterTextures(): THREE.Texture[];
   /** Gives `renderer` the textures whole, once they are here, if it has
-   * smaller ones; resolves when it draws with them (ArtAtlas.sharpen). */
+   * smaller ones, and then their relief; resolves when it draws with them
+   * (ArtAtlas.sharpen, `raise`). */
   sharpen(renderer: THREE.WebGLRenderer): Promise<void>;
 }
 
@@ -260,11 +261,12 @@ export async function loadArt(
     }
   }
   const later: THREE.Texture[] = [];
+  /** A build's, once its second part is here. */
+  let relief: Uint8Array | null = null;
   const complete = (stored.rest ?? Promise.resolve(null)).then(bytes => {
     if (!bytes) return;
     const rest = decodePack(bytes) as LaterArt;
-    atlas.giveRelief(rest.relief);
-    later.push(atlas.relief.value);
+    relief = rest.relief;
     buildings.add(rest.buildings);
     const people = units.people as Map<string, PersonModel>;
     for (const [key, model] of rest.people) {
@@ -307,7 +309,11 @@ export async function loadArt(
     complete,
     covers,
     laterTextures: () => later,
-    sharpen: renderer =>
-      atlas.sharpen(renderer).then(() => startMark('art-sharp')),
+    sharpen: async renderer => {
+      await atlas.sharpen(renderer);
+      startMark('art-sharp');
+      await complete;
+      if (relief) await atlas.raise(renderer, relief);
+    },
   };
 }

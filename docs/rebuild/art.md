@@ -503,8 +503,9 @@ from `tools/art`.
   out which way a picture runs from pixel to pixel (`RELIEF` in
   `artMaterial.ts`), so no vertex carries a tangent. Measured, the maps' green
   leans up, not down as Unreal's own do. Where the roofs' is see-through it is
-  black, so it is laid on level first. Snow fills three quarters of it. Leaves have none (flat cards that light themselves), nor do
-  the surfaces our code paints: thatch, shingles, the horses, people's clothes.
+  black, so it is laid on level first. Snow fills three quarters of it. Leaves
+  have none (flat cards that light themselves), nor do the surfaces our code
+  paints: thatch, shingles, the horses, people's clothes.
 - **Buildings** stand on the highest corner of their ground (raised at most
   0.3 tiles over the mean), with an earth footing below, so that flat yards and
   paddies are not buried. One going up is clipped at the height reached, inside
@@ -800,8 +801,9 @@ which gzips them as they go; the game's own server sent all of it).
   Each is fetched and unpacked in a worker of its own (`artWorker.ts`, with
   the zstd decoder three.js carries), about 0.2 s for the pack.
 - **The relief comes with the second part** (17 MB unpacked, 1.0 MB sent), so
-  the first picture waits for no more than it did; the village is lit without
-  it until then.
+  the first picture waits for no more than it did. It goes to the chip after
+  the whole textures, a layer a frame like them (`ArtAtlas.raise`); a village
+  or a match is lit without it until then.
 - **Soft textures first.** The whole atlas is asked for once the pack is in.
   The village, or a match, is first drawn with the 256² layers, however fast the
   line: handing the chip all 138 MB at once took a quarter of a second of the
