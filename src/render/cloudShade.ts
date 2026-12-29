@@ -103,11 +103,13 @@ float cloudThick(vec2 at) {
   float small = texture2D(uCloudMap, at / ${SMALL_TILES.toFixed(1)} - uCloudShift.zw + 0.37).r;
   return big * 0.7 + small * 0.45;
 }
+// Most of the sky stays clear (about a quarter of the land lies under
+// cloud), the clouds' edges soft.
+float cloudCover(float thick) {
+  return smoothstep(0.6, 0.68, thick);
+}
 float cloudSun(vec2 at) {
-  // Most of the sky stays clear (about a quarter of the land lies under
-  // cloud), the clouds' edges soft.
-  float cover = smoothstep(0.6, 0.68, cloudThick(at));
-  return 1.0 - uCloudDepth * cover;
+  return 1.0 - uCloudDepth * cloudCover(cloudThick(at));
 }`;
 
 const SUN_LINE = 'getDirectionalLightInfo( directionalLight, directLight );';

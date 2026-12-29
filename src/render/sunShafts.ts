@@ -70,7 +70,8 @@ vec3 sunShafts(vec3 at) {
   vec2 foot = sunFoot(at);
   vec2 along = sunFoot(at + ray) - foot;
   float cloud = cloudThick(foot + along * 0.4);
-  float edge = smoothstep(0.46, 0.56, cloud) * (1.0 - smoothstep(0.64, 0.74, cloud));
+  // Gone where the ground is in the cloud's shade: a shaft lands in the sun.
+  float edge = smoothstep(0.46, 0.56, cloud) * (1.0 - cloudCover(cloud));
   if (strength * edge <= 0.0) return vec3(0.0);
   // Each pixel starts a little further on. The breaks are narrower than a step
   // is long, so even steps draw a beam as a row of scallops, not a streak.
