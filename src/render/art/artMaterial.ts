@@ -216,9 +216,7 @@ export function artDepthMaterial(
   atlas: ArtAtlas,
   fit = false,
 ): THREE.MeshDepthMaterial {
-  const material = new THREE.MeshDepthMaterial({
-    depthPacking: THREE.RGBADepthPacking,
-  });
+  const material = new THREE.MeshDepthMaterial();
   patchArt(material, atlas, false, fit);
   return material;
 }
