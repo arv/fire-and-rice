@@ -68,6 +68,9 @@ export interface GameArt {
 /** What the pack holds: everything loadArt makes the layers from. */
 interface Kits {
   atlas: AtlasLayers;
+  /** The atlas's, which comes with the second part of a build's
+   * (artSplit.ts). */
+  relief?: Uint8Array;
   buildings: BuildingSnapshot;
   units: UnitKit;
   goods: ReturnType<GoodsKit['snapshot']>;
@@ -160,9 +163,10 @@ export async function makeShippedArt(): Promise<number> {
   const units = await makeUnitKit(library, atlas);
   const goods = await GoodsKit.make(library, atlas);
   const landscape = await LandscapeKit.make(library, atlas);
-  const {layers, data} = atlas.snapshot();
+  const {layers, relief, data} = atlas.snapshot();
   const bytes = encodePack({
     atlas: layers,
+    relief,
     buildings: buildings.snapshot(),
     units,
     goods: goods.snapshot(),
@@ -214,6 +218,7 @@ export async function loadArt(
   let landscape: LandscapeKit;
   if (kits) {
     atlas = ArtAtlas.restore(kits.atlas, stored.pixels, stored.small);
+    if (kits.relief) atlas.giveRelief(kits.relief);
     buildings = BuildingKit.restore(kits.buildings, pieces, atlas);
     units = kits.units;
     goods = GoodsKit.restore(kits.goods);
@@ -239,11 +244,12 @@ export async function loadArt(
     report(5);
     startMark('art-landscape');
     if (stored.key) {
-      const {layers, data} = atlas.snapshot();
+      const {layers, relief, data} = atlas.snapshot();
       savePack(
         stored.key,
         {
           atlas: layers,
+          relief,
           buildings: buildings.snapshot(),
           units,
           goods: goods.snapshot(),
@@ -257,6 +263,8 @@ export async function loadArt(
   const complete = (stored.rest ?? Promise.resolve(null)).then(bytes => {
     if (!bytes) return;
     const rest = decodePack(bytes) as LaterArt;
+    atlas.giveRelief(rest.relief);
+    later.push(atlas.relief.value);
     buildings.add(rest.buildings);
     const people = units.people as Map<string, PersonModel>;
     for (const [key, model] of rest.people) {

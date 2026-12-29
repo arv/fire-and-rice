@@ -247,6 +247,8 @@ async function rehearse(w: Warming): Promise<void> {
     w.rehearsal.renderer.initTexture(texture);
     await drained(gl);
   }
+  // The textures' relief is among it.
+  redraw();
 }
 
 /** Show the village and keep it going, until the match takes it. */

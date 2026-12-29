@@ -10,6 +10,7 @@ import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 interface MaterialEntry {
   parent: string;
   base?: string;
+  normal?: string;
   leaf?: string;
 }
 
@@ -87,7 +88,11 @@ export class ArtLibrary {
     return material;
   }
 
-  texture(file: string): THREE.Texture {
+  /** A texture of the pack's: a picture, or with `NoColorSpace` numbers. */
+  texture(
+    file: string,
+    colorSpace: THREE.ColorSpace = THREE.SRGBColorSpace,
+  ): THREE.Texture {
     let texture = this.#textures.get(file);
     if (!texture) {
       let done: () => void = () => {};
@@ -99,7 +104,7 @@ export class ArtLibrary {
         () => done(),
       );
       texture.name = file;
-      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.colorSpace = colorSpace;
       texture.flipY = false;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
       texture.anisotropy = 4;
@@ -190,6 +195,12 @@ export class ArtLibrary {
       return material;
     }
     material.map = this.texture(file);
+    // Not the leaves': flat cards that light themselves, with nothing to lean.
+    if (entry?.base && entry.normal) {
+      material.normalMap = this.texture(entry.normal, THREE.NoColorSpace);
+      // Its green leans up, and the picture's rows run down.
+      material.normalScale.y = -1;
+    }
     if (
       entry!.parent === 'M_Foilage_01' ||
       entry!.parent.includes('Transparent')

@@ -49,11 +49,13 @@ interface Look {
 }
 
 function lookOf(mesh: THREE.Mesh, material: THREE.Material, atlas: ArtAtlas) {
-  const {map, color, emissiveMap, flatShading} =
+  const {map, normalMap, color, emissiveMap, flatShading} =
     material as THREE.MeshLambertMaterial;
   const team = mesh.userData[TEAM] === true;
   const look: Look = {
-    layer: map ? atlas.layerOf(map, material.alphaTest > 0) : WHITE_LAYER,
+    layer: map
+      ? atlas.layerOf(map, material.alphaTest > 0, normalMap)
+      : WHITE_LAYER,
     // The owner's colour comes from the instance, so the cloth is white.
     colour: team ? new THREE.Color(0xffffff) : color.clone(),
     team,

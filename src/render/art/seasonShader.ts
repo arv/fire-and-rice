@@ -213,6 +213,8 @@ if ( uRoofSnow > 0.001 && vArt.z < ${BARE_STEP - 0.5} && ( vRoofUp > 0.3 || vArt
   // The lip is rounded: in its own shade toward its foot.
   snow *= mix( vec3( 1.0 ), vec3( 0.8, 0.86, 0.96 ), eave * clamp( vArt.z - 3.0, 0.0, 1.0 ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, snow, max( lies * 0.96, rim * uRoofSnow ) );
+  // Snow fills what it lies on, all but the deepest grooves.
+  artRelief *= 1.0 - lies * 0.75;
 }`,
       );
   };

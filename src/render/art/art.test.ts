@@ -22,7 +22,14 @@ import * as Job from '../../sim/ids/professionIdEnum.ts';
 import * as Action from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {floorUnder} from '../floor.ts';
-import {ArtAtlas, bleed, WHITE_LAYER} from './atlas.ts';
+import {artMaterial} from './artMaterial.ts';
+import {
+  ArtAtlas,
+  bleed,
+  LAYER_SIZE,
+  RELIEF_SIZE,
+  WHITE_LAYER,
+} from './atlas.ts';
 import {BARE, BARE_STEP, bakeGroup, TEAM} from './bake.ts';
 import {heldPhase, workStyle} from './clips.ts';
 import {
@@ -33,6 +40,7 @@ import {
   type UnitSeen,
 } from './peopleLayer.ts';
 import {rigOf} from './rig.ts';
+import {snowyRoofs} from './seasonShader.ts';
 import {heldTool} from './toolSwing.ts';
 import {personKeys} from './unitKit.ts';
 
@@ -574,5 +582,67 @@ describe('baking a group into one geometry', () => {
     expect(atlas.layerOf(b, true)).toBe(2);
     expect(atlas.layerOf(a, true)).toBe(1);
     expect(atlas.layers).toBe(3);
+  });
+
+  it('gives the atlas a texture’s normal map with it', () => {
+    const map = new THREE.Texture();
+    const normalMap = new THREE.Texture();
+    const asked: unknown[] = [];
+    class Watched extends ArtAtlas {
+      override layerOf(...args: Parameters<ArtAtlas['layerOf']>): number {
+        asked.push(args);
+        return super.layerOf(...args);
+      }
+    }
+    bakeGroup(
+      new THREE.Mesh(
+        triangle(),
+        new THREE.MeshLambertMaterial({map, normalMap}),
+      ),
+      new Watched(),
+    );
+    expect(asked).toEqual([[map, false, normalMap]]);
+  });
+
+  it('is level until a restored atlas is given its relief', () => {
+    const names = ['', 'T_Wall'];
+    const atlas = ArtAtlas.restore(
+      {names, cutout: [false, false]},
+      new Uint8Array(LAYER_SIZE * LAYER_SIZE * 4 * names.length),
+    );
+    // One texel, which a layer past the end reads too (GLSL ES 3.0, 8.8).
+    const level = atlas.relief.value;
+    expect([...level.image.data!]).toEqual([128, 128]);
+    let disposed = false;
+    level.addEventListener('dispose', () => (disposed = true));
+    atlas.giveRelief(new Uint8Array(RELIEF_SIZE * RELIEF_SIZE * 2 * 2));
+    const {image, format, colorSpace} = atlas.relief.value;
+    expect(disposed).toBe(true);
+    expect([image.width, image.height, image.depth]).toEqual([
+      RELIEF_SIZE,
+      RELIEF_SIZE,
+      names.length,
+    ]);
+    expect([format, colorSpace]).toEqual([THREE.RGFormat, THREE.NoColorSpace]);
+  });
+
+  it('finds every shader chunk the art and its snow are patched into', () => {
+    const material = artMaterial(new ArtAtlas());
+    snowyRoofs(material);
+    const {vertexShader, fragmentShader} = THREE.ShaderLib.lambert;
+    const shader = {vertexShader, fragmentShader, uniforms: {}};
+    material.onBeforeCompile(shader as never, null as never);
+    expect(shader.uniforms).toHaveProperty('uArtRelief');
+    // The snow says how much relief is left before the relief is read.
+    const at = (text: string): number => {
+      const found = shader.fragmentShader.indexOf(text);
+      expect(found, text).toBeGreaterThan(-1);
+      return found;
+    };
+    expect(at('float artRelief = 1.0')).toBeLessThan(at('artRelief *='));
+    expect(at('artRelief *=')).toBeLessThan(at('texture( uArtRelief'));
+    expect(at('texture( uArtRelief')).toBeLessThan(
+      at('<lights_lambert_fragment>'),
+    );
   });
 });

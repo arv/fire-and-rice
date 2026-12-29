@@ -3,11 +3,21 @@
  * of it draws with one material: the pack's own, the roofs drawn by code and
  * the painted skin. A layer repeats by itself, which the walls, gables and
  * roofs need and a single packed sheet could not give.
+ *
+ * Beside it is the relief of the same layers, from the pack's normal maps: a
+ * second array, layer for layer, flat where a texture has none.
  */
 import * as THREE from 'three';
 
 /** Every layer is this many pixels square. */
 export const LAYER_SIZE = 1024;
+
+/** And every layer of the relief: the strokes of a wall or a roof are broad,
+ * and at the closest the camera comes this holds them. */
+export const RELIEF_SIZE = 512;
+
+/** No tilt, in a byte of the relief. */
+const LEVEL = 128;
 
 /** The first layer is plain white, for what is coloured by vertex alone. */
 export const WHITE_LAYER = 0;
@@ -17,12 +27,20 @@ interface Layer {
   texture: THREE.Texture | null;
   /** Whether its see-through parts are cut out. Else it is made solid. */
   cutout: boolean;
+  /** Its normal map, green up, if it has one. */
+  normals?: THREE.Texture | undefined;
 }
 
 export class ArtAtlas {
   /** Shared by every material that reads the array. */
   readonly uniform: THREE.IUniform<THREE.DataArrayTexture | null> = {
     value: null,
+  };
+  /** The relief: how far each texel's normal leans to the right and up its
+   * picture, in red and green. One level texel until there is any, which
+   * every layer then reads. */
+  readonly relief: THREE.IUniform<THREE.DataArrayTexture> = {
+    value: reliefArray(new Uint8Array([LEVEL, LEVEL]), 1, 1),
   };
   #layers: Layer[] = [{texture: null, cutout: false}];
   #index = new Map<THREE.Texture, number>();
@@ -31,7 +49,11 @@ export class ArtAtlas {
   #named = new Map<string, number>();
 
   /** The layer of a texture, giving it one if it has none yet. */
-  layerOf(texture: THREE.Texture, cutout: boolean): number {
+  layerOf(
+    texture: THREE.Texture,
+    cutout: boolean,
+    normals?: THREE.Texture | null,
+  ): number {
     let at = this.#index.get(texture);
     if (at === undefined && texture.name && this.#named.has(texture.name)) {
       at = this.#named.get(texture.name)!;
@@ -39,10 +61,12 @@ export class ArtAtlas {
     }
     if (at === undefined) {
       at = this.#layers.length;
-      this.#layers.push({texture, cutout});
+      this.#layers.push({texture, cutout, normals: normals ?? undefined});
       this.#index.set(texture, at);
-    } else if (cutout) {
-      this.#layers[at]!.cutout = true;
+    } else {
+      const layer = this.#layers[at]!;
+      if (cutout) layer.cutout = true;
+      layer.normals ??= normals ?? undefined;
     }
     return at;
   }
@@ -61,18 +85,24 @@ export class ArtAtlas {
   #sharpening: {renderer: THREE.WebGLRenderer; done: Promise<void>} | null =
     null;
 
-  /** What the pack keeps of the atlas: which layers, and apart from them
-   * their pixels (a file of their own, which can arrive while the rest is
-   * set up). Call after commit. */
-  snapshot(): {layers: AtlasLayers; data: Uint8Array} {
+  /** What the pack keeps of the atlas: which layers, their relief, and apart
+   * from them their pixels (a file of their own, which can arrive while the
+   * rest is set up). Call after commit. */
+  snapshot(): {layers: AtlasLayers; relief: Uint8Array; data: Uint8Array} {
     this.commit();
     return {
       layers: {
         names: this.#layers.map(l => l.texture?.name ?? ''),
         cutout: this.#layers.map(l => l.cutout),
       },
+      relief: this.relief.value.image.data as Uint8Array,
       data: this.uniform.value!.image.data as Uint8Array,
     };
+  }
+
+  /** Gives a restored atlas the relief it was snapshotted with. */
+  giveRelief(data: Uint8Array): void {
+    this.#layRelief(data, RELIEF_SIZE);
   }
 
   /**
@@ -216,16 +246,43 @@ export class ArtAtlas {
    */
   commit(): void {
     if (this.#built === this.#layers.length) return;
-    const bytes = LAYER_SIZE * LAYER_SIZE * 4;
-    const data = new Uint8Array(bytes * this.#layers.length);
-    // What was made before is kept in the array alone, not twice.
-    const before = this.uniform.value?.image.data as Uint8Array | undefined;
-    if (before) data.set(before);
-    for (let i = this.#built; i < this.#layers.length; i++) {
-      data.set(pixelsOf(this.#layers[i]!), i * bytes);
-    }
-    this.#upload(data, LAYER_SIZE);
+    // What was made before is kept in the arrays alone, not twice.
+    const grown = (
+      before: Uint8Array | undefined,
+      bytes: number,
+      make: (layer: Layer) => Uint8Array,
+    ): Uint8Array => {
+      const data = new Uint8Array(bytes * this.#layers.length);
+      if (before) data.set(before);
+      for (let i = this.#built; i < this.#layers.length; i++) {
+        data.set(make(this.#layers[i]!), i * bytes);
+      }
+      return data;
+    };
+    this.#upload(
+      grown(
+        this.uniform.value?.image.data as Uint8Array | undefined,
+        LAYER_SIZE * LAYER_SIZE * 4,
+        pixelsOf,
+      ),
+      LAYER_SIZE,
+    );
+    this.#layRelief(
+      grown(
+        this.#built > 0
+          ? (this.relief.value.image.data as Uint8Array)
+          : undefined,
+        RELIEF_SIZE * RELIEF_SIZE * 2,
+        reliefOf,
+      ),
+      RELIEF_SIZE,
+    );
     this.#built = this.#layers.length;
+  }
+
+  #layRelief(data: Uint8Array, size: number): void {
+    this.relief.value.dispose();
+    this.relief.value = reliefArray(data, size, this.#layers.length);
   }
 
   #upload(data: Uint8Array, size: number): void {
@@ -235,21 +292,36 @@ export class ArtAtlas {
   }
 
   #array(data: Uint8Array, size: number): THREE.DataArrayTexture {
-    const array = new THREE.DataArrayTexture(
-      data,
-      size,
-      size,
-      this.#layers.length,
-    );
+    const array = repeating(data, size, this.#layers.length);
     array.colorSpace = THREE.SRGBColorSpace;
-    array.wrapS = array.wrapT = THREE.RepeatWrapping;
-    array.magFilter = THREE.LinearFilter;
-    array.minFilter = THREE.LinearMipmapLinearFilter;
-    array.generateMipmaps = true;
-    array.anisotropy = 4;
-    array.needsUpdate = true;
     return array;
   }
+}
+
+/** A texture array whose layers repeat, with its mipmaps to be made. */
+function repeating(
+  data: Uint8Array,
+  size: number,
+  layers: number,
+): THREE.DataArrayTexture {
+  const array = new THREE.DataArrayTexture(data, size, size, layers);
+  array.wrapS = array.wrapT = THREE.RepeatWrapping;
+  array.magFilter = THREE.LinearFilter;
+  array.minFilter = THREE.LinearMipmapLinearFilter;
+  array.generateMipmaps = true;
+  array.anisotropy = 4;
+  array.needsUpdate = true;
+  return array;
+}
+
+function reliefArray(
+  data: Uint8Array,
+  size: number,
+  layers: number,
+): THREE.DataArrayTexture {
+  const array = repeating(data, size, layers);
+  array.format = THREE.RGFormat;
+  return array;
 }
 
 /** Whether `renderer` holds a copy of `texture`. */
@@ -311,6 +383,28 @@ function pixelsOf({texture, cutout}: Layer): Uint8Array {
     for (let i = 3; i < data.length; i += 4) data[i] = 255;
   }
   return new Uint8Array(data.buffer);
+}
+
+/** A layer's relief at its array's size, top row first. */
+function reliefOf({normals}: Layer): Uint8Array {
+  const out = new Uint8Array(RELIEF_SIZE * RELIEF_SIZE * 2).fill(LEVEL);
+  const image = normals ? drawable(normals) : undefined;
+  if (!image) return out;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = RELIEF_SIZE;
+  const g = canvas.getContext('2d', {willReadFrequently: true})!;
+  // Some of the pack's are see-through, and black, where their sheet is
+  // empty: that is level, not a normal leaning hard down and left.
+  g.fillStyle = `rgb(${LEVEL}, ${LEVEL}, 255)`;
+  g.fillRect(0, 0, RELIEF_SIZE, RELIEF_SIZE);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(image, 0, 0, RELIEF_SIZE, RELIEF_SIZE);
+  const {data} = g.getImageData(0, 0, RELIEF_SIZE, RELIEF_SIZE);
+  for (let i = 0; i < out.length; i += 2) {
+    out[i] = data[i * 2]!;
+    out[i + 1] = data[i * 2 + 1]!;
+  }
+  return out;
 }
 
 /** Below this alpha, the colour read back from a canvas is not to be trusted. */
