@@ -356,7 +356,11 @@ const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
   vec3 sprig = diffuseColor.rgb / max( diffuse, vec3( 0.002 ) );
   #endif
   float strokes = clamp( 0.72 + dot( sprig, vec3( 0.3, 0.59, 0.11 ) ) * 0.32, 0.8, 1.06 );
-  base = mix( base, vSeasonFrost.rgb * strokes, vSeasonFrost.a );
+  vec3 frost = vSeasonFrost.rgb * strokes * vSeasonFrost.a;
+  base = base * ( 1.0 - vSeasonFrost.a ) + frost;
+  #ifdef LEAF_LIGHT
+  leafSnow = frost;
+  #endif
   diffuseColor.rgb = base;
 }`;
 

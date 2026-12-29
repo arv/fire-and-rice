@@ -1060,7 +1060,7 @@ sizes; `landscape*.ts`, `chunked.ts`, `shoal.ts`, `water.ts` and `smoke.ts` in
 
 | What | Drawn as |
 |---|---|
-| Tree | **painted by code, brought over from `japan`** (`paintedTrees.ts`): three broadleaves, a black pine, a cedar and bamboo, in groves. Two to a tree tile, 1–2.1 tiles tall (4–8.5 m); lower just south of a building or a resource, where the crown would hide it, and beside one or a path |
+| Tree | **painted by code, brought over from `japan`** (`paintedTrees.ts`): three broadleaves, a black pine, a cedar and bamboo, in groves. Two to a tree tile, 1–2.1 tiles tall (4–8.5 m); lower just south of a building or a resource, where the crown would hide it, and beside one or a path. The sun shows through a crown's shaded side (`leafLight.ts`, 2026-12-29; **Erik has not seen it in a match**) |
 | Sapling | a small pointed cedar, whatever it grows into. One planted while you watch grows in four steps; one already there (a loaded game) is drawn at the third, because the view is not sent a sapling's growth |
 | Felled tree | a stump for 150 s. **The sim has no stumps:** the tile is free, a save forgets them, and anything new on the tile removes them |
 | Rock | pale grey rocks, about chest high at most |
