@@ -19,6 +19,11 @@ import type {
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
+import {
+  occluded,
+  occlusionUniforms,
+  type OcclusionUniforms,
+} from './ambientOcclusion.ts';
 import {cloudShaded, cloudUniforms} from './cloudShade.ts';
 import {SCREEN_GRADE_APPLY, SCREEN_GRADE_HEAD} from './screenGrade.ts';
 import {softShadows} from './shadowEdges.ts';
@@ -69,7 +74,7 @@ export class Fog {
     /** How near the sun the nearest thing stands (shadowEdges.ts); null
      * leaves every shadow's edge sharp (the asset pages). */
     uSunDepth: THREE.IUniform<THREE.Texture | null>;
-  };
+  } & OcclusionUniforms;
 
   constructor(size: number, viewer: Owner, explored?: Uint8Array) {
     this.#size = size;
@@ -97,6 +102,7 @@ export class Fog {
       uGradeWarm: {value: 1},
       uViewPixels: {value: new THREE.Vector2(0, 0)},
       uScreenGrade: {value: 0},
+      ...occlusionUniforms(),
       uSunDepth: {value: null},
     };
   }
@@ -260,7 +266,8 @@ function soften(from: Uint8Array, to: Uint8Array, size: number): void {
  * walkers' bone skinning), whose patch it runs first. It also makes the
  * material read its shadows as the match view does (shadowEdges.ts):
  * everything there that a shadow falls on comes through here. And it dims
- * the sun under the clouds (cloudShade.ts). `over` is GLSL laid over the
+ * the sun under the clouds (cloudShade.ts), and the sky's light where the scene
+ * closes in on itself (ambientOcclusion.ts). `over` is GLSL laid over the
  * graded colour, before the fog: the water's reflection, which is a graded
  * picture already.
  */
@@ -288,7 +295,7 @@ export function fogged<M extends THREE.Material>(
 }`,
       );
     shader.fragmentShader = cloudShaded(
-      softShadows(shader.fragmentShader),
+      occluded(softShadows(shader.fragmentShader)),
       'vFogAt',
     )
       .replace(

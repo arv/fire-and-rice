@@ -25,7 +25,7 @@ const UNDER = 0.02;
 /** What the water's shader reads, shared by every view (only one draws at a
  * time), as the water's winter is. */
 export const reflectionUniforms = {
-  /** Premultiplied, and clear where nothing but sky is mirrored. */
+  /** Premultiplied, and clear where only the sky is mirrored (sky.ts). */
   uMirror: {value: null as THREE.Texture | null},
   /** From the world to a place in that picture. */
   uMirrorAt: {value: new THREE.Matrix4()},
@@ -118,7 +118,7 @@ export class Reflection {
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
     distance: number,
-    {uViewPixels, uFogMirror}: Fog['uniforms'],
+    {uViewPixels, uFogMirror, uOccluding}: Fog['uniforms'],
     hidden: readonly THREE.Object3D[],
     shadows: boolean,
   ): void {
@@ -141,6 +141,7 @@ export class Reflection {
     const {background} = scene;
     const clearAlpha = renderer.getClearAlpha();
     const pixels = uViewPixels.value.clone();
+    const occluding = uOccluding.value;
     for (const thing of shown) thing.visible = false;
     scene.background = null;
     renderer.setClearAlpha(0);
@@ -148,6 +149,8 @@ export class Reflection {
     uViewPixels.value.set(0, 0);
     // Nor is what is out of sight dimmed twice.
     uFogMirror.value = 1;
+    // The occlusion is worked out for the picture, not for this one.
+    uOccluding.value = 0;
     renderer.shadowMap.autoUpdate = shadows;
     renderer.setRenderTarget(this.#target);
     try {
@@ -155,6 +158,7 @@ export class Reflection {
     } finally {
       renderer.setRenderTarget(null);
       renderer.shadowMap.autoUpdate = true;
+      uOccluding.value = occluding;
       uFogMirror.value = 0;
       uViewPixels.value.copy(pixels);
       renderer.setClearAlpha(clearAlpha);

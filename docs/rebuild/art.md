@@ -672,6 +672,16 @@ side); the ground's three paintings, a one-off, are painted by a worker each,
 asked for as the page starts (`src/render/groundBytes.ts`), instead of on the
 page's thread.
 
+**The sky** is a photographed one, CC0 from Poly Haven, baked into two small
+pictures by `tools/art/sky.ts` (`src/render/sky/`, 38 KB). No match looks up
+at it: its camera stops short of the horizon, and the black that a low one
+sees far off is unexplored ground. The menu's village stands before one
+picture, and rivers and paddies mirror the other. Both hold only how the sky
+differs from its own mean, so the scene's sky light still gives the colour,
+and winter and rain need no picture of their own. The bake turns the sky so
+that its sun stands where the scene's does (`SUN_FROM`, palette.ts): bake it
+again if that changes.
+
 **The menu gets the match ready** (`src/app/warmStart.ts`, 2026-12-02). Shader
 programs belong to the WebGL context that compiled them, so the menu draws a
 rehearsal: a 32-tile world of its own, made by a worker of its own, in a view
@@ -1086,7 +1096,7 @@ sizes; `landscape*.ts`, `chunked.ts`, `shoal.ts`, `water.ts` and `smoke.ts` in
 | Sulfur vent | yellow crust round a dark mouth in a scorched ring, with yellow fumes |
 | Iron sand | a black bed with black and rust heaps |
 | Fish | three circling fish (`lib/fish.ts` laid flat) under a spreading ring. A fished-out stock looks the same |
-| Water | a shader of ours: ripples, darker shallows, a broken line of foam, a bank that fades out. It mirrors what stands over it (`reflection.ts`, **Erik has not seen it**): the scene drawn again from under the surface, at half the resolution, with the shader programs the match has already. Only things are mirrored, not the sky, which in a match is near black; nor grass, weather, smoke, dust, chips, fire or marks. Drawn only with water in view, and faded out from 17 to 23 tiles off, where the triangles are most and it shows least. `?reflections=0` leaves it out, to compare |
+| Water | a shader of ours: ripples, darker shallows, a broken line of foam, a bank that fades out. It mirrors what stands over it (`reflection.ts`, **Erik has not seen it**): the scene drawn again from under the surface, at half the resolution, with the shader programs the match has already. The sky behind them is the photographed one; not mirrored are grass, weather, smoke, dust, chips, fire and marks. Drawn only with water in view, and faded out from 17 to 23 tiles off, where the triangles are most and it shows least. `?reflections=0` leaves it out, to compare |
 | Smoke | **Particles** (`smoke.ts`, 2026-12-03, after Erik: "redo the smoke that comes out of Smith and smelter. Use particle effects"; **Erik has not seen it**): soft painted puffs, one camera-facing quad each, placed by the vertex shader from a hash of each puff's birth and the game's clock, as the rain is (no work a puff on the processor). A puff leaves the flue dark and warmed underneath by the fire, rises and slows, swells, rolls, and thins into wisps; puffs made about the same time sway together, so a column bends as one; all drift east on one gusting village wind. Each is lit by the scene's own sun and sky in two soft tones, so it follows the season and the weather. A fire that lights climbs out puff by puff; one that banks stops making smoke at the flue while what it made rises away. Looks by kind (`LOOKS`): the tatara a heavy dark column (44 puffs over 8 s, rising 3.2 tiles) with a spark now and then; the smithy (36) and swordsmith (32) lighter plumes that swell with the bellows; the charcoal kiln pale, slow smoke that lies on the wind; the sulfur vents thin yellow wisps. Two draw calls for all smoke in view (puffs, and added-light sparks), at most 48 fires. Not picked by clicks. Only the smithy, swordsmith, tatara and charcoal kiln have a flue in their recipe; the sake brewery and powder mill have no chimney to put one on |
 | Chips, sparks and dust | **Particles** (`effects.ts`, asked for by Erik; **not seen by Erik yet**). Blows at work throw off what they hit, at the moment and the spot the clip lands them (`blows.ts`): wood off the axe and the builder's hammer, stone, iron sand and earth off the pick and spades, sparks off the two anvils, black dust out of the mortar. A hit throws sparks off a soldier and dust off anyone else, and a soldier's blow on a building splinters. Horses and soldiers raise dust off dry earth (little off turf), mud where it is wet and snow where it lies, at their drawn footfalls; nobody else does. A building finished in view shakes out a low cloud, as one coming down raises a big one. Fords are bridged, so nobody splashes. Chips are drawn 1.8 times life size. Two draw calls for all of it (`dust.ts`, `flecks.ts`), 4096 slots each, the oldest overwritten |
 | Ground | grass, plumed grass, reeds, flowers, pebbles and lily pads from the pack, and `japan`'s painted ferns and shrubs (shrubs on forest ground and along woods, casting shadows); none on resources, buildings, paths or doorsteps |
