@@ -61,13 +61,17 @@ export interface GameArt {
    * chip before a match asks. */
   laterTextures(): THREE.Texture[];
   /** Gives `renderer` the textures whole, once they are here, if it has
-   * smaller ones; resolves when it draws with them (ArtAtlas.sharpen). */
+   * smaller ones, and then their relief; resolves when it draws with them
+   * (ArtAtlas.sharpen, `raise`). */
   sharpen(renderer: THREE.WebGLRenderer): Promise<void>;
 }
 
 /** What the pack holds: everything loadArt makes the layers from. */
 interface Kits {
   atlas: AtlasLayers;
+  /** The atlas's, which comes with the second part of a build's
+   * (artSplit.ts). */
+  relief?: Uint8Array;
   buildings: BuildingSnapshot;
   units: UnitKit;
   goods: ReturnType<GoodsKit['snapshot']>;
@@ -160,9 +164,10 @@ export async function makeShippedArt(): Promise<number> {
   const units = await makeUnitKit(library, atlas);
   const goods = await GoodsKit.make(library, atlas);
   const landscape = await LandscapeKit.make(library, atlas);
-  const {layers, data} = atlas.snapshot();
+  const {layers, relief, data} = atlas.snapshot();
   const bytes = encodePack({
     atlas: layers,
+    relief,
     buildings: buildings.snapshot(),
     units,
     goods: goods.snapshot(),
@@ -214,6 +219,7 @@ export async function loadArt(
   let landscape: LandscapeKit;
   if (kits) {
     atlas = ArtAtlas.restore(kits.atlas, stored.pixels, stored.small);
+    if (kits.relief) atlas.giveRelief(kits.relief);
     buildings = BuildingKit.restore(kits.buildings, pieces, atlas);
     units = kits.units;
     goods = GoodsKit.restore(kits.goods);
@@ -239,11 +245,12 @@ export async function loadArt(
     report(5);
     startMark('art-landscape');
     if (stored.key) {
-      const {layers, data} = atlas.snapshot();
+      const {layers, relief, data} = atlas.snapshot();
       savePack(
         stored.key,
         {
           atlas: layers,
+          relief,
           buildings: buildings.snapshot(),
           units,
           goods: goods.snapshot(),
@@ -254,9 +261,12 @@ export async function loadArt(
     }
   }
   const later: THREE.Texture[] = [];
+  /** A build's, once its second part is here. */
+  let relief: Uint8Array | null = null;
   const complete = (stored.rest ?? Promise.resolve(null)).then(bytes => {
     if (!bytes) return;
     const rest = decodePack(bytes) as LaterArt;
+    relief = rest.relief;
     buildings.add(rest.buildings);
     const people = units.people as Map<string, PersonModel>;
     for (const [key, model] of rest.people) {
@@ -299,7 +309,11 @@ export async function loadArt(
     complete,
     covers,
     laterTextures: () => later,
-    sharpen: renderer =>
-      atlas.sharpen(renderer).then(() => startMark('art-sharp')),
+    sharpen: async renderer => {
+      await atlas.sharpen(renderer);
+      startMark('art-sharp');
+      await complete;
+      if (relief) await atlas.raise(renderer, relief);
+    },
   };
 }

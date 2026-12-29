@@ -5,6 +5,7 @@ import {buildingDef} from './defs/buildings.ts';
 import {MAP_SIZE_BY_SEATS, SHORE_BEDS} from './defs/mapGen.ts';
 import {
   LAND_HEIGHT,
+  MAX_HEIGHT,
   MIN_LAND_HEIGHT,
   nodeDef,
   nodeFits,
@@ -17,7 +18,7 @@ import * as Node from './ids/nodeIdEnum.ts';
 import * as Terrain from './ids/terrainIdEnum.ts';
 import type {BuildingTypeId} from './ids/types.ts';
 import {inPlayArea, playMin, type GameMap, type StartSpot} from './map.ts';
-import {generateMap, startLayout} from './mapGen.ts';
+import {generateMap, shapeHeights, startLayout} from './mapGen.ts';
 
 const SEEDS = [1, 2, 3, 5, 8, 13, 17, 21, 34, 55, 89, 144];
 
@@ -29,6 +30,10 @@ function make(
 ) {
   return generateMap(new Rng(seed), play, seats, {home});
 }
+
+/** Whether a tile is a hillside or a mountain. */
+const isHigh = (map: GameMap, i: number): boolean =>
+  map.terrain[i] === Terrain.hillside || map.terrain[i] === Terrain.mountain;
 
 const LAYOUTS = HOME_LAYOUTS.map(h => [h.key, h] as const);
 
@@ -272,6 +277,96 @@ describe('generated maps', () => {
       }
     }
     expect(bank).toBeGreaterThan(20);
+  });
+
+  it('roughen the hills and mountains, and nothing else', () => {
+    for (const seats of [2, 3, 4]) {
+      for (const seed of SEEDS) {
+        const {map} = make(seats, seed);
+        const even = {...map, height: map.height.slice()};
+        shapeHeights(even);
+        let high = 0;
+        let moved = 0;
+        for (let i = 0; i < map.height.length; i++) {
+          const h = map.height[i]!;
+          if (!isHigh(map, i)) {
+            if (h !== even.height[i])
+              expect.fail(`seed ${seed}: low tile ${i}`);
+            continue;
+          }
+          high++;
+          if (Math.abs(h - even.height[i]!) > 0.02) moved++;
+          // A rise stays a rise: no hollow below the meadow.
+          if (h <= LAND_HEIGHT || h > MAX_HEIGHT) {
+            expect.fail(`seed ${seed}: height ${h} on high tile ${i}`);
+          }
+        }
+        expect(moved / high, `${seats} seats, seed ${seed}`).toBeGreaterThan(
+          0.5,
+        );
+      }
+    }
+  });
+
+  it('run the unevenness on across the lines between sectors', () => {
+    for (const seats of [2, 3, 4]) {
+      const across = {sum: 0, n: 0};
+      const within = {sum: 0, n: 0};
+      for (const seed of SEEDS) {
+        const {map, starts} = make(seats, seed);
+        const {size} = map;
+        const even = {...map, height: map.height.slice()};
+        shapeHeights(even);
+        // What the generator multiplied a tile's rise by, where it shows.
+        const factor = (i: number): number | null =>
+          isHigh(map, i) &&
+          map.height[i]! < MAX_HEIGHT &&
+          even.height[i]! < MAX_HEIGHT
+            ? (map.height[i]! - LAND_HEIGHT) / (even.height[i]! - LAND_HEIGHT)
+            : null;
+        const sector = (i: number): number => {
+          const far = starts.map(s =>
+            Math.hypot((i % size) - s.x - 1, Math.floor(i / size) - s.y - 1),
+          );
+          return far.indexOf(Math.min(...far));
+        };
+        for (let i = 0; i < size * (size - 1); i++) {
+          const here = factor(i);
+          if (here === null) continue;
+          for (const n of [i + 1, i + size]) {
+            const there = factor(n);
+            if (there === null) continue;
+            const to = sector(i) === sector(n) ? within : across;
+            to.sum += Math.abs(here - there);
+            to.n++;
+          }
+        }
+      }
+      expect(across.n).toBeGreaterThan(50);
+      expect(across.sum / across.n, `${seats} seats`).toBeLessThan(
+        (within.sum / within.n) * 1.5,
+      );
+    }
+  });
+
+  it('leave the hills fit for medium buildings', () => {
+    for (const seats of [2, 3, 4]) {
+      let sites = 0;
+      let steep = 0;
+      for (const seed of SEEDS) {
+        const {map} = make(seats, seed);
+        const v = {map, buildings: []};
+        for (let y = 0; y < map.size; y++) {
+          for (let x = 0; x < map.size; x++) {
+            const problem = placementProblem(v, 0, B.teaPlantation, x, y);
+            if (problem === null) sites++;
+            if (problem === 'tooSteep') steep++;
+          }
+        }
+      }
+      expect(sites).toBeGreaterThan(1000);
+      expect(steep / (sites + steep), `${seats} seats`).toBeLessThan(0.05);
+    }
   });
 
   it('stand trees here and there on the meadow, clear of each home', () => {

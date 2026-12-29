@@ -211,7 +211,10 @@
  * headquarters, but for a warrior class; Normal builds its fort and smithy
  * first (Erik, 2026-12-18).
  *
+ * 155: hills and mountains on a generated map are uneven (sim/mapGen.ts,
+ * `relief`), which moves where a building may stand on them.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 154;
+export const REPLAY_VERSION = 155;

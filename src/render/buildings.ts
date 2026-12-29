@@ -41,7 +41,7 @@ import type {
 import type {MapView} from '../sim/map.ts';
 import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
-import {Dust} from './art/dust.ts';
+import type {Effects} from './art/effects.ts';
 import type {ForgeFire} from './art/forgeFire.ts';
 import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
 import {LIFT} from './art/scaffold.ts';
@@ -66,6 +66,7 @@ import {
   collapseStyle,
   demolishedAt,
   showsCollapse,
+  showsFinish,
   type BuildingEnd,
   type CollapsePose,
   type CollapseStyle,
@@ -495,9 +496,9 @@ export class Buildings implements Piles, HaulPile {
   #seen = new WeakMap<Burn, Pick<BuildingSnap, 'inputs' | 'outputs'>>();
   /** By burn, the tick its pace is measured from, and how far it was then. */
   #started = new WeakMap<Burn, {at: number; progress01: number}>();
-  /** Buildings coming down, and the dust they raise. */
+  /** Buildings coming down, and where the dust they raise is drawn. */
   #falling: Falling[] = [];
-  #dust: Dust;
+  #effects: Effects;
   /** The game's clock, seconds, as of the last frame. */
   #now = 0;
   /** How the buildings that left the roster this update ended, by the news. */
@@ -530,7 +531,12 @@ export class Buildings implements Piles, HaulPile {
     fog: Fog,
     viewer: Owner,
     art: BuildingLayer,
-    {piles, smoke, fire}: {piles: PileSpecs; smoke: Smoke; fire: ForgeFire},
+    {
+      piles,
+      smoke,
+      fire,
+      effects,
+    }: {piles: PileSpecs; smoke: Smoke; fire: ForgeFire; effects: Effects},
   ) {
     this.#map = map;
     this.#fog = fog;
@@ -541,13 +547,13 @@ export class Buildings implements Piles, HaulPile {
     this.#flames = fire;
     this.#artRevision = art.kit.revision;
     this.#glow = new FireGlow(fog);
-    this.#dust = new Dust(fog, smoke.puff);
-    this.group.add(
-      art.group,
-      this.#glow.mesh,
-      this.#dust.group,
-      this.#bars.object,
-    );
+    this.#effects = effects;
+    this.group.add(art.group, this.#glow.mesh, this.#bars.object);
+  }
+
+  /** The marks over them, which the water does not mirror. */
+  get marks(): readonly THREE.Object3D[] {
+    return [this.#bars.object];
   }
 
   /** Note the time. True if the fields are due a new look, for which
@@ -933,6 +939,21 @@ export class Buildings implements Piles, HaulPile {
       ].join();
       let entry = this.#shown.get(id);
       this.#burn(b);
+      if (
+        settle &&
+        entry &&
+        showsFinish({
+          site: entry.snap.state === BuildingState.site,
+          build01: entry.snap.build01,
+          built: b.state === BuildingState.built,
+          field,
+          seen: entry.seen,
+        })
+      ) {
+        const at = footprintCentre(footprintOf(b));
+        const {size} = buildingDef(b.type);
+        this.#effects.burst(at.x, floor, at.y, size, 'finished', b.id);
+      }
       if (entry?.key !== key) {
         entry = this.#make(b, key, floor, stance, paddy, dug);
         this.#shown.set(id, entry);
@@ -1001,7 +1022,7 @@ export class Buildings implements Piles, HaulPile {
     }
     const at = footprintCentre(footprintOf(b));
     const style = collapseStyle(demolishedAt(this.#ends, at.x, at.y));
-    this.#dust.burst(
+    this.#effects.burst(
       at.x,
       entry.floor,
       at.y,
@@ -1163,7 +1184,6 @@ export class Buildings implements Piles, HaulPile {
       const entry = this.#shown.get(id);
       if (entry) this.#lay(entry);
     }
-    this.#dust.time(nowMs);
     this.#glow.begin(nowMs, frustum);
     this.#bars.heading = this.heading;
     this.#bars.begin();
@@ -1323,7 +1343,6 @@ export class Buildings implements Piles, HaulPile {
   dispose(): void {
     this.#shown.clear();
     this.#falling.length = 0;
-    this.#dust.dispose();
     this.art.dispose();
     this.#glow.dispose();
     this.#bars.dispose();

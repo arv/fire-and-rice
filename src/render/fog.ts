@@ -19,6 +19,11 @@ import type {
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
+import {
+  occluded,
+  occlusionUniforms,
+  type OcclusionUniforms,
+} from './ambientOcclusion.ts';
 import {CLOUD_GLSL, cloudShaded, cloudUniforms} from './cloudShade.ts';
 import {SCREEN_GRADE_APPLY, SCREEN_GRADE_HEAD} from './screenGrade.ts';
 import {softShadows} from './shadowEdges.ts';
@@ -54,6 +59,9 @@ export class Fog {
     uFogMap: THREE.IUniform<THREE.DataTexture>;
     uFogSize: THREE.IUniform<number>;
     uFogOn: THREE.IUniform<number>;
+    /** 1 while the water's reflection is drawn (reflection.ts): what is out
+     * of sight is not dimmed then, for the water's own fog dims it. */
+    uFogMirror: THREE.IUniform<number>;
     /** How much of the grade's warm light is left: 1 in the year, less in
      * midwinter, so that snow stays white (seasonLook.ts, `winterLight`). */
     uGradeWarm: THREE.IUniform<number>;
@@ -64,7 +72,10 @@ export class Fog {
      * (screenGrade.ts): a match, a replay and the editor, not the menu's
      * village, which has an evening of its own. */
     uScreenGrade: THREE.IUniform<number>;
-  };
+    /** How near the sun the nearest thing stands (shadowEdges.ts); null
+     * leaves every shadow's edge sharp (the asset pages). */
+    uSunDepth: THREE.IUniform<THREE.Texture | null>;
+  } & OcclusionUniforms;
 
   constructor(size: number, viewer: Owner, explored?: Uint8Array) {
     this.#size = size;
@@ -88,9 +99,12 @@ export class Fog {
       uFogMap: {value: this.#texture},
       uFogSize: {value: size},
       uFogOn: {value: 0},
+      uFogMirror: {value: 0},
       uGradeWarm: {value: 1},
       uViewPixels: {value: new THREE.Vector2(0, 0)},
       uScreenGrade: {value: 0},
+      ...occlusionUniforms(),
+      uSunDepth: {value: null},
     };
   }
 
@@ -253,10 +267,17 @@ function soften(from: Uint8Array, to: Uint8Array, size: number): void {
  * walkers' bone skinning), whose patch it runs first. It also makes the
  * material read its shadows as the match view does (shadowEdges.ts):
  * everything there that a shadow falls on comes through here. And it dims
- * the sun under the clouds (cloudShade.ts) and lays the shafts of light
- * between them over it (sunShafts.ts).
+ * the sun under the clouds (cloudShade.ts), and the sky's light where the scene
+ * closes in on itself (ambientOcclusion.ts), and lays the shafts of light
+ * between the clouds over it all (sunShafts.ts). `over` is GLSL laid over the
+ * graded colour, before the fog: the water's reflection, which is a graded
+ * picture already.
  */
-export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
+export function fogged<M extends THREE.Material>(
+  material: M,
+  fog: Fog,
+  over = '',
+): M {
   const before = material.onBeforeCompile.bind(material);
   const key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
@@ -276,7 +297,7 @@ export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
 }`,
       );
     shader.fragmentShader = cloudShaded(
-      softShadows(shader.fragmentShader),
+      occluded(softShadows(shader.fragmentShader)),
       'sunFoot(vFogAt)',
     )
       .replace(
@@ -286,6 +307,7 @@ varying vec3 vFogAt;
 uniform sampler2D uFogMap;
 uniform float uFogSize;
 uniform float uFogOn;
+uniform float uFogMirror;
 uniform float uGradeWarm;
 ${CLOUD_GLSL}
 ${SHAFT_GLSL}
@@ -294,7 +316,8 @@ ${SCREEN_GRADE_HEAD}`,
       .replace(
         '#include <opaque_fragment>',
         `#include <opaque_fragment>
-gl_FragColor.rgb += sunShafts(vFogAt);`,
+// Not in the water's reflection: the water lies under the shafts itself.
+if (uFogMirror < 0.5) gl_FragColor.rgb += sunShafts(vFogAt);`,
       )
       .replace(
         '#include <dithering_fragment>',
@@ -325,12 +348,14 @@ gl_FragColor.rgb += sunShafts(vFogAt);`,
   c *= mix(vec3(1.0), vec3(0.8, 0.75, 0.7), edge * uGradeWarm);
   gl_FragColor.rgb = clamp(c, 0.0, 1.0);
 }
+${over}
 if (uFogOn > 0.5) {
   float seen = texture2D(uFogMap, vFogAt.xz / uFogSize).r;
   float known = smoothstep(0.0, 0.5, seen);
   float lit = smoothstep(0.5, 1.0, seen);
   float grey = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
   vec3 dim = mix(gl_FragColor.rgb, vec3(grey), 0.45) * 0.52;
+  dim = mix(dim, gl_FragColor.rgb, uFogMirror);
   vec3 dark = vec3(0.035, 0.045, 0.055);
   gl_FragColor.rgb = mix(mix(dark, dim, known), gl_FragColor.rgb, lit);
 }

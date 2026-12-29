@@ -43,22 +43,25 @@ export function castOf(
   };
 }
 
-/** The designs that come after. */
+/** The designs that come after, and the relief of every texture: the village
+ * is seen without it until then. */
 export interface LaterArt {
+  relief: Uint8Array;
   buildings: ReadonlyMap<string, ArtModel>;
   people: ReadonlyMap<string, PersonModel>;
 }
 
 interface Splittable {
+  relief?: Uint8Array;
   buildings: BuildingSnapshot;
   units: UnitKit;
 }
 
 /** `kits` with the models of `cast` alone, and the rest apart. */
 export function splitKits<K extends Splittable>(
-  kits: K,
+  {relief, ...kits}: K,
   cast: Cast,
-): {first: K; later: LaterArt} {
+): {first: Omit<K, 'relief'>; later: LaterArt} {
   const part = <V>(
     all: ReadonlyMap<string, V>,
     names: ReadonlySet<string>,
@@ -70,6 +73,7 @@ export function splitKits<K extends Splittable>(
     }
     return [first, later];
   };
+  if (!relief) throw new Error('art with no relief');
   const [buildings, otherBuildings] = part(
     kits.buildings.models,
     cast.buildings,
@@ -81,6 +85,6 @@ export function splitKits<K extends Splittable>(
       buildings: {...kits.buildings, models: buildings},
       units: {...kits.units, people},
     },
-    later: {buildings: otherBuildings, people: otherPeople},
+    later: {relief, buildings: otherBuildings, people: otherPeople},
   };
 }

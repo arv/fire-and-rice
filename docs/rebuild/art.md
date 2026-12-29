@@ -497,6 +497,29 @@ from `tools/art`.
   texture array, and each vertex says its layer and whether it takes the
   owner's colour. A building is then one geometry, drawn instanced. See-through
   texels are filled from their neighbours, or leaves filter to black.
+- **Relief** is the pack's own normal maps, paired with its pictures by
+  `materials.json`: a second array of the same layers, 512² and two bytes a
+  texel (`ArtAtlas.relief`), level where a texture has none. The shader works
+  out which way a picture runs from pixel to pixel (`RELIEF` in
+  `artMaterial.ts`), so no vertex carries a tangent. Measured, the maps' green
+  leans up, not down as Unreal's own do. Where the roofs' is see-through it is
+  black, so it is laid on level first. Snow fills three quarters of it. Leaves
+  have none (flat cards that light themselves), nor do the surfaces our code
+  paints: thatch, shingles, the horses, people's clothes.
+- **Roughness.** Lacquer, fired tiles, planed boards and polished steel gleam
+  in the sun; thatch, plaster, cloth, leaves and snow do not. A layer with no
+  holes keeps its roughness in its alpha, so it costs no texture and no read.
+  The pack has no maps for it (`T_Roof_01_Spec.png` only marks the gilt eave,
+  and what `materials.json` calls `metallicRoughness` on the generic material
+  is a sheet of glowing colours), so `src/render/art/roughness.ts` reads them
+  off the paint: a rule for each texture, by the texel's colour. A texture
+  with no rule is dull and is drawn as if there were no roughness. The
+  pack's shared colour sheets are nearly all dull, as one grey is steel on one
+  piece and stone on the next: the blades and the gilt horns do not gleam.
+  What is coloured by vertex and smooth takes the `glazed()` texture
+  (`tools/art/lib/surfaces.ts`). The light is Lambert's with a GGX term added
+  (`artMaterial.ts`), not three's standard material, which would pay for
+  reflections there is nothing to make. The preview does not show it.
 - **Buildings** stand on the highest corner of their ground (raised at most
   0.3 tiles over the mean), with an earth footing below, so that flat yards and
   paddies are not buried. One going up is clipped at the height reached, inside
@@ -583,6 +606,11 @@ from `tools/art`.
   a third of a second) as the blow lands, 0.15 s after the sim strikes. A
   shot leaves a flash and a cloud where it was fired. The dead fall a little
   turned from one another.
+- **Streaks** (`art/streaks.ts`) follow what is too quick for the eye: an
+  arrow, and the end of a soldier's weapon as it comes down. There is no blur
+  over the picture. Each is a ribbon worked out afresh from the shot's moment
+  or the baked clip, so it keeps no history, and all are one draw call. A
+  thrust leaves none: a spear driven out goes along its own shaft.
 - **Villagers are dressed by code** (Erik, 2026-12-03: "more Battle
   Realms/Northgard"). `tools/art/lib/dress.ts` takes the pack's thin body in
   one set of clothes and gives it a sturdier build on the same skeleton,
@@ -652,6 +680,16 @@ together (`compileAsync` in parallel, so the driver works on them side by
 side); the ground's three paintings, a one-off, are painted by a worker each,
 asked for as the page starts (`src/render/groundBytes.ts`), instead of on the
 page's thread.
+
+**The sky** is a photographed one, CC0 from Poly Haven, baked into two small
+pictures by `tools/art/sky.ts` (`src/render/sky/`, 38 KB). No match looks up
+at it: its camera stops short of the horizon, and the black that a low one
+sees far off is unexplored ground. The menu's village stands before one
+picture, and rivers and paddies mirror the other. Both hold only how the sky
+differs from its own mean, so the scene's sky light still gives the colour,
+and winter and rain need no picture of their own. The bake turns the sky so
+that its sun stands where the scene's does (`SUN_FROM`, palette.ts): bake it
+again if that changes.
 
 **The menu gets the match ready** (`src/app/warmStart.ts`, 2026-12-02). Shader
 programs belong to the WebGL context that compiled them, so the menu draws a
@@ -791,6 +829,10 @@ which gzips them as they go; the game's own server sent all of it).
   `shippedArt.ts`, called by `main.ts`), not after the match's code has come.
   Each is fetched and unpacked in a worker of its own (`artWorker.ts`, with
   the zstd decoder three.js carries), about 0.2 s for the pack.
+- **The relief comes with the second part** (17 MB unpacked, 1.0 MB sent), so
+  the first picture waits for no more than it did. It goes to the chip after
+  the whole textures, a layer a frame like them (`ArtAtlas.raise`); a village
+  or a match is lit without it until then.
 - **Soft textures first.** The whole atlas is asked for once the pack is in.
   The village, or a match, is first drawn with the 256² layers, however fast the
   line: handing the chip all 138 MB at once took a quarter of a second of the
@@ -1060,15 +1102,16 @@ sizes; `landscape*.ts`, `chunked.ts`, `shoal.ts`, `water.ts` and `smoke.ts` in
 
 | What | Drawn as |
 |---|---|
-| Tree | **painted by code, brought over from `japan`** (`paintedTrees.ts`): three broadleaves, a black pine, a cedar and bamboo, in groves. Two to a tree tile, 1–2.1 tiles tall (4–8.5 m); lower just south of a building or a resource, where the crown would hide it, and beside one or a path |
+| Tree | **painted by code, brought over from `japan`** (`paintedTrees.ts`): three broadleaves, a black pine, a cedar and bamboo, in groves. Two to a tree tile, 1–2.1 tiles tall (4–8.5 m); lower just south of a building or a resource, where the crown would hide it, and beside one or a path. The sun shows through a crown's shaded side (`leafLight.ts`, 2026-12-29; **Erik has not seen it in a match**) |
 | Sapling | a small pointed cedar, whatever it grows into. One planted while you watch grows in four steps; one already there (a loaded game) is drawn at the third, because the view is not sent a sapling's growth |
 | Felled tree | a stump for 150 s. **The sim has no stumps:** the tile is free, a save forgets them, and anything new on the tile removes them |
 | Rock | pale grey rocks, about chest high at most |
 | Sulfur vent | yellow crust round a dark mouth in a scorched ring, with yellow fumes |
 | Iron sand | a black bed with black and rust heaps |
 | Fish | three circling fish (`lib/fish.ts` laid flat) under a spreading ring. A fished-out stock looks the same |
-| Water | a shader of ours: ripples, darker shallows, a broken line of foam, a bank that fades out |
+| Water | a shader of ours: ripples, darker shallows, a broken line of foam, a bank that fades out. It mirrors what stands over it (`reflection.ts`, **Erik has not seen it**): the scene drawn again from under the surface, at half the resolution, with the shader programs the match has already. The sky behind them is the photographed one; not mirrored are grass, weather, smoke, dust, chips, fire and marks. Drawn only with water in view, and faded out from 17 to 23 tiles off, where the triangles are most and it shows least. `?reflections=0` leaves it out, to compare |
 | Smoke | **Particles** (`smoke.ts`, 2026-12-03, after Erik: "redo the smoke that comes out of Smith and smelter. Use particle effects"; **Erik has not seen it**): soft painted puffs, one camera-facing quad each, placed by the vertex shader from a hash of each puff's birth and the game's clock, as the rain is (no work a puff on the processor). A puff leaves the flue dark and warmed underneath by the fire, rises and slows, swells, rolls, and thins into wisps; puffs made about the same time sway together, so a column bends as one; all drift east on one gusting village wind. Each is lit by the scene's own sun and sky in two soft tones, so it follows the season and the weather. A fire that lights climbs out puff by puff; one that banks stops making smoke at the flue while what it made rises away. Looks by kind (`LOOKS`): the tatara a heavy dark column (44 puffs over 8 s, rising 3.2 tiles) with a spark now and then; the smithy (36) and swordsmith (32) lighter plumes that swell with the bellows; the charcoal kiln pale, slow smoke that lies on the wind; the sulfur vents thin yellow wisps. Two draw calls for all smoke in view (puffs, and added-light sparks), at most 48 fires. Not picked by clicks. Only the smithy, swordsmith, tatara and charcoal kiln have a flue in their recipe; the sake brewery and powder mill have no chimney to put one on |
+| Chips, sparks and dust | **Particles** (`effects.ts`, asked for by Erik; **not seen by Erik yet**). Blows at work throw off what they hit, at the moment and the spot the clip lands them (`blows.ts`): wood off the axe and the builder's hammer, stone, iron sand and earth off the pick and spades, sparks off the two anvils, black dust out of the mortar. A hit throws sparks off a soldier and dust off anyone else, and a soldier's blow on a building splinters. Horses and soldiers raise dust off dry earth (little off turf), mud where it is wet and snow where it lies, at their drawn footfalls; nobody else does. A building finished in view shakes out a low cloud, as one coming down raises a big one. Fords are bridged, so nobody splashes. Chips are drawn 1.8 times life size. Two draw calls for all of it (`dust.ts`, `flecks.ts`), 4096 slots each, the oldest overwritten |
 | Ground | grass, plumed grass, reeds, flowers, pebbles and lily pads from the pack, and `japan`'s painted ferns and shrubs (shrubs on forest ground and along woods, casting shadows); none on resources, buildings, paths or doorsteps |
 
 - **Erik, 2026-12-01: the forest should look denser, and `japan`'s Battle

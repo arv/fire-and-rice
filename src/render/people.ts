@@ -17,6 +17,8 @@ import {
   PUBLISH_INTERVAL_MS,
   type SabReader,
 } from '../protocol/sabLayout.ts';
+import {inBounds} from '../shared/grid.ts';
+import {lerp} from '../shared/math.ts';
 import {SEAT_COLOURS} from '../shared/seatColours.ts';
 import {TOWER_ARROW_TICKS} from '../sim/defs/combat.ts';
 import {NO_GOOD, type GoodAmounts} from '../sim/defs/goods.ts';
@@ -37,6 +39,7 @@ import * as Order from '../sim/ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import {CLIMB_RISE} from './art/climbClips.ts';
+import type {Effects} from './art/effects.ts';
 import {bowmanKind, type PeopleLayer} from './art/peopleLayer.ts';
 import {floorOn, type Bridge} from './bridge.ts';
 import {CarryOut, type HaulPile} from './carryOut.ts';
@@ -44,7 +47,7 @@ import {climbAt} from './climbs.ts';
 import {fieldAt, fieldSpot, type Field, type FieldSpot} from './fieldSpot.ts';
 import {fishingSpot, type FishingSpot} from './fishingSpot.ts';
 import type {Fog} from './fog.ts';
-import {Footprints} from './footprints.ts';
+import {Footprints, type KickFn} from './footprints.ts';
 import {gatherSpot} from './gatherSpot.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {Handover} from './handover.ts';
@@ -136,6 +139,12 @@ const PILE_PACE = 1.5;
  * its piles and its wood (carryOut.ts): a man's walk with a load in his
  * arm, 1.5 m a second, not a step round to a pile at the sim's pace. */
 const HAUL_PACE = 1.5 / METRES_PER_TILE;
+/** How hard the feet of those who raise dust come down, 0..1, at a walk and
+ * at `HARD_PACE` tiles a second and over: soldiers on foot, and horses. The
+ * rest tread lightly. */
+const FOOT_FORCE = [0.1, 0.4] as const;
+const HOOF_FORCE = [0.2, 1] as const;
+const HARD_PACE = 2.5;
 interface Motion extends Turning, Passer {
   /** Where the sim's place is drawn, with its corners rounded. */
   path: Follow;
@@ -232,6 +241,12 @@ export class People {
   #handover: Handover | null = null;
   /** The burners bringing a burn's goods out to the pile. */
   #carryOut: CarryOut | null = null;
+  /** What blows and hooves throw up. */
+  #effects: Effects | null = null;
+  /** How hard the feet now coming down do (`FOOT_FORCE`). */
+  #force = 0;
+  #kick: KickFn = (x, y, z, yaw, earth) =>
+    this.#effects?.kick(x, y, z, yaw, this.#force, earth);
 
   /** Draw for another seat (a replay). */
   watch(viewer: Owner): void {
@@ -291,6 +306,11 @@ export class People {
     );
   }
 
+  /** The marks over and under them, which the water does not mirror. */
+  get marks(): readonly THREE.Object3D[] {
+    return [this.#rings.object, this.#bars.object];
+  }
+
   /** Cycles of work done by somebody drawn at work that is heard, a whole
    * number as each is (PeopleLayer.workBeat); else undefined. */
   workBeat(id: EntityId): number | undefined {
@@ -347,6 +367,12 @@ export class People {
     }
   }
 
+  /** Where what blows and hooves throw up is drawn. */
+  useEffects(effects: Effects): void {
+    this.#effects = effects;
+    this.#art.effects = effects;
+  }
+
   /** The paddies as they stand now (fieldSpot.ts). */
   useFields(fields: readonly Field[]): void {
     this.#fields = fields;
@@ -396,6 +422,20 @@ export class People {
       this.#partner.set(man, id);
       if (leader !== undefined) this.#leads.set(leader, id);
     }
+  }
+
+  /** Whether what a soldier at (x, z) strikes at, `far` tiles off the way
+   * `look`, is a building: the sim has it strike at the middle of one, from
+   * outside. */
+  #atWall(x: number, z: number, look: number, far: number): boolean {
+    const {size, buildingAt} = this.#map;
+    const on = (px: number, pz: number): number => {
+      const tx = Math.floor(px);
+      const tz = Math.floor(pz);
+      return inBounds(tx, tz, size) ? buildingAt[tz * size + tx]! : -1;
+    };
+    const struck = on(x + Math.sin(look) * far, z + Math.cos(look) * far);
+    return struck >= 0 && struck !== on(x, z);
   }
 
   select(ids: readonly EntityId[]): void {
@@ -952,18 +992,26 @@ export class People {
           leads: this.#leads.get(id),
           led,
           deadTicks: died === undefined ? undefined : simTick - died,
+          atWall:
+            action === UnitAction.fight &&
+            look !== null &&
+            this.#atWall(simX, simZ, look, latest.aux[row + targetAt]! / 8),
         },
         dt,
         goods,
       );
       if (marching) {
         const horse = kind === UnitTypeId.packHorse || def.mounted;
+        const [soft, hard] = horse ? HOOF_FORCE : FOOT_FORCE;
+        this.#force = lerp(soft, hard, Math.min(1, speed / HARD_PACE));
         this.prints.walk(
           id,
           x,
           z,
           owner === this.#viewer,
           this.#art.footing(id, horse, m.heading),
+          // Not off a bridge's planks.
+          (horse || def.soldier) && floor === ground ? this.#kick : null,
         );
       }
       people++;

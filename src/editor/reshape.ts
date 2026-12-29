@@ -120,9 +120,9 @@ export function setSeats(state: EditorMapState, players: number): void {
 }
 
 /**
- * Heights from the painted ground, as the generator makes them: level
- * lowland, gentle hills, steep mountains and shelving water. It replaces
- * whatever was sculpted.
+ * Heights from the painted ground, as the generator makes them but for the
+ * unevenness of its hills: level lowland, gentle hills, steep mountains and
+ * shelving water. It replaces whatever was sculpted.
  */
 export function shapeToTerrain(state: EditorMapState): number[] {
   const before = snapshot(state);

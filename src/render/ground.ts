@@ -34,6 +34,8 @@ import {PathPaint, type Yard} from './pathPaint.ts';
 import {SiteTint} from './siteTint.ts';
 
 const VERTS_PER_TILE = 6;
+/** Tiles to a side of the squares the water is looked for in view by. */
+const WATER_SQUARE = 8;
 /** The corners of a tile's two triangles, wound to face up and split from
  * (1, 0) to (0, 1), as heights.ts assumes. */
 const CORNERS = [
@@ -68,7 +70,10 @@ export class Ground {
   #kinds: Uint8Array;
   #pathPaint: PathPaint;
   #site: SiteTint;
-  #water: THREE.Mesh;
+  /** The sheet of water, for what draws the world without it. */
+  readonly water: THREE.Mesh;
+  /** Boxes round the water, one a square that has some. */
+  #waterBoxes: THREE.Box3[] = [];
   #mesh: THREE.Mesh;
   #heightPicture: THREE.DataTexture;
 
@@ -109,8 +114,8 @@ export class Ground {
     });
     const mesh = new THREE.Mesh(geometry, fogged(material, fog));
     mesh.receiveShadow = true;
-    this.#water = new THREE.Mesh(this.#waterGeometry(), water);
-    this.#water.receiveShadow = true;
+    this.water = new THREE.Mesh(this.#waterGeometry(), water);
+    this.water.receiveShadow = true;
     this.#heights = Float32Array.from(map.height, (_, i) => tileHeight(map, i));
     this.#paths = map.pathLevel.slice();
     this.#kinds = Uint8Array.from(map.terrain, (_, i) => waterKind(map, i));
@@ -118,8 +123,13 @@ export class Ground {
     this.#heightPicture = paintHeights(map);
     groundHeightUniforms.uGroundH.value = this.#heightPicture;
     groundHeightUniforms.uGroundSide.value = map.size;
-    this.group.add(mesh, this.#water);
+    this.group.add(mesh, this.water);
     this.#mesh = mesh;
+  }
+
+  /** Whether any water may be in view. */
+  waterInView(frustum: THREE.Frustum): boolean {
+    return this.#waterBoxes.some(box => frustum.intersectsBox(box));
   }
 
   /** Pack the earth round the buildings standing, and shade their feet. */
@@ -190,8 +200,8 @@ export class Ground {
       paintHeights(map, this.#heightPicture);
     }
     if (wet) {
-      this.#water.geometry.dispose();
-      this.#water.geometry = this.#waterGeometry();
+      this.water.geometry.dispose();
+      this.water.geometry = this.#waterGeometry();
     }
     this.#pathPaint.repaint(trails);
   }
@@ -260,16 +270,25 @@ export class Ground {
     const colours: number[] = [];
     const fresh = new THREE.Color(WATER);
     const salt = new THREE.Color(SEA);
+    const boxes = new Map<number, THREE.Box3>();
+    const corner = new THREE.Vector3();
     for (let i = 0; i < map.terrain.length; i++) {
       if (terrainOf(map, i) !== Terrain.water) continue;
       const x = i % map.size;
       const y = (i / map.size) | 0;
       const colour = isSea(map, i) ? salt : fresh;
+      const square =
+        Math.floor(y / WATER_SQUARE) * map.size + Math.floor(x / WATER_SQUARE);
+      let box = boxes.get(square);
+      if (!box) boxes.set(square, (box = new THREE.Box3()));
+      box.expandByPoint(corner.set(x, WATER_SURFACE, y));
+      box.expandByPoint(corner.set(x + 1, WATER_SURFACE, y + 1));
       for (const [dx, dy] of CORNERS) {
         positions.push(x + dx, WATER_SURFACE, y + dy);
         colours.push(colour.r, colour.g, colour.b);
       }
     }
+    this.#waterBoxes = [...boxes.values()];
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       'position',

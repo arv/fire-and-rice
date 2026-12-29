@@ -59,6 +59,10 @@ describe('sun shafts', () => {
       shaded(new THREE.MeshBasicMaterial(), THREE.ShaderLib.basic),
     ]) {
       expect(out.split('+= sunShafts(vFogAt)').length - 1).toBe(1);
+      // The water's reflection is seen from under it, and lies under them.
+      expect(out).toContain(
+        'if (uFogMirror < 0.5) gl_FragColor.rgb += sunShafts(vFogAt);',
+      );
       const order = [
         'float cloudThick(vec2 at) {',
         'vec3 sunShafts(vec3 at) {',

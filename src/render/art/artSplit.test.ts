@@ -13,7 +13,9 @@ test('the village’s cast is its buildings, its workers and the carriers', () =
 });
 
 test('splitting keeps every model once, the cast first', () => {
+  const relief = new Uint8Array([128, 128]);
   const kits = {
+    relief,
     buildings: {
       models: new Map([
         ['1', 'a'],
@@ -40,4 +42,7 @@ test('splitting keeps every model once, the cast first', () => {
   expect([...first.units.people.keys()]).toEqual(['carrier']);
   expect([...later.people.keys()]).toEqual(['priest']);
   expect(first).toHaveProperty('goods', 'kept');
+  // The relief comes after, and is not sent twice.
+  expect(later.relief).toBe(relief);
+  expect(first).not.toHaveProperty('relief');
 });

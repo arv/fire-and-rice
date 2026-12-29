@@ -4,6 +4,7 @@
  * resting on y = 0 with their long side along x.
  */
 import * as THREE from 'three';
+import {glazed} from './surfaces.ts';
 
 export type MadeGood =
   | 'log'
@@ -265,10 +266,16 @@ function pigIron(): THREE.Object3D[] {
 
 function steel(): THREE.Object3D[] {
   // A forged billet: clean, square and bright.
-  return [
+  const billet = [
     box(0x9fb4cc, 0.34, 0.075, 0.095),
     box(0xe4eef9, 0.31, 0.012, 0.065, 0, 0.075),
   ];
+  for (const part of billet) {
+    const polished = (part.material as THREE.MeshLambertMaterial).clone();
+    polished.map = glazed();
+    part.material = polished;
+  }
+  return billet;
 }
 
 /** A folded fishing net: a bundle of mesh with cork floats along its rope. */

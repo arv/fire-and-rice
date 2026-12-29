@@ -4,12 +4,15 @@
  * its colours (fresh and salt), and reads how deep each spot is from a
  * picture of the ground's corner heights: darker and clearer in the shallows,
  * thinning to nothing at the bank under a broken line of foam, with slow
- * ripples that catch the light.
+ * ripples that catch the light and bend the reflection of what stands over
+ * them (reflection.ts).
  */
 import * as THREE from 'three';
 import type {MapSnapshot} from '../../protocol/messages.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {cornerHeight, FORD_SEEN, WATER_SURFACE} from '../heights.ts';
+import {reflectionUniforms} from '../reflection.ts';
+import {SKY_MIRROR, skyUniforms} from '../sky/sky.ts';
 
 const VERTEX_PARS = /* glsl */ `
 varying vec2 vWaterAt;`;
@@ -19,7 +22,13 @@ uniform float uWinter;
 uniform sampler2D uBed;
 uniform float uCorners;
 uniform float uTime;
+uniform sampler2D uMirror;
+uniform mat4 uMirrorAt;
+uniform float uMirrorShare;
 varying vec2 vWaterAt;
+// What stands over the water, as mirrored here.
+vec4 mirrored;
+${SKY_MIRROR}
 float wHash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -34,6 +43,9 @@ float wNoise(vec2 p) {
 }`;
 
 const COLOUR = /* glsl */ `
+// How much of it is open water, to be a mirror, and how that is tilted.
+float open;
+vec2 tilt;
 {
   vec2 at = vWaterAt;
   float bed = texture2D(uBed, (at + 0.5) / uCorners).r;
@@ -52,6 +64,8 @@ const COLOUR = /* glsl */ `
   float still = depth + (wNoise(at * 2.2) - 0.5) * 0.11;
   float edge = still + ((b - 0.5) * 0.03 + lap) * (1.0 - uWinter);
   float shallow = 1.0 - smoothstep(0.18, 0.46, edge);
+  open = 1.0 - 0.7 * shallow;
+  tilt = (vec2(a, b) - 0.5) * mix(0.16, 0.05, uWinter);
   diffuseColor.rgb *= 0.9 + 0.2 * swell + (a - 0.5) * 0.08;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.15, 0.12), shallow * 0.5);
   diffuseColor.rgb += vec3(0.05, 0.085, 0.095) * glint * (1.0 - shallow);
@@ -75,8 +89,37 @@ const COLOUR = /* glsl */ `
     rim *= 1.0 - 0.3 * smoothstep(0.2, 0.26, iceEdge);
     diffuseColor.rgb = mix(diffuseColor.rgb, rim, ice * uWinter * 0.92);
     diffuseColor.a = mix(diffuseColor.a, 0.95, ice * uWinter);
+    open *= 1.0 - ice * uWinter;
   }
   diffuseColor.a *= smoothstep(0.06, 0.16, edge);
+}`;
+
+/** The sky in the water, more as it is looked across, but for where something
+ * stands before it. */
+const REFLECT = /* glsl */ `
+vec3 at = vec3(vWaterAt.x, ${WATER_SURFACE.toFixed(4)}, vWaterAt.y);
+mirrored = vec4(0.0);
+if (uMirrorShare > 0.0) {
+  vec4 place = uMirrorAt * vec4(at + 0.5 * vec3(tilt.x, 0.0, tilt.y), 1.0);
+  mirrored = texture2D(uMirror, place.xy / place.w) * uMirrorShare;
+}
+#if NUM_HEMI_LIGHTS > 0
+{
+  vec3 up = normalize(vec3(tilt.x, 1.0, tilt.y));
+  float across = 1.0 - max(dot(normalize(cameraPosition - at), up), 0.0);
+  float share = (0.1 + 0.7 * across * across * across) * open;
+  vec3 sky = mirroredSky(at, up) * hemisphereLights[0].skyColor * 0.6;
+  outgoingLight = mix(outgoingLight, sky, share * (1.0 - mirrored.a));
+}
+#endif`;
+
+/** And what stands before it, which is a graded picture already: never so
+ * much that the water's own colour is lost. */
+const REFLECT_THINGS = /* glsl */ `
+{
+  float across = 1.0 - normalize(cameraPosition - at).y;
+  mirrored *= open * mix(0.3, 0.85, smoothstep(0.1, 0.9, across));
+  gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - mirrored.a) + mirrored.rgb;
 }`;
 
 /** How far the water has turned to winter's, 0..1, shared by every view
@@ -115,6 +158,7 @@ export class Water {
       shader.uniforms['uCorners'] = {value: corners};
       shader.uniforms['uTime'] = this.#time;
       shader.uniforms['uWinter'] = waterWinter;
+      Object.assign(shader.uniforms, reflectionUniforms, skyUniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${VERTEX_PARS}`)
         .replace(
@@ -127,11 +171,15 @@ vWaterAt = (modelMatrix * vec4(transformed, 1.0)).xz;`,
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>${COLOUR}`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `${REFLECT}\n#include <opaque_fragment>`,
         );
     };
     this.material.customProgramCacheKey = () => 'landscape-water';
     // After the water's own shader is in: the fog goes over it.
-    fogged(this.material, fog);
+    fogged(this.material, fog, REFLECT_THINGS);
   }
 
   /** Take the bed's shape again, after the ground has changed. */
