@@ -59,6 +59,7 @@ import {People} from './people.ts';
 import {buildingOn, nearestPerson} from './picking.ts';
 import {RainFall} from './rainFall.ts';
 import {ReachLayer} from './reachLayer.ts';
+import {Reflection} from './reflection.ts';
 import {RenderScale} from './renderScale.ts';
 import {gradedSky} from './screenGrade.ts';
 import {yearLook} from './seasonLook.ts';
@@ -321,9 +322,10 @@ export function createMatchView(
   fog.uniforms.uScreenGrade.value = init.backdrop ? 0 : 1;
   // The plain sky is a cleared colour, which no shader grades; draw it
   // instead.
-  if (!init.backdrop) {
-    scene.add(gradedSky(scene.background as THREE.Color, fog.uniforms));
-  }
+  const plainSky = init.backdrop
+    ? null
+    : gradedSky(scene.background as THREE.Color, fog.uniforms);
+  if (plainSky) scene.add(plainSky);
   /** The sim's tick as last heard. */
   let tick = 0;
   const landscape = art.landscapeLayer(fog, world.map, world.buildings, tick);
@@ -410,6 +412,31 @@ export function createMatchView(
     marks.group,
     markers.mesh,
   );
+
+  // Reflections in the water; ?reflections=0 leaves them out, to compare.
+  const reflected =
+    new URLSearchParams(location.search).get('reflections') !== '0';
+  const reflection = new Reflection();
+  /** Whether a picture has been drawn on this context, and with it the shadow
+   * map, which the reflection takes as it was last drawn. */
+  let shadowed = false;
+  /** What the water does not mirror: itself, the sky, whose place its own
+   * colour takes, and the marks, the weather and the grass. */
+  const unmirrored = [
+    ground.water,
+    ...(plainSky ? [plainSky] : []),
+    ...(grass ? [grass.group] : []),
+    ...landscape.unmirrored,
+    overlay.group,
+    weather.group,
+    rain.group,
+    reachPaint.group,
+    workMarks.group,
+    marks.group,
+    markers.mesh,
+  ];
+  // The counts are a frame's, reflection and all, not the last pass's.
+  renderer.info.autoReset = false;
 
   const mark = (name: string): void => {
     if (!init.backdrop) startMark(name);
@@ -527,6 +554,7 @@ export function createMatchView(
   const loseContext = (event: Event): void => {
     event.preventDefault();
     contextLost = true;
+    shadowed = false;
     frames.forget();
     init.onContextLoss?.(true);
   };
@@ -844,7 +872,19 @@ export function createMatchView(
       weather.setStormInView(rain.stormInView);
       goods.end();
       markers.end();
+      renderer.info.reset();
+      if (reflected && shadowed && ground.waterInView(frustum)) {
+        reflection.draw(
+          renderer,
+          scene,
+          camera.three,
+          camera.distance,
+          fog.uniforms,
+          unmirrored,
+        );
+      } else reflection.skip();
       renderer.render(scene, camera.three);
+      shadowed = true;
       frames.drawn();
       const next = renderScale?.drawn(nowMs);
       if (next != null) {
@@ -1046,6 +1086,7 @@ export function createMatchView(
       reachPaint.dispose();
       workMarks.dispose();
       marks.dispose();
+      reflection.dispose();
       fog.dispose();
       // Whatever the layers above left, the ground and the goods among it.
       scene.traverse(thing => {

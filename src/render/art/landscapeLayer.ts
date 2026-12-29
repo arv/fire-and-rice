@@ -86,6 +86,9 @@ export class LandscapeLayer {
   readonly water: Water;
   readonly butterflies: Butterflies;
   readonly falling: FallLayer;
+  /** What the water does not mirror: small, thin or sized in the screen's
+   * pixels. */
+  readonly unmirrored: readonly THREE.Object3D[];
   /** What the year's materials read; set by `setTime`. */
   readonly season = makeSeasonUniforms();
   #map: MapSnapshot;
@@ -236,14 +239,13 @@ export class LandscapeLayer {
     this.#probe = new THREE.Mesh(sheet, this.water.material);
     this.#probe.receiveShadow = true;
     this.#probe.visible = false;
-    this.group.add(
-      this.#chunked.group,
+    this.unmirrored = [
       this.smoke.group,
       this.fire.mesh,
       this.butterflies.mesh,
       this.falling.points,
-      this.#probe,
-    );
+    ];
+    this.group.add(this.#chunked.group, ...this.unmirrored, this.#probe);
     this.#nodes = map.node.slice();
     this.#heights = map.height.slice();
     // What lies on a tile can depend on others up to two away (treeRoom).

@@ -252,9 +252,15 @@ function soften(from: Uint8Array, to: Uint8Array, size: number): void {
  * walkers' bone skinning), whose patch it runs first. It also makes the
  * material read its shadows as the match view does (shadowEdges.ts):
  * everything there that a shadow falls on comes through here. And it dims
- * the sun under the clouds (cloudShade.ts).
+ * the sun under the clouds (cloudShade.ts). `over` is GLSL laid over the
+ * graded colour, before the fog: the water's reflection, which is a graded
+ * picture already.
  */
-export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
+export function fogged<M extends THREE.Material>(
+  material: M,
+  fog: Fog,
+  over = '',
+): M {
   const before = material.onBeforeCompile.bind(material);
   const key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
@@ -316,6 +322,7 @@ ${SCREEN_GRADE_HEAD}`,
   c *= mix(vec3(1.0), vec3(0.8, 0.75, 0.7), edge * uGradeWarm);
   gl_FragColor.rgb = clamp(c, 0.0, 1.0);
 }
+${over}
 if (uFogOn > 0.5) {
   float seen = texture2D(uFogMap, vFogAt / uFogSize).r;
   float known = smoothstep(0.0, 0.5, seen);

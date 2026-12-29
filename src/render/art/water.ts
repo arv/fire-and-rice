@@ -4,12 +4,14 @@
  * its colours (fresh and salt), and reads how deep each spot is from a
  * picture of the ground's corner heights: darker and clearer in the shallows,
  * thinning to nothing at the bank under a broken line of foam, with slow
- * ripples that catch the light.
+ * ripples that catch the light and bend the reflection of what stands over
+ * them (reflection.ts).
  */
 import * as THREE from 'three';
 import type {MapSnapshot} from '../../protocol/messages.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {cornerHeight, FORD_SEEN, WATER_SURFACE} from '../heights.ts';
+import {reflectionUniforms} from '../reflection.ts';
 
 const VERTEX_PARS = /* glsl */ `
 varying vec2 vWaterAt;`;
@@ -19,7 +21,13 @@ uniform float uWinter;
 uniform sampler2D uBed;
 uniform float uCorners;
 uniform float uTime;
+uniform sampler2D uMirror;
+uniform mat4 uMirrorAt;
+uniform float uMirrorShare;
 varying vec2 vWaterAt;
+// How the ripples lean here, and how much of a mirror the water is.
+vec2 wLean;
+float wGloss;
 float wHash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -61,6 +69,8 @@ const COLOUR = /* glsl */ `
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.27, 0.25), foam * 0.7);
   diffuseColor.a = mix(diffuseColor.a, 0.66, shallow);
   diffuseColor.a = mix(diffuseColor.a, 0.85, foam);
+  wLean = vec2(a - b, a + b - 1.0) * (1.0 - 0.7 * uWinter);
+  wGloss = (1.0 - 0.5 * shallow) * (1.0 - foam);
   // Winter: dark, calm and blue-grey, with a rim of ice along the bank.
   if (uWinter > 0.001) {
     vec3 cold = vec3(0.025, 0.05, 0.07) * (0.85 + 0.3 * swell) + vec3(0.02, 0.03, 0.035) * glint;
@@ -75,8 +85,22 @@ const COLOUR = /* glsl */ `
     rim *= 1.0 - 0.3 * smoothstep(0.2, 0.26, iceEdge);
     diffuseColor.rgb = mix(diffuseColor.rgb, rim, ice * uWinter * 0.92);
     diffuseColor.a = mix(diffuseColor.a, 0.95, ice * uWinter);
+    wGloss *= 1.0 - 0.85 * ice * uWinter;
   }
   diffuseColor.a *= smoothstep(0.06, 0.16, edge);
+}`;
+
+/** What stands over the water, in it: more as it is looked across, and never
+ * so much that the water's own colour is lost. */
+const REFLECTION = /* glsl */ `
+if (uMirrorShare > 0.0) {
+  vec3 on = vec3(vWaterAt.x, ${WATER_SURFACE.toFixed(4)}, vWaterAt.y);
+  float across = 1.0 - normalize(cameraPosition - on).y;
+  on.xz += wLean * 0.06;
+  vec4 place = uMirrorAt * vec4(on, 1.0);
+  vec4 seen = texture2D(uMirror, place.xy / place.w);
+  float much = uMirrorShare * wGloss * mix(0.3, 0.85, smoothstep(0.1, 0.9, across));
+  gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - seen.a * much) + seen.rgb * much;
 }`;
 
 /** How far the water has turned to winter's, 0..1, shared by every view
@@ -115,6 +139,7 @@ export class Water {
       shader.uniforms['uCorners'] = {value: corners};
       shader.uniforms['uTime'] = this.#time;
       shader.uniforms['uWinter'] = waterWinter;
+      Object.assign(shader.uniforms, reflectionUniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${VERTEX_PARS}`)
         .replace(
@@ -131,7 +156,7 @@ vWaterAt = (modelMatrix * vec4(transformed, 1.0)).xz;`,
     };
     this.material.customProgramCacheKey = () => 'landscape-water';
     // After the water's own shader is in: the fog goes over it.
-    fogged(this.material, fog);
+    fogged(this.material, fog, REFLECTION);
   }
 
   /** Take the bed's shape again, after the ground has changed. */
