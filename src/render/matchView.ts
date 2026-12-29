@@ -64,6 +64,7 @@ import {gradedSky} from './screenGrade.ts';
 import {yearLook} from './seasonLook.ts';
 import {markOf, SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
+import {edgeSpread, sunShadowMap} from './shadowEdges.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
@@ -83,7 +84,6 @@ const FOG_MS = 200;
 const SOAK_S = 40;
 const DRY_S = 120;
 const SHADOW_MAP = 1024;
-const SHADOW_BLUR = 2.5;
 
 const DAY = {
   sky: SKY,
@@ -254,10 +254,8 @@ export function createMatchView(
   const sun = new THREE.DirectionalLight(day.sun, day.sunStrength);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+  sun.shadow.map = sunShadowMap(SHADOW_MAP, renderer.extensions);
   sun.shadow.bias = -0.0005;
-  // How wide the shadow's edge is blurred, in shadow-map texels
-  // (shadowEdges.ts takes four reads round it).
-  sun.shadow.radius = SHADOW_BLUR;
   sun.shadow.normalBias = 0.03;
   const sky = new THREE.HemisphereLight(
     day.skyLight,
@@ -318,6 +316,7 @@ export function createMatchView(
     init.backdrop,
   );
   const fog = new Fog(world.map.size, viewer, init.explored);
+  fog.uniforms.uSunDepth.value = sun.shadow.map.texture;
   fog.uniforms.uScreenGrade.value = init.backdrop ? 0 : 1;
   // The plain sky is a cleared colour, which no shader grades; draw it
   // instead.
@@ -771,6 +770,7 @@ export function createMatchView(
         camera.three,
         canvas.height,
       );
+      sun.shadow.radius = edgeSpread(sun.shadow.camera, gloom);
       fog.uniforms.uGradeWarm.value = 1 - 0.9 * winterness;
       sun.color.lerpColors(dayLight.sun, winterSun, winterness);
       // Under rain's gloom the golden sun goes grey.
