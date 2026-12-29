@@ -35,9 +35,11 @@ const ARROW_ALPHA = 0.7;
 const BLOW_BACK = 0.12;
 const BLOW_ALPHA = 0.75;
 /** Metres a second at which a weapon's end begins to streak, and at which it
- * streaks in full: a guard, a wind-up and a recovery leave none. */
-const BLOW_SLOW = 7;
-const BLOW_QUICK = 16;
+ * streaks in full: a guard, a wind-up and a recovery leave none. The quickest
+ * wind-up is the spear's, swung up at 20; the blows that swing come down at 37
+ * to 58 (soldierClips.ts). */
+const BLOW_SLOW = 22;
+const BLOW_QUICK = 36;
 /** How far down the weapon from its end the streak reaches, in metres. */
 const BLOW_DEEP = 0.6;
 

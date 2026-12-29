@@ -8,11 +8,11 @@ import {bakePoses} from '../walker/bakeBones.ts';
 import {LOOSE} from './archerClips.ts';
 import {onPath, Streaks, streaking, swingOf, weaponEnd} from './streaks.ts';
 
-const LENGTH = 1;
+const LENGTH = 3;
 /** Seconds the blow takes, in a clip of one: from half way. */
 const CUT = 0.1;
 
-/** A weapon a metre up from the hand at the origin, still for half a second,
+/** A weapon three metres up from the hand at the origin, still for half a second,
  * then swung down a quarter turn, then brought slowly back. Gripped at its lower
  * end, or `reversed`, at its upper. */
 function weapon(reversed = false) {
@@ -141,6 +141,8 @@ describe('the streak of a blow', () => {
       expect(blowAt(phase).streaks.count).toBe(0);
     }
     expect(streaking(0)).toBe(0);
+    // The spear's end as it is swung up, the quickest of the wind-ups.
+    expect(streaking(19.5)).toBe(0);
   });
 
   it('starts at the weapon as drawn and lies where it has been', () => {
