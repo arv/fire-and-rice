@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
 import {
+  CLOSE_READS,
   edgeSpread,
   SEARCH_READS,
   SHARP_READS,
@@ -20,8 +21,8 @@ describe('shadow edges', () => {
       count(chunk, 'texture( shadowMap, ') - 5,
     );
     expect(count(out, 'shadow = softSun( shadowMap, ')).toBe(1);
-    expect(count(out, 'inTheWay( at, ')).toBe(SEARCH_READS);
-    expect(count(out, 'texture( map, ')).toBe(SHARP_READS + SOFT_READS);
+    expect(count(out, 'inTheWay( at, ')).toBe(SEARCH_READS + CLOSE_READS);
+    expect(count(out, 'texture( map, ')).toBe(SHARP_READS * 2 + SOFT_READS);
   });
 
   it('leaves a shader with no shadows alone', () => {
@@ -29,13 +30,18 @@ describe('shadow edges', () => {
   });
 
   it('keeps the depths as three paints them, and compares as three does', () => {
-    const map = sunShadowMap(64);
+    const map = sunShadowMap(64, {has: () => true});
     expect(map.texture.type).toBe(THREE.HalfFloatType);
     expect(map.depthTexture?.compareFunction).toBe(THREE.LessEqualCompare);
     // Any other packing of the depth would not fit in one channel.
     expect(new THREE.MeshDepthMaterial().depthPacking).toBe(
       THREE.BasicDepthPacking,
     );
+  });
+
+  it('draws the depths into bytes where half floats cannot be drawn to', () => {
+    const map = sunShadowMap(64, {has: () => false});
+    expect(map.texture.type).toBe(THREE.UnsignedByteType);
   });
 
   it('is as wide on the ground however far off the camera is', () => {

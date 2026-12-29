@@ -33,6 +33,8 @@ const WIDEST = 6;
 /** How many reads look for what is in the way, and how many of the map follow
  * for a sharp edge and for a soft one. */
 export const SEARCH_READS = 5;
+/** Looks close by, where that found nothing and yet there is shade. */
+export const CLOSE_READS = 8;
 export const SHARP_READS = 4;
 export const SOFT_READS = 16;
 
@@ -54,9 +56,11 @@ function disc(count: number): [number, number][] {
 const vec2 = (at: readonly number[]): string =>
   `vec2( ${at.map(v => v.toFixed(4)).join(', ')} )`;
 
-const SEARCH = disc(SEARCH_READS)
-  .map(at => `inTheWay( at, ${vec2(at)} * widest )`)
-  .join(' +\n    ');
+/** The sum of `count` looks for what is in the way, over a disc. */
+const search = (count: number, radius: string): string =>
+  disc(count)
+    .map(at => `inTheWay( at, ${vec2(at)} * ${radius} )`)
+    .join(' +\n    ');
 
 /** The mean of `count` reads of the shadow map over a disc. A read is held
  * nearer the sun the further out it stands, by half of what a thing at the
@@ -82,9 +86,19 @@ vec2 inTheWay( vec3 at, vec2 beside ) {
 float softSun( sampler2DShadow map, vec3 at, float texel, float width ) {
   float sharpest = ${SHARPEST.toFixed(2)} * texel;
   float widest = ${WIDEST.toFixed(2)} * texel;
-  vec2 found = ${SEARCH};
-  float gap = found.x / max( found.y, 1.0 );
-  float radius = clamp( gap * width, sharpest, widest );
+  vec2 found = ${search(SEARCH_READS, 'widest')};
+  float gap = 0.0;
+  float radius = sharpest;
+  if ( found.y == 0.0 ) {
+    float sharp = ${mean(SHARP_READS)};
+    if ( sharp == 1.0 ) return sharp;
+    // In the shadow of something thin, a pole, that the search went by on
+    // either side: look again, close by.
+    found = ${search(CLOSE_READS, '( sharpest + texel )')};
+    if ( found.y == 0.0 ) return sharp;
+  }
+  gap = found.x / found.y;
+  radius = clamp( gap * width, sharpest, widest );
   if ( radius <= sharpest ) return ${mean(SHARP_READS)};
   return ${mean(SOFT_READS)};
 }
@@ -115,9 +129,16 @@ export function softShadows(source: string): string {
  * with. three's own keeps them only in a texture that answers "nearer or not".
  * It paints them into the colours too, though, as one less the depth and 1
  * where there is nothing (`MeshDepthMaterial`, its packing left as it comes):
- * here that is a half float, fine enough to measure by.
+ * here that is a half float, fine enough to measure by. A chip that cannot
+ * draw into one gets a byte, whose edges widen in steps.
  */
-export function sunShadowMap(side: number): THREE.WebGLRenderTarget {
+export function sunShadowMap(
+  side: number,
+  extensions: Pick<THREE.WebGLExtensions, 'has'>,
+): THREE.WebGLRenderTarget {
+  const halfFloats =
+    extensions.has('EXT_color_buffer_float') ||
+    extensions.has('EXT_color_buffer_half_float');
   const depthTexture = new THREE.DepthTexture(
     side,
     side,
@@ -127,7 +148,7 @@ export function sunShadowMap(side: number): THREE.WebGLRenderTarget {
   depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter;
   return new THREE.WebGLRenderTarget(side, side, {
     format: THREE.RedFormat,
-    type: THREE.HalfFloatType,
+    type: halfFloats ? THREE.HalfFloatType : THREE.UnsignedByteType,
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
     depthTexture,
