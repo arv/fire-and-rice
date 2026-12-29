@@ -428,6 +428,7 @@ export function createMatchView(
   const prepare = async (): Promise<void> => {
     mark('view-art-in');
     let done = 0;
+    void loadDome();
     // The three layers' shaders compile together, so that the driver works on
     // them side by side (KHR_parallel_shader_compile).
     const compiled = async (
@@ -444,8 +445,9 @@ export function createMatchView(
       compileAsync(renderer, wildArt.group, camera.three, scene),
       compiled(landscape.group, 'compile-landscape'),
       art.ready,
-      loadDome(),
-      init.backdrop && loadStrip(),
+      // The menu's village has time to wait for its sky, and may be drawn only
+      // once. A match does not wait: the water mirrors an even sky until then.
+      init.backdrop && Promise.all([loadDome(), loadStrip()]),
     ]);
     drawable = true;
     mark('art-on');
