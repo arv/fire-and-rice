@@ -5,6 +5,7 @@ import {
   collapseStyle,
   demolishedAt,
   showsCollapse,
+  showsFinish,
   type CollapsePose,
 } from './collapse.ts';
 
@@ -61,6 +62,28 @@ describe('whether a collapse is drawn', () => {
   });
   it('is not for a field, which is dug into the ground already', () => {
     expect(showsCollapse({...base, field: true})).toBe(false);
+  });
+});
+
+describe('which finished buildings shake out their dust', () => {
+  const base = {
+    site: true,
+    build01: 0.98,
+    built: true,
+    field: false,
+    seen: true,
+  };
+  it('is one whose last work is done in view', () => {
+    expect(showsFinish(base)).toBe(true);
+  });
+  it('is not one remembered as a site and finished out of sight', () => {
+    expect(showsFinish({...base, build01: 0.2})).toBe(false);
+    expect(showsFinish({...base, seen: false})).toBe(false);
+  });
+  it('is not one that is still a site, or stood already, or a field', () => {
+    expect(showsFinish({...base, built: false})).toBe(false);
+    expect(showsFinish({...base, site: false})).toBe(false);
+    expect(showsFinish({...base, field: true})).toBe(false);
   });
 });
 

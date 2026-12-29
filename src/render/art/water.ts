@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import type {MapSnapshot} from '../../protocol/messages.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {cornerHeight, FORD_SEEN, WATER_SURFACE} from '../heights.ts';
+import {SKY_MIRROR, skyUniforms} from '../sky/sky.ts';
 
 const VERTEX_PARS = /* glsl */ `
 varying vec2 vWaterAt;`;
@@ -20,6 +21,7 @@ uniform sampler2D uBed;
 uniform float uCorners;
 uniform float uTime;
 varying vec2 vWaterAt;
+${SKY_MIRROR}
 float wHash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -34,6 +36,9 @@ float wNoise(vec2 p) {
 }`;
 
 const COLOUR = /* glsl */ `
+// How much of it is open water, to mirror the sky, and how that is tilted.
+float open;
+vec2 tilt;
 {
   vec2 at = vWaterAt;
   float bed = texture2D(uBed, (at + 0.5) / uCorners).r;
@@ -52,6 +57,8 @@ const COLOUR = /* glsl */ `
   float still = depth + (wNoise(at * 2.2) - 0.5) * 0.11;
   float edge = still + ((b - 0.5) * 0.03 + lap) * (1.0 - uWinter);
   float shallow = 1.0 - smoothstep(0.18, 0.46, edge);
+  open = 1.0 - 0.7 * shallow;
+  tilt = (vec2(a, b) - 0.5) * mix(0.16, 0.05, uWinter);
   diffuseColor.rgb *= 0.9 + 0.2 * swell + (a - 0.5) * 0.08;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.15, 0.12), shallow * 0.5);
   diffuseColor.rgb += vec3(0.05, 0.085, 0.095) * glint * (1.0 - shallow);
@@ -75,9 +82,23 @@ const COLOUR = /* glsl */ `
     rim *= 1.0 - 0.3 * smoothstep(0.2, 0.26, iceEdge);
     diffuseColor.rgb = mix(diffuseColor.rgb, rim, ice * uWinter * 0.92);
     diffuseColor.a = mix(diffuseColor.a, 0.95, ice * uWinter);
+    open *= 1.0 - ice * uWinter;
   }
   diffuseColor.a *= smoothstep(0.06, 0.16, edge);
 }`;
+
+/** The sky in the water, more as it is looked across. */
+const REFLECT = /* glsl */ `
+#if NUM_HEMI_LIGHTS > 0
+{
+  vec3 at = vec3(vWaterAt.x, ${WATER_SURFACE.toFixed(4)}, vWaterAt.y);
+  vec3 up = normalize(vec3(tilt.x, 1.0, tilt.y));
+  float across = 1.0 - max(dot(normalize(cameraPosition - at), up), 0.0);
+  float share = (0.1 + 0.7 * across * across * across) * open;
+  vec3 sky = mirroredSky(at, up) * hemisphereLights[0].skyColor * 0.6;
+  outgoingLight = mix(outgoingLight, sky, share);
+}
+#endif`;
 
 /** How far the water has turned to winter's, 0..1, shared by every view
  * (matchView.ts sets it with the light). */
@@ -115,6 +136,7 @@ export class Water {
       shader.uniforms['uCorners'] = {value: corners};
       shader.uniforms['uTime'] = this.#time;
       shader.uniforms['uWinter'] = waterWinter;
+      Object.assign(shader.uniforms, skyUniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${VERTEX_PARS}`)
         .replace(
@@ -127,6 +149,10 @@ vWaterAt = (modelMatrix * vec4(transformed, 1.0)).xz;`,
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>${COLOUR}`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `${REFLECT}\n#include <opaque_fragment>`,
         );
     };
     this.material.customProgramCacheKey = () => 'landscape-water';

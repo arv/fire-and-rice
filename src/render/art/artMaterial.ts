@@ -5,6 +5,9 @@
  * little, as the pack's leaves do. Its relief, the pack's normal maps, is the
  * same layer of a second array. Geometry comes from bake.ts.
  *
+ * To Lambert's light it adds the sun's gleam on what is smooth, by the
+ * roughness the atlas keeps in the alpha of its solid layers (roughness.ts).
+ *
  * It depends on three's shader chunk names (checked with 0.185.1).
  */
 import * as THREE from 'three';
@@ -49,7 +52,9 @@ varying vec2 vArtUv;
 varying vec3 vArt;
 varying float vSeat;
 // How much of the relief shows: what lies on a surface fills it.
-float artRelief = 1.0;`;
+float artRelief = 1.0;
+/** 1 is dull: what draws over the art (snow) sets it back to that. */
+float artRough = 1.0;`;
 
 /** The instance's colour is the owner's, and only where the vertex says. */
 const COLOR_VERTEX = /* glsl */ `
@@ -74,7 +79,41 @@ vec2 artUv = vArtUv;
 // What it is, without the step a part that snow does not lie on adds.
 float artKind = vArt.z - ${BARE_STEP}.0 * step( ${BARE_STEP - 0.5}, vArt.z );
 if ( artKind > 1.5 && artKind < 2.5 ) artUv += vec2( mod( vSeat, 2.0 ) * 0.5, floor( vSeat * 0.5 ) * 0.5 );
-vec4 artTexel = texture( uArt, vec3( artUv, floor( vArt.x + 0.5 ) ) );`;
+vec4 artTexel = texture( uArt, vec3( artUv, floor( vArt.x + 0.5 ) ) );
+// Only leaves (1) and crests (2) have holes: the rest keeps its roughness
+// where they keep their cover.
+if ( artKind < 0.5 || artKind > 2.5 ) {
+  artRough = artTexel.a;
+  artTexel.a = 1.0;
+}`;
+
+/** The share of the light that a smooth surface which is no metal throws
+ * straight back. */
+const GLOSS = 0.04;
+
+/**
+ * Lambert's light and, on what is not dull, the gleam: GGX with the
+ * visibility and Fresnel terms folded into one division (Zioma, "Optimizing
+ * PBR for Mobile", SIGGRAPH 2015). three's standard material would do it too,
+ * and pay on every pixel for reflections of surroundings the game has none of.
+ */
+const GLEAM = /* glsl */ `
+#include <lights_lambert_pars_fragment>
+void RE_Direct_Art( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
+  RE_Direct_Lambert( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  if ( artRough > 0.99 ) return;
+  vec3 halfway = normalize( directLight.direction + geometryViewDir );
+  float nl = saturate( dot( geometryNormal, directLight.direction ) );
+  float nh = saturate( dot( geometryNormal, halfway ) );
+  float lh = saturate( dot( directLight.direction, halfway ) );
+  float a = artRough * artRough;
+  float a2 = a * a;
+  float d = nh * nh * ( a2 - 1.0 ) + 1.0;
+  float gleam = a2 / ( d * d * max( 0.1, lh * lh ) * ( a * 4.0 + 2.0 ) );
+  reflectedLight.directSpecular += directLight.color * ( nl * gleam * ${GLOSS.toFixed(2)} * RECIPROCAL_PI );
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Art`;
 
 /**
  * The relief leans the normal the light falls on. No vertex carries a
@@ -214,6 +253,11 @@ diffuseColor *= artTexel;`,
       .replace(
         '#include <emissivemap_fragment>',
         `totalEmissiveRadiance += artTexel.rgb * vec3( ${LEAF_GLOW.r.toFixed(4)} ) * ( artKind < 1.5 ? artKind : 0.0 );`,
+      )
+      .replace('#include <lights_lambert_pars_fragment>', GLEAM)
+      .replace(
+        '#include <opaque_fragment>',
+        'outgoingLight += reflectedLight.directSpecular;\n#include <opaque_fragment>',
       );
   };
   material.customProgramCacheKey = () => `${key()}|art:${lit}:${fit}`;
@@ -246,9 +290,7 @@ export function artDepthMaterial(
   atlas: ArtAtlas,
   fit = false,
 ): THREE.MeshDepthMaterial {
-  const material = new THREE.MeshDepthMaterial({
-    depthPacking: THREE.RGBADepthPacking,
-  });
+  const material = new THREE.MeshDepthMaterial();
   patchArt(material, atlas, false, fit);
   return material;
 }

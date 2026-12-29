@@ -10,6 +10,8 @@ import {footprintOf} from '../sim/footprint.ts';
 import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
+import {AmbientOcclusion} from './ambientOcclusion.ts';
+import {Effects} from './art/effects.ts';
 import type {GameArt} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import {roofSnow, SNOW_WHITE, snowTint} from './art/seasonShader.ts';
@@ -40,6 +42,7 @@ import {
   SKY,
   SKY_LIGHT,
   SKY_STRENGTH,
+  SUN_FROM,
   SUN_HEIGHT,
   SUN_LIGHT,
   SUN_STRENGTH,
@@ -64,6 +67,8 @@ import {gradedSky} from './screenGrade.ts';
 import {yearLook} from './seasonLook.ts';
 import {markOf, SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
+import {edgeSpread, sunShadowMap} from './shadowEdges.ts';
+import {eveningSky, loadDome, loadStrip, skyUniforms} from './sky/sky.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
@@ -83,7 +88,6 @@ const FOG_MS = 200;
 const SOAK_S = 40;
 const DRY_S = 120;
 const SHADOW_MAP = 1024;
-const SHADOW_BLUR = 2.5;
 
 const DAY = {
   sky: SKY,
@@ -254,10 +258,8 @@ export function createMatchView(
   const sun = new THREE.DirectionalLight(day.sun, day.sunStrength);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+  sun.shadow.map = sunShadowMap(SHADOW_MAP, renderer.extensions);
   sun.shadow.bias = -0.0005;
-  // How wide the shadow's edge is blurred, in shadow-map texels
-  // (shadowEdges.ts takes four reads round it).
-  sun.shadow.radius = SHADOW_BLUR;
   sun.shadow.normalBias = 0.03;
   const sky = new THREE.HemisphereLight(
     day.skyLight,
@@ -318,12 +320,15 @@ export function createMatchView(
     init.backdrop,
   );
   const fog = new Fog(world.map.size, viewer, init.explored);
+  fog.uniforms.uSunDepth.value = sun.shadow.map.texture;
   fog.uniforms.uScreenGrade.value = init.backdrop ? 0 : 1;
   // The plain sky is a cleared colour, which no shader grades; draw it
   // instead.
-  if (!init.backdrop) {
-    scene.add(gradedSky(scene.background as THREE.Color, fog.uniforms));
-  }
+  scene.add(
+    init.backdrop
+      ? eveningSky(daySky, new THREE.Color(EVENING.skyColour))
+      : gradedSky(scene.background as THREE.Color, fog.uniforms),
+  );
   /** The sim's tick as last heard. */
   let tick = 0;
   const landscape = art.landscapeLayer(fog, world.map, world.buildings, tick);
@@ -346,10 +351,12 @@ export function createMatchView(
         );
   const goods = new GoodsLayer(art.goods(fog));
   const buildingArt = art.buildingLayer(fog);
+  const effects = new Effects(fog, landscape.smoke.puff);
   const buildings = new Buildings(world.map, fog, viewer, buildingArt, {
     piles: good => goods.pile(good),
     smoke: landscape.smoke,
     fire: landscape.fire,
+    effects,
   });
   const heaps = new Heaps(world.map, fog, viewer, good => goods.pile(good));
   const peopleArt = art.peopleLayer(fog);
@@ -371,6 +378,7 @@ export function createMatchView(
     x: i => units.latest.xs[i]!,
     z: i => units.latest.ys[i]!,
   };
+  people.useEffects(effects);
   people.useFields(buildings.fields);
   people.useBridges(() => fords.bridges);
   people.usePosts(buildings.posts);
@@ -401,6 +409,7 @@ export function createMatchView(
     buildings.group,
     goods.group,
     people.group,
+    effects.group,
     wildArt.group,
     overlay.group,
     weather.group,
@@ -410,6 +419,28 @@ export function createMatchView(
     marks.group,
     markers.mesh,
   );
+
+  const asked = new URLSearchParams(location.search);
+  const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  // Not on a phone or a tablet: it draws the solid things twice, and there no
+  // render scale makes up for a frame that comes late. ?ao=0 leaves it out,
+  // to compare.
+  const occlusion =
+    touch || asked.get('ao') === '0' || !AmbientOcclusion.supported(renderer)
+      ? null
+      : new AmbientOcclusion(
+          renderer,
+          fog.uniforms,
+          [
+            ground.group,
+            landscape.group,
+            buildings.group,
+            goods.group,
+            people.group,
+            wildArt.group,
+          ],
+          landscape.airy,
+        );
 
   const mark = (name: string): void => {
     if (!init.backdrop) startMark(name);
@@ -424,6 +455,7 @@ export function createMatchView(
   const prepare = async (): Promise<void> => {
     mark('view-art-in');
     let done = 0;
+    void loadDome();
     // The three layers' shaders compile together, so that the driver works on
     // them side by side (KHR_parallel_shader_compile).
     const compiled = async (
@@ -440,6 +472,9 @@ export function createMatchView(
       compileAsync(renderer, wildArt.group, camera.three, scene),
       compiled(landscape.group, 'compile-landscape'),
       art.ready,
+      // The menu's village has time to wait for its sky, and may be drawn only
+      // once. A match does not wait: the water mirrors an even sky until then.
+      init.backdrop && Promise.all([loadDome(), loadStrip()]),
     ]);
     drawable = true;
     mark('art-on');
@@ -460,6 +495,7 @@ export function createMatchView(
         buildings,
         people,
         goods,
+        effects,
         wildlife,
         wildArt,
         walkers,
@@ -475,9 +511,7 @@ export function createMatchView(
   // menu's backdrop, nor on a screen that is capped to thirty on purpose,
   // nor where the address says (?renderscale=off) for measuring.
   const renderScale =
-    init.backdrop ||
-    window.matchMedia?.('(pointer: coarse)').matches ||
-    new URLSearchParams(location.search).get('renderscale') === 'off'
+    init.backdrop || touch || asked.get('renderscale') === 'off'
       ? null
       : new RenderScale(fullRatio);
   let last = performance.now();
@@ -506,7 +540,9 @@ export function createMatchView(
     // three sizes the buffer on setting the ratio, too.
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    renderer.getDrawingBufferSize(fog.uniforms.uViewPixels.value);
+    const pixels = fog.uniforms.uViewPixels.value;
+    renderer.getDrawingBufferSize(pixels);
+    occlusion?.setSize(pixels);
   };
   const resize = (): void => {
     sizeVersion++;
@@ -622,7 +658,11 @@ export function createMatchView(
     const x = camera.target.x + Math.sin(camera.heading) * ahead;
     const z = camera.target.z - Math.cos(camera.heading) * ahead;
     sun.target.position.set(x, 0, z);
-    sun.position.set(x - reach * 0.8, reach * day.sunHeight, z + reach * 0.55);
+    sun.position.set(
+      x + reach * SUN_FROM.x,
+      reach * day.sunHeight,
+      z + reach * SUN_FROM.z,
+    );
     const s = sun.shadow.camera;
     if (s.right !== reach) {
       s.left = s.bottom = -reach;
@@ -771,6 +811,7 @@ export function createMatchView(
         camera.three,
         canvas.height,
       );
+      sun.shadow.radius = edgeSpread(sun.shadow.camera, gloom);
       fog.uniforms.uGradeWarm.value = 1 - 0.9 * winterness;
       sun.color.lerpColors(dayLight.sun, winterSun, winterness);
       // Under rain's gloom the golden sun goes grey.
@@ -807,6 +848,7 @@ export function createMatchView(
       haze.near *= 1 - 0.35 * winterness;
       haze.far *= 1 - 0.3 * winterness;
       waterWinter.value = winterness;
+      skyUniforms.uOvercast.value = gloom;
 
       if (nowMs - fogAt >= FOG_MS) {
         units.poll(nowMs);
@@ -820,11 +862,14 @@ export function createMatchView(
         dt / SOAK_S,
       );
       ground.step(dt);
-      people.prints.setWeather({
+      const underfoot = {
         snow: ground.snow.value,
         snowfall,
         wet: ground.wet.value,
-      });
+      };
+      people.prints.setWeather(underfoot);
+      effects.setWeather(underfoot);
+      effects.time(gameMs);
       goods.begin();
       markers.begin(badgePixels(camera.distance), gameMs);
       people.heading = buildings.heading = camera.heading;
@@ -844,7 +889,8 @@ export function createMatchView(
       weather.setStormInView(rain.stormInView);
       goods.end();
       markers.end();
-      renderer.render(scene, camera.three);
+      if (occlusion) occlusion.render(scene, camera.three);
+      else renderer.render(scene, camera.three);
       frames.drawn();
       const next = renderScale?.drawn(nowMs);
       if (next != null) {
@@ -1033,6 +1079,7 @@ export function createMatchView(
       frames.dispose();
       buildings.dispose();
       people.dispose();
+      effects.dispose();
       wildArt.dispose();
       // The art's materials are given back untaught, for whoever has them
       // next.
@@ -1062,6 +1109,7 @@ export function createMatchView(
       for (const texture of textures) texture.dispose();
       // Likewise the art kit's shapes, shared by every match of the page.
       for (const geometry of geometries) geometry.dispose();
+      occlusion?.dispose();
       sun.shadow.dispose();
       if (handedOn) return;
       renderer.dispose();

@@ -62,6 +62,11 @@ export function stride(rig: Rig): void {
   rig.shift(0, -0.06, 0);
 }
 
+/** The moment of a builder's stroke that his hammer lands, and where: in
+ * metres from between his feet, to the left, up and ahead. */
+export const HAMMER_LANDS = 0.8;
+export const HAMMER_SPOT = [-0.06, 0.5, 0.56] as const;
+
 /**
  * Hammering with one hand: raised out beside the ear, clear of the face, and
  * brought down so that the head lands on the work. A smith holds his on the
@@ -69,13 +74,13 @@ export function stride(rig: Rig): void {
  */
 function hammering(rig: Rig, t: number, {tool, swing}: Mover): void {
   // Raised slowly, down fast, and a moment's rest on the blow.
-  const up = t < 0.62 ? ramp(t, 0.12, 0.62) : 1 - ramp(t, 0.62, 0.8);
+  const up = t < 0.62 ? ramp(t, 0.12, 0.62) : 1 - ramp(t, 0.62, HAMMER_LANDS);
   const hand = rig.where('hand_l');
   const turned = rig.quaternion('hand_l');
   stance(rig, {hips: [0, -0.1, 0], l: [0.04, 0.16], r: [-0.04, -0.12]});
   bendOver(rig, 28 - 14 * up, 6);
   rig.turn('spine_02', 'y', -14 * up);
-  let work = vec(-0.06, 0.5, 0.56);
+  let work = vec(...HAMMER_SPOT);
   if (!swing.l) {
     // What the left hand holds stays still over the anvil, as the design
     // has it, only lower.
