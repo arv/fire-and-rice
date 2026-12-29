@@ -70,7 +70,9 @@ vec3 sunShafts(vec3 at) {
   vec2 foot = sunFoot(at);
   vec2 along = sunFoot(at + ray) - foot;
   float cloud = cloudThick(foot + along * 0.4);
-  // Gone where the ground is in the cloud's shade: a shaft lands in the sun.
+  // Gone under a cloud, as judged at one point of the line, a little below its
+  // middle: the rest of it may still cross the shade. Judging each step
+  // would take two more reads a step.
   float edge = smoothstep(0.46, 0.56, cloud) * (1.0 - cloudCover(cloud));
   if (strength * edge <= 0.0) return vec3(0.0);
   // Each pixel starts a little further on. The breaks are narrower than a step
