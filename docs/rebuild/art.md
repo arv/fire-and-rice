@@ -672,6 +672,16 @@ side); the ground's three paintings, a one-off, are painted by a worker each,
 asked for as the page starts (`src/render/groundBytes.ts`), instead of on the
 page's thread.
 
+**The sky** is a photographed one, CC0 from Poly Haven, baked into two small
+pictures by `tools/art/sky.ts` (`src/render/sky/`, 38 KB). No match looks up
+at it: its camera stops short of the horizon, and the black that a low one
+sees far off is unexplored ground. The menu's village stands before one
+picture, and rivers and paddies mirror the other. Both hold only how the sky
+differs from its own mean, so the scene's sky light still gives the colour,
+and winter and rain need no picture of their own. The bake turns the sky so
+that its sun stands where the scene's does (`SUN_FROM`, palette.ts): bake it
+again if that changes.
+
 **The menu gets the match ready** (`src/app/warmStart.ts`, 2026-12-02). Shader
 programs belong to the WebGL context that compiled them, so the menu draws a
 rehearsal: a 32-tile world of its own, made by a worker of its own, in a view

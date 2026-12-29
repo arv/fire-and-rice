@@ -20,6 +20,9 @@ License above and keeps its own terms:
     seals use — SIL Open Font License 1.1; see public/fonts/OFL-YujiBoku.txt
   - Shippori Mincho B1 (The Shippori Mincho Project Authors) — SIL Open
     Font License 1.1; see public/fonts/OFL-ShipporiMinchoB1.txt
+  - src/render/sky/*.webp: baked from Kloppenheim 06 (Pure Sky) by Greg Zaal
+    and Jarod Guest, Poly Haven (https://polyhaven.com/a/kloppenheim_06_puresky)
+    — CC0
 
   The art is not in this repository: synty/ is a private one of its own
   (synty.lock.json).
