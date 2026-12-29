@@ -184,7 +184,14 @@ if (painted) {
   const material = leafMaterial(woods.sheet);
   for (const [i, geometry] of woods.trees.entries()) {
     const tree = new THREE.Mesh(geometry, material);
-    tree.castShadow = tree.receiveShadow = true;
+    // As the game has them: a plainer shape throws the shadow, and the tree
+    // takes none (art/chunked.ts).
+    const caster = new THREE.Mesh(
+      geometry.userData['shadow'] as THREE.BufferGeometry,
+      new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false}),
+    );
+    caster.castShadow = true;
+    tree.add(caster);
     tree.scale.setScalar(7);
     const at = new THREE.Vector3(
       ((i % columns) - (columns - 1) / 2) * gap,
