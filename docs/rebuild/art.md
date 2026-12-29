@@ -583,6 +583,11 @@ from `tools/art`.
   a third of a second) as the blow lands, 0.15 s after the sim strikes. A
   shot leaves a flash and a cloud where it was fired. The dead fall a little
   turned from one another.
+- **Streaks** (`art/streaks.ts`) follow what is too quick for the eye: an
+  arrow, and the end of a soldier's weapon as it comes down. There is no blur
+  over the picture. Each is a ribbon worked out afresh from the shot's moment
+  or the baked clip, so it keeps no history, and all are one draw call. A
+  thrust leaves none: a spear driven out goes along its own shaft.
 - **Villagers are dressed by code** (Erik, 2026-12-03: "more Battle
   Realms/Northgard"). `tools/art/lib/dress.ts` takes the pack's thin body in
   one set of clothes and gives it a sturdier build on the same skeleton,
