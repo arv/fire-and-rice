@@ -1,25 +1,50 @@
 /**
- * The dust of a building coming down: a ring of soft puffs that burst out
- * from the foot of its walls, rise a little, swell and thin into the air,
- * leaving bare ground. A fight's end is smokier than a demolition's: darker,
- * more of it, and it climbs higher before it goes.
+ * Dust: soft puffs that burst out, rise a little, swell and thin into the
+ * air. One at a time (`puff`) for what hammers and hooves raise (effects.ts),
+ * or as a ring of them round the foot of a building's walls (`burst`) as it
+ * comes down or is finished. A fight's end is smokier than a demolition's:
+ * darker, more of it, and it climbs higher before it goes.
  *
  * The puffs are the smoke's (art/smoke.ts), painted and lit the same way, and
- * like the smoke they cost the processor nothing a frame. A burst writes its
- * puffs once into a ring of instance slots (where each starts, which way it
- * drifts, how long it lives); the vertex shader works out where every puff is
- * from the game's clock. A slot whose puff is over is parked off screen. One
- * draw call for all the dust there is, and the ring is a fixed size: a
- * hundred buildings falling at once overwrite the oldest puffs, never grow
- * it.
+ * like the smoke they cost the processor nothing a frame: each is written
+ * once (slotRing.ts), and the vertex shader works out where it is from the
+ * game's clock. One draw call for all the dust there is.
  */
 import * as THREE from 'three';
 import {hash2} from '../../shared/math.ts';
 import type {CollapseStyle} from '../collapse.ts';
 import {fogged, type Fog} from '../fog.ts';
+import {SlotRing} from './slotRing.ts';
 
 /** Puffs the ring holds. */
-export const DUST_PUFFS = 1536;
+const DUST_PUFFS = 4096;
+
+/** How a building's cloud goes up: as it comes down, or as the last plank is
+ * in and the dust of the work is shaken out. */
+export type BurstStyle = CollapseStyle | 'finished';
+
+/** One puff, in tiles and seconds. */
+export interface Puff {
+  x: number;
+  y: number;
+  z: number;
+  /** How far it is blown along the ground, and how high it rises. */
+  outX: number;
+  outZ: number;
+  rise: number;
+  /** How long until it starts, and how long it then lives. */
+  wait?: number;
+  life: number;
+  /** Its radius as it starts, and how much that grows. */
+  size: number;
+  swell: number;
+  /** How thick, 0..1. */
+  thick: number;
+  /** Which way it is turned and which of the painted puffs it is, 0..1. */
+  seed: number;
+  /** Its colour, linear. */
+  tone: readonly [number, number, number];
+}
 
 interface Manner {
   /** Puffs a tile of the building's side, and the least. */
@@ -41,7 +66,7 @@ interface Manner {
   stray: number;
 }
 
-const MANNERS: Readonly<Record<CollapseStyle, Manner>> = {
+const MANNERS: Readonly<Record<BurstStyle, Manner>> = {
   // Plaster and earth, shaken out of the walls.
   orderly: {
     perSide: 4,
@@ -55,6 +80,20 @@ const MANNERS: Readonly<Record<CollapseStyle, Manner>> = {
     thick: 0.9,
     tone: [0.62, 0.54, 0.41],
     stray: 0.08,
+  },
+  // Sawdust and plaster: pale, low and soon gone.
+  finished: {
+    perSide: 4,
+    least: 8,
+    wait: 0,
+    spread: 0.25,
+    life: 0.9,
+    more: 0.5,
+    rise: 0.15,
+    rises: 0.2,
+    thick: 0.6,
+    tone: [0.68, 0.58, 0.42],
+    stray: 0.06,
   },
   // Timber, thatch and ash: darker, and more of it, and quicker.
   rough: {
@@ -169,36 +208,20 @@ function octagon(): THREE.InstancedBufferGeometry {
 }
 
 export class Dust {
-  readonly group = new THREE.Group();
-  #geometry = octagon();
-  #material: THREE.ShaderMaterial;
-  #u: {
-    uTime: {value: number};
-    uPuff: {value: THREE.Texture};
-  };
-  #origin = new Float32Array(DUST_PUFFS * 4);
-  #drift = new Float32Array(DUST_PUFFS * 4);
-  #shape = new Float32Array(DUST_PUFFS * 4);
-  #tone = new Float32Array(DUST_PUFFS * 4);
-  #attributes: THREE.InstancedBufferAttribute[];
-  /** The next slot to write, and how many have ever been. */
-  #next = 0;
-  #used = 0;
-  #seconds = 0;
+  readonly mesh: THREE.Mesh;
+  #ring: SlotRing;
+  #uTime = {value: 0};
 
   /** `puff` is the smoke's painted puffs, which stay the smoke's. */
   constructor(fog: Fog, puff: THREE.Texture) {
-    this.#u = {uTime: {value: 0}, uPuff: {value: puff}};
-    const names = ['aOrigin', 'aDrift', 'aShape', 'aTone'];
-    this.#attributes = [this.#origin, this.#drift, this.#shape, this.#tone].map(
-      (data, i) => {
-        const attribute = new THREE.InstancedBufferAttribute(data, 4);
-        attribute.setUsage(THREE.DynamicDrawUsage);
-        this.#geometry.setAttribute(names[i]!, attribute);
-        return attribute;
-      },
-    );
-    this.#material = fogged(
+    const geometry = octagon();
+    this.#ring = new SlotRing(geometry, DUST_PUFFS, [
+      'aOrigin',
+      'aDrift',
+      'aShape',
+      'aTone',
+    ]);
+    const material = fogged(
       new THREE.ShaderMaterial({
         uniforms: THREE.UniformsUtils.merge([
           THREE.UniformsLib.lights,
@@ -214,24 +237,32 @@ export class Dust {
       fog,
     );
     // The merged uniforms are copies: these are shared.
-    Object.assign(this.#material.uniforms, this.#u);
-    // Always in the scene, with nothing to draw until a burst, so that its
-    // shader is compiled with the rest and the first collapse does not stall.
-    const mesh = new THREE.Mesh(this.#geometry, this.#material);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 2;
-    this.group.add(mesh);
+    Object.assign(material.uniforms, {
+      uTime: this.#uTime,
+      uPuff: {value: puff},
+    });
+    // Always in the scene, with nothing to draw until there is dust, so that
+    // its shader is compiled with the rest and the first puff does not stall.
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
   }
 
   /** The game's clock, for this frame's puffs. */
-  time(nowMs: number): void {
-    this.#seconds = nowMs / 1000;
-    this.#u.uTime.value = this.#seconds;
+  time(seconds: number): void {
+    this.#uTime.value = seconds;
+    this.#ring.time(seconds);
   }
 
-  /** How many slots have held a puff: what is sent to be drawn. */
-  get slots(): number {
-    return this.#used;
+  puff(p: Puff): void {
+    const born = this.#uTime.value + (p.wait ?? 0);
+    this.#ring.add(
+      born + p.life,
+      [p.x, p.y, p.z, born],
+      [p.outX, p.outZ, p.rise, p.life],
+      [p.size, p.swell, p.thick, p.seed],
+      [...p.tone, 0],
+    );
   }
 
   /**
@@ -243,45 +274,39 @@ export class Dust {
     y: number,
     z: number,
     side: number,
-    style: CollapseStyle,
+    style: BurstStyle,
     seed: number,
   ): void {
     const m = MANNERS[style];
     const n = Math.max(m.least, Math.round(m.perSide * side + 6));
-    const size = 0.8 + 0.3 * side;
+    const scale = 0.8 + 0.3 * side;
     for (let i = 0; i < n; i++) {
       const r = (k: number): number => hash2(seed * 131 + i, k);
       const angle = (i / n) * Math.PI * 2 + (r(1) - 0.5) * 1.1;
       const ring = side * (0.34 + 0.18 * r(2));
-      const born = (0.11 + 0.06 * r(3)) * size;
-      const slot = this.#next;
-      this.#next = (this.#next + 1) % DUST_PUFFS;
-      this.#used = Math.min(DUST_PUFFS, this.#used + 1);
-      const o = slot * 4;
-      this.#origin[o] = x + Math.cos(angle) * ring;
-      this.#origin[o + 1] = y + born * 0.5;
-      this.#origin[o + 2] = z + Math.sin(angle) * ring;
-      this.#origin[o + 3] = this.#seconds + m.wait + m.spread * r(4);
+      const size = (0.11 + 0.06 * r(3)) * scale;
       const out = side * (0.14 + 0.3 * r(5));
-      this.#drift[o] = Math.cos(angle) * out;
-      this.#drift[o + 1] = Math.sin(angle) * out;
-      this.#drift[o + 2] = m.rise + m.rises * r(6);
-      this.#drift[o + 3] = m.life + m.more * r(7);
-      this.#shape[o] = born;
-      this.#shape[o + 1] = (0.3 + 0.25 * r(8)) * size;
-      this.#shape[o + 2] = m.thick * (0.8 + 0.2 * r(9));
-      this.#shape[o + 3] = r(10);
       const stray = 1 + (r(11) - 0.5) * 2 * m.stray * 4;
-      this.#tone[o] = m.tone[0] * stray;
-      this.#tone[o + 1] = m.tone[1] * stray;
-      this.#tone[o + 2] = m.tone[2] * stray;
+      this.puff({
+        x: x + Math.cos(angle) * ring,
+        y: y + size * 0.5,
+        z: z + Math.sin(angle) * ring,
+        outX: Math.cos(angle) * out,
+        outZ: Math.sin(angle) * out,
+        rise: m.rise + m.rises * r(6),
+        wait: m.wait + m.spread * r(4),
+        life: m.life + m.more * r(7),
+        size,
+        swell: (0.3 + 0.25 * r(8)) * scale,
+        thick: m.thick * (0.8 + 0.2 * r(9)),
+        seed: r(10),
+        tone: [m.tone[0] * stray, m.tone[1] * stray, m.tone[2] * stray],
+      });
     }
-    for (const attribute of this.#attributes) attribute.needsUpdate = true;
-    this.#geometry.instanceCount = this.#used;
   }
 
   dispose(): void {
-    this.#geometry.dispose();
-    this.#material.dispose();
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
   }
 }

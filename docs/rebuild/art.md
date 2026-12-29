@@ -497,6 +497,20 @@ from `tools/art`.
   texture array, and each vertex says its layer and whether it takes the
   owner's colour. A building is then one geometry, drawn instanced. See-through
   texels are filled from their neighbours, or leaves filter to black.
+- **Roughness.** Lacquer, fired tiles, planed boards and polished steel gleam
+  in the sun; thatch, plaster, cloth, leaves and snow do not. A layer with no
+  holes keeps its roughness in its alpha, so it costs no texture and no read.
+  The pack has no maps for it (`T_Roof_01_Spec.png` only marks the gilt eave,
+  and what `materials.json` calls `metallicRoughness` on the generic material
+  is a sheet of glowing colours), so `src/render/art/roughness.ts` reads them
+  off the paint: a rule for each texture, by the texel's colour. A texture
+  with no rule is dull and is drawn as if there were no roughness. The
+  pack's shared colour sheets are nearly all dull, as one grey is steel on one
+  piece and stone on the next: the blades and the gilt horns do not gleam.
+  What is coloured by vertex and smooth takes the `glazed()` texture
+  (`tools/art/lib/surfaces.ts`). The light is Lambert's with a GGX term added
+  (`artMaterial.ts`), not three's standard material, which would pay for
+  reflections there is nothing to make. The preview does not show it.
 - **Buildings** stand on the highest corner of their ground (raised at most
   0.3 tiles over the mean), with an earth footing below, so that flat yards and
   paddies are not buried. One going up is clipped at the height reached, inside
@@ -1079,6 +1093,7 @@ sizes; `landscape*.ts`, `chunked.ts`, `shoal.ts`, `water.ts` and `smoke.ts` in
 | Fish | three circling fish (`lib/fish.ts` laid flat) under a spreading ring. A fished-out stock looks the same |
 | Water | a shader of ours: ripples, darker shallows, a broken line of foam, a bank that fades out |
 | Smoke | **Particles** (`smoke.ts`, 2026-12-03, after Erik: "redo the smoke that comes out of Smith and smelter. Use particle effects"; **Erik has not seen it**): soft painted puffs, one camera-facing quad each, placed by the vertex shader from a hash of each puff's birth and the game's clock, as the rain is (no work a puff on the processor). A puff leaves the flue dark and warmed underneath by the fire, rises and slows, swells, rolls, and thins into wisps; puffs made about the same time sway together, so a column bends as one; all drift east on one gusting village wind. Each is lit by the scene's own sun and sky in two soft tones, so it follows the season and the weather. A fire that lights climbs out puff by puff; one that banks stops making smoke at the flue while what it made rises away. Looks by kind (`LOOKS`): the tatara a heavy dark column (44 puffs over 8 s, rising 3.2 tiles) with a spark now and then; the smithy (36) and swordsmith (32) lighter plumes that swell with the bellows; the charcoal kiln pale, slow smoke that lies on the wind; the sulfur vents thin yellow wisps. Two draw calls for all smoke in view (puffs, and added-light sparks), at most 48 fires. Not picked by clicks. Only the smithy, swordsmith, tatara and charcoal kiln have a flue in their recipe; the sake brewery and powder mill have no chimney to put one on |
+| Chips, sparks and dust | **Particles** (`effects.ts`, asked for by Erik; **not seen by Erik yet**). Blows at work throw off what they hit, at the moment and the spot the clip lands them (`blows.ts`): wood off the axe and the builder's hammer, stone, iron sand and earth off the pick and spades, sparks off the two anvils, black dust out of the mortar. A hit throws sparks off a soldier and dust off anyone else, and a soldier's blow on a building splinters. Horses and soldiers raise dust off dry earth (little off turf), mud where it is wet and snow where it lies, at their drawn footfalls; nobody else does. A building finished in view shakes out a low cloud, as one coming down raises a big one. Fords are bridged, so nobody splashes. Chips are drawn 1.8 times life size. Two draw calls for all of it (`dust.ts`, `flecks.ts`), 4096 slots each, the oldest overwritten |
 | Ground | grass, plumed grass, reeds, flowers, pebbles and lily pads from the pack, and `japan`'s painted ferns and shrubs (shrubs on forest ground and along woods, casting shadows); none on resources, buildings, paths or doorsteps |
 
 - **Erik, 2026-12-01: the forest should look denser, and `japan`'s Battle

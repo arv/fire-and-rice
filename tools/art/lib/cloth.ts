@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import {Painting, random, rgb} from '../../../src/render/paintKit.ts';
-import {surfaceMaterial} from './surfaces.ts';
+import {glazed, surfaceMaterial} from './surfaces.ts';
 
 /** How much of each bone a vertex follows: pairs of a bone's index and a
  * weight, four at most. */
@@ -209,7 +209,9 @@ export function stuff(of: Stuff): THREE.Material {
         ? homespun()
         : of === 'straw'
           ? (surfaceMaterial('straw', true) as THREE.MeshLambertMaterial).map
-          : null;
+          : of === 'lacquer'
+            ? glazed()
+            : null;
     material = new THREE.MeshLambertMaterial({vertexColors: true, map});
     stuffs.set(of, material);
   }

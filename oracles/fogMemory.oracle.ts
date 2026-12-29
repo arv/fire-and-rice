@@ -379,6 +379,7 @@ function viewOf(map: ViewWorld['map']): {
       piles: () => ({}) as never,
       smoke: nothing as never,
       fire: nothing as never,
+      effects: nothing as never,
     },
   );
   return {buildings, drawn};
